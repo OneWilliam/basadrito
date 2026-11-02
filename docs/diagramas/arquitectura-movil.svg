@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1584 944" role="img" aria-labelledby="mobile-title mobile-desc">
+<title id="mobile-title">Arquitectura móvil de Basadrito — diseño objetivo</title>
+<desc id="mobile-desc">Cliente Android con presentación Compose, dominio, repositorios, adaptadores, persistencia por cuenta, servicios de plataforma y consultor de normativa. El consultor permite ejecución local o remota. Moodle, Intranet y servicios propios se encuentran fuera del dispositivo. Es una planificación de componentes, no un inventario de implementación.</desc>
+<defs><style>
+text{font-family:'Segoe UI',Arial,sans-serif;fill:#24232B}.hero{font-family:Georgia,serif;font-size:40px}.sub{font-size:18px;fill:#66616E}.tag{font-family:Consolas,monospace;font-size:12px;letter-spacing:1px;fill:#66616E}.name{font-size:20px;font-weight:600}.body{font-size:15px;fill:#66616E}.edge{font-family:Consolas,monospace;font-size:11px;fill:#66616E}.note{font-size:14px;fill:#66616E}
+</style>
+<marker id="mobile-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8" fill="none" stroke="#66616E" stroke-width="1.2"/></marker>
+<marker id="mobile-http" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8" fill="none" stroke="#5550A4" stroke-width="1.2"/></marker>
+</defs>
+<rect width="1584" height="944" fill="#FAF9F7"/>
+<text x="40" y="44" class="tag">BASADRITO / DISEÑO DE LA ARQUITECTURA</text>
+<text x="40" y="100" class="hero">Arquitectura móvil</text>
+<text x="40" y="132" class="sub">Diseño objetivo · Clean Architecture + MVVM · Kotlin Multiplatform</text>
+<rect x="40" y="160" width="1072" height="680" rx="8" fill="#F3F1F5" stroke="#D8D4DC" stroke-dasharray="6 5"/>
+<text x="64" y="188" class="tag">CLIENTE ANDROID · PRESENTACIÓN COMPARTIDA Y ADAPTADORES NATIVOS</text>
+<text x="1200" y="188" class="tag">FUERA DEL DISPOSITIVO</text>
+<path d="M384 280 H456" fill="none" stroke="#66616E" stroke-width="1.5"  marker-end="url(#mobile-arrow)"/>
+<path d="M600 432 V352" fill="none" stroke="#66616E" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#mobile-arrow)"/>
+<path d="M224 352 V432" fill="none" stroke="#66616E" stroke-width="1.5"  marker-end="url(#mobile-arrow)"/>
+<path d="M456 504 H384" fill="none" stroke="#66616E" stroke-width="1.5"  marker-end="url(#mobile-arrow)"/>
+<path d="M776 504 H848" fill="none" stroke="#66616E" stroke-width="1.5"  marker-end="url(#mobile-arrow)"/>
+<path d="M600 576 V664" fill="none" stroke="#66616E" stroke-width="1.5"  marker-end="url(#mobile-arrow)"/>
+<path d="M744 576 V616 Q744 624 752 624 H960 Q968 624 968 632 V664" fill="none" stroke="#66616E" stroke-width="1.5"  marker-end="url(#mobile-arrow)"/>
+<path d="M848 744 H776" fill="none" stroke="#66616E" stroke-width="1.5"  marker-end="url(#mobile-arrow)"/>
+<path d="M968 432 V392 Q968 384 976 384 H1352 Q1360 384 1360 376 V352" fill="none" stroke="#5550A4" stroke-width="1.5"  marker-end="url(#mobile-http)"/>
+<path d="M1088 480 H1200" fill="none" stroke="#5550A4" stroke-width="1.5"  marker-end="url(#mobile-http)"/>
+<path d="M1088 736 H1144 Q1152 736 1152 728 V560 Q1152 552 1160 552 H1200" fill="none" stroke="#5550A4" stroke-width="1.5"  marker-end="url(#mobile-http)"/>
+<rect x="388" y="244" width="64" height="24" fill="#FAF9F7"/><text x="396" y="261" class="edge">USA</text>
+<rect x="612" y="380" width="112" height="24" fill="#FAF9F7"/><text x="620" y="397" class="edge">IMPLEMENTA</text>
+<rect x="64" y="380" width="148" height="24" fill="#FAF9F7"/><text x="72" y="397" class="edge">CAPACIDADES</text>
+<rect x="388" y="464" width="64" height="24" fill="#FAF9F7"/><text x="396" y="481" class="edge">USA</text>
+<rect x="784" y="464" width="56" height="24" fill="#FAF9F7"/><text x="792" y="481" class="edge">USA</text>
+<rect x="612" y="604" width="100" height="24" fill="#FAF9F7"/><text x="620" y="621" class="edge">LEE / ESCRIBE</text>
+<rect x="788" y="588" width="116" height="24" fill="#FAF9F7"/><text x="796" y="605" class="edge">CONSULTOR</text>
+<rect x="784" y="752" width="56" height="24" fill="#FAF9F7"/><text x="792" y="769" class="edge">LEE</text>
+<rect x="1176" y="352" width="80" height="24" fill="#FAF9F7"/><text x="1184" y="369" class="edge">HTTPS</text>
+<rect x="1104" y="440" width="72" height="24" fill="#FAF9F7"/><text x="1112" y="457" class="edge">HTTPS</text>
+<rect x="1160" y="640" width="104" height="24" fill="#FAF9F7"/><text x="1168" y="657" class="edge">MODO REMOTO</text>
+<g><rect x="64" y="208" width="320" height="144" rx="8" fill="#FFFFFF" stroke="#D8D4DC" stroke-width="1"/><text x="84" y="236" class="tag">app/shared · MVVM</text><text x="84" y="268" class="name">Presentación</text><text x="84" y="296" class="body">Compose · Navigation 3 · ViewModels</text><text x="84" y="318" class="body">Panel, cursos, notas, malla y agenda</text><text x="84" y="340" class="body">Consultor, campus, comunidades</text></g>
+<g><rect x="456" y="208" width="320" height="144" rx="8" fill="#FFFFFF" stroke="#D8D4DC" stroke-width="1"/><text x="476" y="236" class="tag">core/domain</text><text x="476" y="268" class="name">Dominio</text><text x="476" y="296" class="body">Modelos y contratos por capacidad</text><text x="476" y="318" class="body">Promedios, avance, asistencia</text><text x="476" y="340" class="body">Agenda, consultor y reglas de acceso</text></g>
+<g><rect x="456" y="432" width="320" height="144" rx="8" fill="#FCECEF" stroke="#EE6F7E" stroke-width="2"/><text x="476" y="460" class="tag">core/data</text><text x="476" y="492" class="name">Repositorios y coordinación</text><text x="476" y="520" class="body">Sesión activa · éxito parcial · caché</text><text x="476" y="542" class="body">Normalización y sincronización</text><text x="476" y="564" class="body">Reglas de actualización por cuenta</text></g>
+<g><rect x="848" y="432" width="240" height="144" rx="8" fill="#FFFFFF" stroke="#D8D4DC" stroke-width="1"/><text x="868" y="460" class="tag">core/data</text><text x="868" y="492" class="name">Adaptadores de datos</text><text x="868" y="520" class="body">Ktor · DTO · parsers</text><text x="868" y="542" class="body">Moodle / Intranet / API</text><text x="868" y="564" class="body">Descarga de recursos</text></g>
+<g><rect x="64" y="432" width="320" height="144" rx="8" fill="#FFFFFF" stroke="#D8D4DC" stroke-width="1"/><text x="84" y="460" class="tag">app/androidApp · androidMain</text><text x="84" y="492" class="name">Servicios Android</text><text x="84" y="520" class="body">Ensamblaje y ciclo de vida</text><text x="84" y="542" class="body">Permisos · notificaciones · ubicación</text><text x="84" y="564" class="body">Cámara / AR · archivos · preferencias</text></g>
+<g><rect x="456" y="664" width="320" height="144" rx="8" fill="#FFFFFF" stroke="#D8D4DC" stroke-width="1"/><text x="476" y="692" class="tag">puertos + adaptadores locales</text><text x="476" y="724" class="name">Persistencia del dispositivo</text><text x="476" y="752" class="body">Room: datos y agenda por cuenta</text><text x="476" y="774" class="body">Sesión: Keystore + archivo cifrado</text><text x="476" y="796" class="body">Corpus, índice y modelo versionados</text></g>
+<g><rect x="848" y="664" width="240" height="144" rx="8" fill="#FCECEF" stroke="#EE6F7E" stroke-width="2"/><text x="868" y="692" class="tag">contrato de ejecución</text><text x="868" y="724" class="name">Consultor normativo</text><text x="868" y="752" class="body">Recuperar evidencia y citar</text><text x="868" y="774" class="body">Modelo local o servicio</text><text x="868" y="796" class="body">Respuesta sin evidencia</text></g>
+<g><rect x="1200" y="208" width="320" height="144" rx="8" fill="#FFFFFF" stroke="#D8D4DC" stroke-width="1"/><text x="1220" y="236" class="tag">integraciones externas</text><text x="1220" y="268" class="name">Fuentes universitarias</text><text x="1220" y="296" class="body">Moodle · Intranet</text><text x="1220" y="318" class="body">Perfil, cursos, notas y horarios</text><text x="1220" y="340" class="body">Documentos oficiales de normativa</text></g>
+<g><rect x="1200" y="432" width="320" height="144" rx="8" fill="#FFFFFF" stroke="#D8D4DC" stroke-width="1"/><text x="1220" y="460" class="tag">API · HTTPS</text><text x="1220" y="492" class="name">Servicios de Basadrito</text><text x="1220" y="520" class="body">Comunidades · catálogo del campus</text><text x="1220" y="542" class="body">Distribución de corpus y modelos</text><text x="1220" y="564" class="body">Avisos y consultor remoto opcional</text></g>
+<line x1="40" y1="872" x2="1544" y2="872" stroke="#D8D4DC"/>
+<path d="M64 900 H100" fill="none" stroke="#66616E" stroke-width="1.5" marker-end="url(#mobile-arrow)"/>
+<text x="112" y="905" class="note">Uso de una capacidad / lectura y escritura</text>
+<path d="M504 900 H540" fill="none" stroke="#66616E" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#mobile-arrow)"/>
+<text x="552" y="905" class="note">Implementa un contrato</text>
+<path d="M840 900 H876" fill="none" stroke="#5550A4" stroke-width="1.5" marker-end="url(#mobile-http)"/>
+<text x="888" y="905" class="note">Comunicación de red</text>
+<text x="1200" y="905" class="note">No expresa orden temporal.</text>
+</svg>

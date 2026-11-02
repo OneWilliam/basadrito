@@ -5,32 +5,36 @@
 | Contenido | Adaptador | Alcance |
 |---|---|---|
 | Cursos de Moodle y fecha de actualización | Room 2.8.5 / SQLite 2.7.1, módulo `core/database` | Android y JVM; entrada iOS preparada. |
-| Créditos, horario, asistencia, docentes, tareas, clases mensuales y agenda propia | Mismo archivo Room, esquema 2 | Separados por proveedor y cuenta; se conservan al cerrar sesión. |
+| Créditos, horario, asistencia, docentes, tareas, clases mensuales y agenda propia | Mismo archivo Room, esquema 5 | Separados por cuenta local; se conservan al cerrar sesión. |
 | Apariencia claro/oscuro/sistema | Preferencias de plataforma | Independiente de las cuentas y de Room. |
 | Token, identidad y cookies | `AndroidSessionStore` | Android: AES-256-GCM y Android Keystore. |
 | Sesiones web y datos propios del servidor | Pendiente | BFF y almacenamiento web pospuestos. |
 
 Room no almacena contraseñas, tokens ni cookies. Su archivo Android reside en el directorio privado `noBackupFilesDir`, excluido del respaldo y transferencia. La DB académica no está cifrada por Room: su aislamiento frente a otras aplicaciones depende del almacenamiento privado del sistema. El cifrado de la sesión es una responsabilidad distinta.
 
-La [guía de Room KMP](https://developer.android.com/kotlin/multiplatform/room) orienta la configuración. `core/database` declara Android, JVM e iOS; no se introduce Room en los fuentes compartidos que compilan a JS/Wasm. Los esquemas JSON 1 y 2 se versionan. El esquema 2 añade tablas y fechas de curso conservando los datos existentes.
+El esquema 5 usa una cuenta local, vínculos externos y claves foráneas. No existe una migración desde los esquemas anteriores: una base anterior requiere recreación explícita. Los datos anteriores no se eliminan automáticamente.
+
+La [guía de Room KMP](https://developer.android.com/kotlin/multiplatform/room) orienta la configuración. `core/database` declara Android, JVM e iOS; no se introduce Room en los fuentes compartidos que compilan a JS/Wasm. Room exporta los esquemas JSON para registrar sus cambios.
 
 ## Archivos y recorrido
 
 | Archivo | Responsabilidad |
 |---|---|
 | [CoursesRepository](../../core/domain/src/commonMain/kotlin/org/basadrito/app/domain/courses/CoursesRepository.kt) | Modelo propio de cursos, origen y actualización, sin SQL. |
-| [CourseCache](../../core/data/src/commonMain/kotlin/org/basadrito/app/data/cache/CourseCache.kt) | Puerto de almacenamiento e identidad del propietario. |
+| [AccountOwner](../../core/data/src/commonMain/kotlin/org/basadrito/app/data/cache/AccountOwner.kt) | Identificador local que delimita los datos de una cuenta. |
+| [AccountIdentityDao](../../core/database/src/commonMain/kotlin/org/basadrito/app/database/AccountIdentityDao.kt) | Crea y resuelve la cuenta local y su vínculo verificado con Moodle, y borra la cuenta. |
+| [CourseCache](../../core/data/src/commonMain/kotlin/org/basadrito/app/data/cache/CourseCache.kt) | Puerto de almacenamiento de cursos. |
 | [CoursesRepositoryImpl](../../core/data/src/commonMain/kotlin/org/basadrito/app/data/repository/CoursesRepositoryImpl.kt) | Obtiene el propietario de la sesión activa, consulta caché y Moodle, normaliza y guarda. |
 | [AcademicDatabase](../../core/database/src/commonMain/kotlin/org/basadrito/app/database/AcademicDatabase.kt) | Entidades, consultas por propietario y transacciones. |
 | [RoomCourseCache](../../core/database/src/commonMain/kotlin/org/basadrito/app/database/RoomCourseCache.kt) | Implementa el puerto y serializa operaciones. |
 | [DashboardViewModel](../../app/shared/src/commonMain/kotlin/org/basadrito/app/feature/dashboard/DashboardViewModel.kt) | Observa los cursos de la cuenta y solicita una actualización compartida entre destinos. |
 | [AuthRepositoryImpl](../../core/data/src/commonMain/kotlin/org/basadrito/app/data/repository/AuthRepositoryImpl.kt) | Recupera acceso protegido, valida proveedores y decide si permite lectura local. |
 
-La UI llama al ViewModel; este consume el contrato de dominio. El repositorio obtiene el ID de Moodle desde `AcademicSession`, lee la instantánea de esa cuenta y consulta el proveedor si está habilitado. Room reemplaza solo esa instantánea en una transacción. El resultado llega a `UiState` con origen, fecha y fallo de actualización; Compose lo representa sin conocer SQL ni tokens.
+La UI llama al ViewModel; este consume el contrato de dominio. El repositorio obtiene el ID local de `AcademicSession` para consultar Room y usa el ID de Moodle únicamente para llamadas al proveedor. Room reemplaza solo la instantánea de esa cuenta en una transacción. El resultado llega a `UiState` con origen, fecha y fallo de actualización; Compose lo representa sin conocer SQL ni tokens.
 
 ## Observación y actualización coordinada
 
-`CoursesRepository.observeCourses()` ofrece datos y progreso de actualización de la sesión activa. `CourseCache.observe(owner)` conecta ese contrato con Room. El DAO observa ambas tablas con un único `LEFT JOIN`: cursos y fecha pertenecen a la misma instantánea confirmada. Distingue una instantánea vacía de la ausencia de una descarga y filtra por proveedor y propietario.
+`CoursesRepository.observeCourses()` ofrece datos y progreso de actualización de la sesión activa. `CourseCache.observe(owner)` conecta ese contrato con Room. El DAO observa ambas tablas con un único `LEFT JOIN`: cursos y fecha pertenecen a la misma instantánea confirmada. Distingue una instantánea vacía de la ausencia de una descarga y filtra por ID local de cuenta.
 
 Inicio y Cursos conservan sus propios ViewModels y scroll, pero reciben los cambios de la misma DB. La primera entrada solicita `refreshCourses(initial = true)`; tras una descarga correcta, abrir el otro destino reutiliza el resultado. Una actualización manual fuerza otra consulta. Las solicitudes simultáneas comparten el trabajo HTTP, su progreso y los fallos. Un intento fallido permite reintentar; no completa la descarga inicial.
 
@@ -48,24 +52,34 @@ La futura sincronización de escrituras con un servidor necesita una cola persis
 
 ## Esquema actual
 
+![Cuentas y datos locales en Room](../diagramas/cuentas-room.svg)
+
 | Tabla | Clave primaria | Contenido |
 |---|---|---|
-| `course_snapshots` | Proveedor + ID externo de usuario | Fecha de la última actualización correcta. |
-| `courses` | Proveedor + ID externo de usuario + ID externo de curso | Nombre, nombre corto, orden y fechas opcionales de inicio y fin. |
-| `academic_snapshots` | Clave derivada de proveedor y propietario, con índice único de ambos | Créditos y fechas independientes por fuente. |
+| `accounts` | ID local | Código universitario único; no representa una sesión activa. |
+| `moodle_identities` | Proveedor + ID externo de usuario | Vínculo único con la cuenta local. |
+| `course_snapshots` | ID local de cuenta | Fecha de la última actualización correcta. |
+| `courses` | ID local de cuenta + ID externo de curso | Nombre, nombre corto, orden y fechas opcionales de inicio y fin. |
+| `academic_snapshots` | ID local de cuenta | Créditos y fechas independientes por fuente. |
 | `academic_classes`, `academic_attendance`, `academic_teachers`, `academic_tasks` | Propietario + posición o ID externo | Horario, asistencia, docentes y entregas; relaciones con la instantánea de la cuenta. |
 | `calendar_months`, `calendar_classes` | Propietario + mes y posición | Descarga de clases por intervalo, incluida una descarga vacía correcta. |
-| `personal_agenda` | Proveedor + propietario + UUID | Tareas, eventos y exámenes propios, fecha/hora opcional según tipo y estado de finalización. |
+| `personal_agenda` | ID local de cuenta + UUID | Tareas, eventos y exámenes propios, fecha/hora opcional según tipo y estado de finalización. |
 
 Un resultado correcto sin cursos también tiene una instantánea. Una red fallida sin instantánea se presenta como error. Las fuentes académicas se guardan por separado: una actualización parcial conserva el último resultado correcto de las demás. Ausencia y lista vacía son estados distintos. Las relaciones de Room se consultan en transacciones. Notas detalladas, historial por períodos y archivos adjuntos todavía no tienen persistencia en este esquema.
 
 Las fechas `...AtMillis` son instantes UTC en milisegundos (`Long`/`INTEGER`), no contadores de filas. Las fechas de Moodle `...AtEpochSeconds` usan segundos y lo indican en el nombre. SQLite utiliza enteros con representación de hasta 8 bytes; el número de dígitos no se almacena como texto. Las fechas civiles de agenda usan `AAAA-MM-DD` y horas `HH:mm` en la zona institucional UTC-05. Se comprueban mes, día y hora antes de guardar; no se ordenan fechas con formato dependiente del idioma. [Tipos de SQLite](https://www.sqlite.org/datatype3.html).
 
-Los créditos representan aprobados sobre los cursos listados en la malla, deduplicados por código e intento; no se afirma que sumar alternativas electivas equivalga al requisito oficial de egreso. No se usa el total del mockup como dato institucional. La semana solo se calcula si todos los cursos comparten fechas válidas y el intervalo es razonable; no se inventa una duración de 17 semanas. Las entregas con estado desconocido no cuentan como cero pendientes. Las uniones entre Moodle e Intranet usan código exacto o nombre normalizado inequívoco.
+Los créditos se calculan con la malla y las aprobaciones explícitas del historial, sin duplicar códigos ni intentos. Los encabezados de ciclo pueden estar fuera de las tablas. Cuando un ciclo identifica una plaza electiva genérica y sus alternativas con igual valor, se cuenta la capacidad de la plaza; las alternativas no aumentan el total y su aprobación se limita a esa capacidad. Equivalencias con créditos diferentes requieren una regla explícita. No se usa el total del mockup como dato institucional. Una fila sin intento ni nota no es un curso aprobado; un intento con resultado desconocido impide afirmar un total aprobado completo. Las entregas con estado desconocido no cuentan como cero pendientes. Las uniones entre Moodle e Intranet usan código exacto, incluidos códigos alfanuméricos de electivos, o nombre normalizado inequívoco sin envoltorios de período/escuela/sección.
+
+La semana usa el calendario institucional publicado para `2026-II`: inicio de clases el 24 de agosto y culminación del semestre el 31 de diciembre de 2026. Son 19 semanas de calendario contando la última parcial; incluye el cierre y no equivale a afirmar 19 semanas lectivas. El intervalo procede del [calendario académico publicado](https://www.facebook.com/photo/?fbid=122262817520168250&set=pcb.122262818240168250), se conserva con procedencia en `InstitutionalAcademicCalendar` y se selecciona únicamente si los cursos identifican un período inequívoco. Otros períodos requieren su entrada verificada; no se reutilizan esas fechas por año. Como alternativa se admiten fechas comunes completas de todos los cursos Moodle. Fuera del intervalo o con períodos mezclados no se inventa una semana actual.
+
+La asistencia usa clases asistidas sobre dictadas. El porcentaje de faltas que reporta Intranet puede usar el total programado, por lo que no se transforma en asistencia restándolo de 100. Sin clases dictadas el porcentaje de asistencia es desconocido. Se respeta el período seleccionado por el proveedor y no se toma la primera opción de una lista como selección vigente.
 
 ## Retención y cuentas
 
-Se admite una sesión activa y cachés de varias cuentas. El proveedor y el ID externo comprobado identifican cada propietario; el nombre visible o el código introducido en el formulario no conceden acceso a una caché.
+Se admite una sesión activa y cachés de varias cuentas. `accounts.id` es un UUID local estable y `universityCode` es único. Tras autenticarse en ambos portales con el código, la identidad Moodle verificada se vincula a la cuenta. La tabla `moodle_identities` impide vincular un mismo ID externo a dos cuentas o dos IDs del mismo servidor a una cuenta. El código por sí solo no concede acceso a la caché: se necesita una sesión autenticada o una recuperación protegida previamente validada.
+
+Las tablas principales referencian el ID local mediante claves foráneas; las clases y el detalle académico dependen de sus instantáneas. No se guarda aún una identidad externa independiente para Intranet: el acceso usa el mismo código institucional autenticado. Una selección de cuentas y varias sesiones protegidas simultáneas siguen pendientes.
 
 | Acción | Acceso protegido | Caché académica |
 |---|---|---|
@@ -75,9 +89,9 @@ Se admite una sesión activa y cachés de varias cuentas. El proveedor y el ID e
 | Volver a una cuenta deslogueada | Exige autenticarse nuevamente. | Se reutiliza la instantánea de su ID. |
 | Fallo al actualizar | No ejecuta un borrado global. | Conserva el último resultado correcto. |
 
-La UI no recibe una operación para consultar un ID arbitrario. Las respuestas pendientes comprueban que su conexión sigue vigente antes de publicar o escribir; si cambia durante la transacción SQL, se revierte la sustitución. Al salir se retira la navegación privada y se liberan sus ViewModels.
+La UI no recibe una operación para consultar un ID arbitrario. Las respuestas pendientes comprueban que su conexión sigue vigente antes de publicar o escribir; si cambia durante la transacción SQL, se revierte la sustitución. Al salir se retira la navegación privada y se liberan sus ViewModels. Este aislamiento es una regla de acceso de la aplicación, no cifrado por cuenta: Room conserva los datos sin cifrar en el almacenamiento privado de Android.
 
-La caché no caduca por tiempo en este primer alcance; conserva la fecha de actualización y permite solicitar otra consulta. El borrado selectivo existe en el adaptador, pero su control en Ajustes y un selector de cuentas siguen pendientes. No se mantienen múltiples sesiones protegidas simultáneas.
+La caché no caduca por tiempo en este primer alcance; conserva la fecha de actualización y permite solicitar otra consulta. `AuthRepository.deleteCurrentAccountData()` borra la cuenta local activa y sus datos relacionados, y cierra su sesión. Su control en Ajustes y un selector de cuentas siguen pendientes. No se mantienen múltiples sesiones protegidas simultáneas.
 
 ## Recuperación y lectura local
 

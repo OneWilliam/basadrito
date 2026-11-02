@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="400" viewBox="0 0 980 400" role="img" aria-labelledby="title desc">
+  <title id="title">Identidad y datos en Room</title>
+  <desc id="desc">Una cuenta identificada por proveedor e identificador tiene cursos, resumen académico, meses de calendario y agenda propia.</desc>
+  <rect width="980" height="400" fill="#f7f7fb"/>
+  <g font-family="sans-serif" fill="#20212a">
+    <text x="32" y="42" font-size="25" font-weight="bold">Datos locales por cuenta</text>
+    <rect x="35" y="125" width="230" height="126" rx="14" fill="#ece9ff" stroke="#7266cc"/>
+    <text x="53" y="155" font-size="18" font-weight="bold">accounts</text>
+    <text x="53" y="184" font-size="15">PK id local · código único</text>
+    <text x="53" y="211" font-size="13">Una cuenta local estable</text>
+    <path d="M150 251 V275" stroke="#797487" stroke-width="2" fill="none"/>
+    <rect x="35" y="275" width="230" height="76" rx="10" fill="#fff" stroke="#d0cddd"/>
+    <text x="53" y="301" font-size="15" font-weight="bold">moodle_identities</text>
+    <text x="53" y="326" font-size="13">PK proveedor + ID Moodle</text>
+    <g stroke="#797487" stroke-width="2" fill="none"><path d="M265 188 H320 V105 H370"/><path d="M320 188 V180 H370"/><path d="M320 188 V255 H370"/><path d="M320 188 V330 H370"/></g>
+    <g fill="#fff" stroke="#d0cddd"><rect x="370" y="75" width="560" height="60" rx="10"/><rect x="370" y="150" width="560" height="60" rx="10"/><rect x="370" y="225" width="560" height="60" rx="10"/><rect x="370" y="300" width="560" height="60" rx="10"/></g>
+    <g font-size="15"><text x="390" y="100" font-weight="bold">course_snapshots · courses</text><text x="390" y="120">Cursos e instante de actualización</text><text x="390" y="175" font-weight="bold">academic_snapshots</text><text x="390" y="195">Agrupa clases, asistencia, docentes y tareas</text><text x="390" y="250" font-weight="bold">calendar_months</text><text x="390" y="270">Agrupa las clases de cada mes</text><text x="390" y="325" font-weight="bold">personal_agenda</text><text x="390" y="345">Eventos, tareas y exámenes propios</text></g>
+    <text x="35" y="385" font-size="13">Una sesión activa; los datos de varias cuentas pueden conservarse en el mismo archivo.</text>
+  </g>
+</svg>

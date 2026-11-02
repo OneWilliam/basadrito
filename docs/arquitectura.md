@@ -1,5 +1,7 @@
 # Arquitectura de Basadrito
 
+La [arquitectura móvil objetivo](arquitectura-movil.md) reúne la planificación por componentes y su relación con los requerimientos.
+
 ## Objetivo y decisiones
 
 Basadrito se organiza en módulos KMP, con límites de Clean Architecture, contratos de dominio y MVVM en presentación. Las funcionalidades se agrupan por feature dentro de esas capas.
@@ -36,7 +38,7 @@ La altura expresa su organización conceptual, no el orden de ejecución ni depe
 
 Esta vista describe el recorrido de una consulta; la caché de cursos ya tiene implementación. Las llamadas salen hacia el proveedor; los datos regresan normalizados y actualizan el estado de pantalla. No son flechas de dependencias de compilación.
 
-1. La entrada Android crea una sesión por cuenta, clientes HTTP y repositorios. Construye el contenedor que entrega contratos al ViewModel.
+1. La entrada Android crea una sesión activa, clientes HTTP y repositorios. La sesión resuelve la cuenta local y la entrada construye el contenedor que entrega contratos al ViewModel.
 2. Una pantalla Compose representa `UiState` y envía eventos, sin llamar directamente a HTTP ni SQL.
 3. El ViewModel valida datos de entrada, inicia una coroutine vinculada a su ciclo de vida y publica carga. Invoca un contrato o caso de uso.
 4. El repositorio aplica la política de datos. Para el acceso inicial, exige Moodle e Intranet. Para consultas posteriores, usa la sesión activa y conserva acceso parcial ante una caída temporal.
@@ -62,9 +64,11 @@ Las URLs son configuración de los adaptadores/entradas; `App` no recibe una URL
 
 La caché, la recuperación de sesión y las preferencias tienen adaptadores separados. Android ya ensambla `AndroidSessionStore` para recuperar el token/cookies con cifrado y validación de proveedores; las otras plataformas siguen pendientes. La UI conoce `AuthRepository.restoreSession()`, pero no el archivo ni las cookies. La DB del servidor se incorpora cuando los datos propios requieran persistencia.
 
-La caché de cursos utiliza Room/SQLite en `core/database`, con destinos Android, JVM e iOS. La entrada iOS está preparada y su validación queda pendiente. `core/data` define el puerto de caché, obtiene el propietario desde la sesión y coordina lecturas y actualización; no importa Room. El módulo de DB no se introduce en los fuentes compartidos con JS/Wasm. Web tendrá su propio adaptador cuando lo necesite.
+La caché de cursos utiliza Room/SQLite en `core/database`, con destinos Android, JVM e iOS. La entrada iOS está preparada y su validación queda pendiente. `core/data` define los puertos de caché, obtiene el propietario desde la sesión y coordina lecturas y actualización; no importa Room. En la implementación actual `core/database` depende de `core/data` para implementar esos puertos y de `core/domain` para sus modelos: el puerto pertenece a la capa de datos, no al dominio. El módulo de DB no se introduce en los fuentes compartidos con JS/Wasm. Web tendrá su propio adaptador cuando lo necesite.
 
-Los cursos guardados incluyen proveedor, ID externo del propietario y fecha de actualización. No se almacena aún una clasificación por período. La UI distingue información actualizada, almacenada y no disponible. El almacenamiento seguro de sesión es una responsabilidad separada de la caché académica. La DB del BFF se propone relacional —PostgreSQL— cuando existan datos propios persistentes: preferencias, recordatorios o sesiones según su política. El primer BFF puede funcionar sin una DB académica central.
+El dominio está en uso: los ViewModels consumen sus contratos y modelos, y los repositorios de datos los implementan. Las reglas de selección de fuente y coordinación de caché viven en los repositorios; la representación y el formato visual viven en presentación. No es necesario añadir casos de uso que solo reenvíen llamadas. La sesión activa identifica una cuenta local; el ID de Moodle se conserva como vínculo externo y se utiliza para sus llamadas. Sus límites se describen en [datos y persistencia](diseno/datos-y-persistencia.md#retención-y-cuentas).
+
+Los cursos guardados se asocian al ID local de cuenta y conservan el ID externo del curso y la fecha de actualización. No se almacena aún una clasificación por período. La UI distingue información actualizada, almacenada y no disponible. El almacenamiento seguro de sesión es una responsabilidad separada de la caché académica. La DB del BFF se propone relacional —PostgreSQL— cuando existan datos propios persistentes: preferencias, recordatorios o sesiones según su política. El primer BFF puede funcionar sin una DB académica central.
 
 Consulta [datos y persistencia](diseno/datos-y-persistencia.md) para esquema inicial, algoritmo de actualización, límites y pruebas.
 
@@ -95,8 +99,8 @@ Android ensambla su `AppContainer` en `BasadritoApplication` con almacenamiento 
 
 | Comprobación | Resultado | Alcance |
 |---|---|---|
-| Pruebas JVM | 65 aprobadas, 0 omitidas | Repositorios, sesión, Room, agenda personal, agregación académica, descarga autenticada, fallos de almacenamiento, estado de UI, rutas y contraste. |
-| Pruebas instrumentadas Android 16 | 12 aprobadas, 0 omitidas | Almacén cifrado, Room, apariencia, navegación, controles fijos, cambio de cuenta y tareas propias entre Inicio y Calendario. |
+| Pruebas JVM | 73 aprobadas, 0 omitidas | Repositorios, sesión, Room, agenda personal, agregación académica, descarga autenticada, fallos de almacenamiento, estado de UI, rutas y contraste. |
+| Pruebas instrumentadas Android 16 | 14 aprobadas, 0 omitidas | Sesión cifrada, Room, apariencia, navegación, controles fijos, días de clase, dashboard expandible, avisos y agenda personal. |
 | Compilación | Correcta | Escritorio, APK y fuentes compartidos JS/Wasm. |
 | iOS | Pendiente | Compilación y ejecución. |
 
