@@ -26,9 +26,17 @@ object IntranetHtmlParser {
             .filter { it.id.isNotBlank() }
             .toList()
 
-    fun parseSelectedAttendancePeriod(html: String): String =
-        Regex("""select-term[\s\S]*?value="([^"]*)"""")
-            .find(html)?.groupValues?.get(1) ?: ""
+    fun parseSelectedAttendancePeriod(html: String): String {
+        val select = Regex("""<select\b[^>]*select-term[^>]*>([\s\S]*?)</select>""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.get(1) ?: return ""
+        val options = Regex("""<option\b([^>]*)>""", RegexOption.IGNORE_CASE).findAll(select).mapNotNull {
+            val attributes = it.groupValues[1]
+            val value = Regex("""\bvalue\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                .find(attributes)?.groupValues?.get(1) ?: return@mapNotNull null
+            value to Regex("""\bselected(?:\s|=|$)""", RegexOption.IGNORE_CASE).containsMatchIn(attributes)
+        }.toList()
+        return options.singleOrNull { it.second }?.first ?: options.singleOrNull()?.first.orEmpty()
+    }
 
     /** Notas por curso de un periodo, con sus componentes EC/ED/EP. */
     fun parseGrades(html: String, periodName: String): List<IntranetGrade> {
@@ -102,11 +110,13 @@ object IntranetHtmlParser {
         var cycle = 0
         var insideTable = false
 
-        for (row in TABLE_ROW.findAll(html)) {
-            val cells = extractCells(row.groupValues[1])
-
-            if (cells.size >= 2 && cells[0].contains("iclo", ignoreCase = true)) {
-                cycle++
+        val blocks = Regex("""<h[1-6]\b[^>]*>([\s\S]*?)</h[1-6]>|<tr\b[^>]*>([\s\S]*?)</tr>""", RegexOption.IGNORE_CASE)
+        for (block in blocks.findAll(html)) {
+            val cells = if (block.groupValues[1].isNotEmpty()) listOf(block.groupValues[1].cleanHtml())
+                else extractCells(block.groupValues[2])
+            if (cells.isNotEmpty() && cells[0].contains("iclo", ignoreCase = true)) {
+                cycle = Regex("""\bCiclo\s+(\d+)\b""", RegexOption.IGNORE_CASE).find(cells[0])
+                    ?.groupValues?.get(1)?.toIntOrNull() ?: (cycle + 1)
                 insideTable = true
                 continue
             }
@@ -225,7 +235,7 @@ object IntranetHtmlParser {
 
     private val TABLE_ROW = Regex("""<tr[^>]*>([\s\S]*?)</tr>""")
 
-    private val COURSE_CODE = Regex("""(\d+\.\d+)""")
+    private val COURSE_CODE = Regex("""(\d{2}\.[0-9A-Z]{5,9})\b""")
 
     private val PUBLISHED_SUFFIX = Regex("publicadas[\\s\\S]*")
 }

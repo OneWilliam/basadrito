@@ -92,7 +92,9 @@ class IntranetDataSource(
         val periodId = IntranetHtmlParser.parseSelectedAttendancePeriod(page)
 
         if (periodId.isBlank()) {
-            return@apiCall IntranetHtmlParser.parseAttendance(page)
+            val rows = IntranetHtmlParser.parseAttendance(page)
+            require(rows.isNotEmpty() || !page.contains("select-term")) { "No se pudo identificar el período de asistencia." }
+            return@apiCall rows
         }
 
         val json = api.getText("$PATH_ATTENDANCE/periodo/$periodId/get").getOrThrow()
