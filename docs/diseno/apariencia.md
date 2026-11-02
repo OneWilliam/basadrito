@@ -32,15 +32,21 @@ Cambiar apariencia actualiza la composición sin recrear la pila ni sus ViewMode
 
 ## Pantallas conectadas
 
-Inicio presenta identidad, progreso académico, cursos y tareas. Cursos añade búsqueda por nombre, nombre corto o docente y tarjetas reutilizables. Ambos permiten actualizar los datos y conservan la última instantánea ante un fallo. Ajustes permite volver a comprobar la conexión cuando el acceso es exclusivamente local.
+Inicio presenta identidad, progreso académico, cursos y tareas. Cursos añade búsqueda por nombre, nombre corto o docente y tarjetas reutilizables. La actualización se solicita desde Inicio; ambos destinos conservan la última instantánea ante un fallo. Ajustes permite volver a comprobar la conexión cuando el acceso es exclusivamente local.
 
-La cabecera se comparte entre Inicio, Cursos, Calendario y Ajustes. Notificaciones y Herramientas permanecen deshabilitados. Créditos, horarios, docentes, asistencia y pendientes consumen los contratos de datos disponibles; un dato desconocido se representa como tal.
+La cabecera se comparte entre Inicio, Cursos, Calendario y Ajustes. En Inicio, la campana abre el centro de avisos; Herramientas permanece deshabilitado. Créditos, horarios, docentes, asistencia y pendientes consumen los contratos de datos disponibles; un dato desconocido se representa como tal.
 
 La composición se contrasta con Inicio `386:554` / `565:2405`, Cursos `475:2082` / `566:1815` y Ajustes `488:2405` / `566:2636`. Inicio sitúa el resumen dentro del bloque decorado y ofrece una fila horizontal de cursos; Cursos integra el buscador en la cabecera desplazable; Ajustes superpone el perfil al fondo y agrupa apariencia y cuentas vinculadas. El degradado oscuro tiene los tonos propios de esos mockups.
 
 La flecha, el título y notificaciones permanecen fijos al hacer scroll. El fondo de color, buscador y tarjetas se desplazan. Al desplazarse, una superficie opaca mantiene legibles los controles. La barra inferior permanece en el contenedor de navegación. Las opciones Claro/Oscuro/Sistema se abren desde la fila Modo oscuro para conservar las tres posibilidades.
 
-Inicio incluye progreso de créditos y semana cuando hay fechas comunes válidas. Cursos añade filtros Todos/Hoy/Con pendientes y búsqueda por docente. Calendario incluye mes navegable, selección de día, detalle y filtros por origen; permite administrar tareas, eventos y exámenes personales. Las tareas propias también se administran desde Inicio. Los ajustes de paleta, notificaciones e idioma siguen pendientes. Las fuentes institucionales de eventos y los recordatorios necesitan su definición de datos y reglas.
+Inicio sigue las vistas contraída y extendida del diseño: resumen compacto, tarjetas de próxima clase y dos tareas iniciales; la flecha amplía la tarjeta y su fondo para mostrar créditos, promedio, asistencias y próximas evaluaciones. Las tarjetas de Inicio no reutilizan el detalle de Cursos. El promedio, créditos en curso, visualizador de malla y simulación siguen pendientes de sus contratos completos; se muestran sin cifras inventadas y sus accesos todavía no operativos se deshabilitan.
+
+La semana usa el calendario institucional cuando el período de los cursos es inequívoco; como alternativa, requiere fechas comunes completas de Moodle. Los detalles y límites están en [datos y persistencia](datos-y-persistencia.md). La vista extendida ofrece el porcentaje de asistencia calculado con asistidas/dictadas y acceso a Cursos y Calendario.
+
+El modal de notificaciones incluye Todas/Tareas/Avisos, contador y marcado de lectura. Los avisos actuales se derivan de tareas con entrega próxima y clases que comienzan en la siguiente hora. El estado de lectura es guardable dentro del destino de la cuenta; no es un historial persistente ni un servicio push. No se generan advertencias de asistencia sin reglas de riesgo aprobadas.
+
+Cursos añade filtros Todos/Hoy/Con pendientes y búsqueda por docente. Sus tarjetas muestran aula, marcadores L/M/X/J/V/S, pendientes, entregas vencidas y asistencia. Los marcadores se activan con el horario semanal de Intranet y la unión inequívoca con el curso Moodle; se normalizan el código, los prefijos institucionales y las secciones entre paréntesis o al final del nombre. El nombre corto Moodle `año.semestre.código+sección` se descompone antes de comparar códigos: la letra de sección no forma parte del código curricular. Los marcadores usan una altura de línea propia para centrar la letra dentro del círculo. Calendario incluye mes compacto con puntos por origen, selección de día, tarjetas de actividad y filtros Todo/Académico/Universidad/Mis eventos. Universidad permanece deshabilitado hasta integrar su fuente. El botón Agregar evento queda fijo; la actualización se abre desde los controles de filtros. La agenda permite administrar tareas, eventos y exámenes personales. Las tareas propias también se administran desde Inicio. Los ajustes de paleta, preferencias de notificación e idioma siguen pendientes. Las fuentes institucionales de eventos y los recordatorios necesitan su definición de datos y reglas.
 
 La barra lateral y la versión web se posponen. Los contenedores y anchos máximos actuales permiten organizar los destinos sin acoplarlos a una futura presentación lateral.
 
@@ -53,3 +59,7 @@ La barra lateral y la versión web se posponen. Los contenedores y anchos máxim
 | Navegación y apariencia | Cambiar tema conserva destino, ViewModel y scroll de Cursos. |
 
 La compilación y ejecución de iOS siguen pendientes.
+
+El desplazamiento cambia la cabecera solo al pasar entre el inicio y el contenido desplazado; no vuelve a ordenar cursos ni construir avisos por cada píxel. Estos cálculos se conservan hasta cambiar sus entradas. Calendario agrupa las actividades por fecha y compone las filas visibles con claves estables. El scroll no dispara solicitudes de actualización.
+
+La descomposición del nombre corto Moodle con sección está cubierta por pruebas JVM e instrumentadas. En Android 16 se comprueba el nombre corto completo, el día seleccionado, un día sin selección, el aula y la asistencia; también se revisa el centrado de los marcadores.

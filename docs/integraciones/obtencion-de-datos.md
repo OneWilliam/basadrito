@@ -51,12 +51,14 @@ La primera opción de períodos no se interpreta automáticamente como el perío
 
 Las tareas propias pueden no tener fecha. Cuando tienen fecha aparecen también en Calendario. Se guardan por cuenta y se conservan al cerrar sesión, sin quedar accesibles a otra identidad. Su almacenamiento es local; no se anuncia sincronización con un servidor.
 
+Si Moodle devuelve tareas junto con advertencias, la app muestra las tareas recibidas y conserva en pantalla las que estaban en la última copia completa, indicando que la lista puede estar incompleta. No consulta el contenido de cada curso para identificar la actividad restringida. Para no presentar una respuesta incompleta como copia completa, esta combinación parcial permanece en memoria y no reemplaza la última instantánea completa en Room.
+
 Inicio y Cursos ya consumen los contratos académicos. Calendario tiene ruta, ViewModel y operaciones propios. Notas detalladas, contenidos de curso y descarga/apertura de archivos disponen de adaptadores de datos, pero sus pantallas completas siguen pendientes. Planificación curricular, widget de notas, eventos institucionales y recordatorios no se presentan como funciones terminadas.
 
 La configuración futura de planificación contempla cursos aprobados/seleccionados manualmente, horarios con código de curso, día, inicio, fin e instancia, límites configurables de créditos y cursos previstos por ciclo. No hay un límite institucional fijo incorporado al cálculo de avance.
 
 ## Reglas comprobables
 
-Los créditos se deduplican por código e intento. Se distingue el total de la malla listada del requisito oficial de egreso, que puede depender de electivos. No se toma el total de un mockup como dato institucional. La semana requiere fechas comunes válidas de cursos; un intervalo desconocido no produce una semana ficticia.
+Los créditos se deduplican por código e intento. Se distingue el total de la malla listada del requisito oficial de egreso, que puede depender de electivos. No se toma el total de un mockup como dato institucional. La semana requiere un calendario institucional aplicable al período identificado o fechas comunes válidas de cursos; un intervalo desconocido no produce una semana ficticia.
 
 Las pruebas cubren parsers, agregación, integración de respuestas controladas, límites de origen de archivos, uso local sin HTTP, aislamiento por cuenta, conservación de cursos existentes y operaciones personales transaccionales. La UI comprueba créditos y una tarea propia compartida entre Inicio y Calendario.
