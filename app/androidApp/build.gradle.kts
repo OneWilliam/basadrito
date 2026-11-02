@@ -21,6 +21,7 @@ dependencies {
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
     debugImplementation(libs.compose.uiTestManifest)
+    debugImplementation(libs.flocon)
     androidTestImplementation(libs.compose.uiTestJUnit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.testExt.junit)
