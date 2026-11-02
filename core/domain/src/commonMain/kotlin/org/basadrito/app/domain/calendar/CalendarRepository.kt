@@ -59,7 +59,8 @@ data class CalendarEvent(val id: String, val title: String, val detail: String, 
 data class CalendarMonthData(val classes: List<AcademicClass>, val updatedAtMillis: Long)
 data class CalendarFeed(val events: List<CalendarEvent> = emptyList(), val isRefreshing: Boolean = false,
     val refreshFailed: Boolean = false, val storageFailed: Boolean = false, val hasSchedule: Boolean = false,
-    val hasTasks: Boolean = false)
+    val hasTasks: Boolean = false, val tasksPartial: Boolean = false,
+    val scheduleRefreshFailed: Boolean = false, val tasksRefreshFailed: Boolean = false)
 interface CalendarRepository {
     fun observe(month: CalendarMonth): Flow<CalendarFeed>
     suspend fun refresh(month: CalendarMonth, refreshTasks: Boolean = false)

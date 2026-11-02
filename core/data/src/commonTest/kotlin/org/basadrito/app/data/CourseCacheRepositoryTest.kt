@@ -21,22 +21,22 @@ import kotlin.test.*
 
 class CourseCacheRepositoryTest {
     private class Cache : CourseCache {
-        val values = mutableMapOf<CourseOwner, CachedCourses>()
+        val values = mutableMapOf<AccountOwner, CachedCourses>()
         var readFailure: Exception? = null
         var writeFailure: Exception? = null
         var rejectWrite = false
-        override suspend fun read(owner: CourseOwner): CachedCourses? {
+        override suspend fun read(owner: AccountOwner): CachedCourses? {
             readFailure?.let { throw it }
             return values[owner]
         }
-        override suspend fun replace(owner: CourseOwner, snapshot: CachedCourses, isCurrent: () -> Boolean): Boolean {
+        override suspend fun replace(owner: AccountOwner, snapshot: CachedCourses, isCurrent: () -> Boolean): Boolean {
             if (!isCurrent()) return false
             writeFailure?.let { throw it }
             if (rejectWrite) return false
             values[owner] = snapshot
             return true
         }
-        override suspend fun delete(owner: CourseOwner) { values.remove(owner) }
+        override suspend fun delete(owner: AccountOwner) { values.remove(owner) }
     }
 
     private fun remoteSession(unavailable: Boolean = false) = AcademicSession {
@@ -56,7 +56,7 @@ class CourseCacheRepositoryTest {
             val events = mutableListOf<StorageDiagnostic>()
             val session = remoteSession()
             try {
-                session.activate(session.begin(), MoodleSession("fixture", 12))
+                session.activateFixture(session.begin(), MoodleSession("fixture", 12))
                 val result = CoursesRepositoryImpl(session, cache, StorageDiagnostics(events::add)).getSnapshot().getOrThrow()!!
                 assertEquals("Curso descargado", result.courses.single().name)
                 assertEquals(CourseSource.REMOTE, result.source)
@@ -74,7 +74,7 @@ class CourseCacheRepositoryTest {
         val events = mutableListOf<StorageDiagnostic>()
         val session = remoteSession()
         try {
-            session.activate(session.begin(), MoodleSession("fixture", 12))
+            session.activateFixture(session.begin(), MoodleSession("fixture", 12))
             val repository = CoursesRepositoryImpl(session, cache, StorageDiagnostics(events::add))
             assertIs<CoursesStorageException>(repository.getSnapshot(refresh = false).exceptionOrNull())
             val result = repository.getSnapshot().getOrThrow()!!
@@ -89,7 +89,7 @@ class CourseCacheRepositoryTest {
         val cache = Cache().apply { readFailure = CourseCacheStorageException(kotlinx.io.IOException("fixture")) }
         val session = remoteSession(unavailable = true)
         try {
-            session.activate(session.begin(), MoodleSession("fixture", 12))
+            session.activateFixture(session.begin(), MoodleSession("fixture", 12))
             assertIs<CoursesStorageException>(CoursesRepositoryImpl(session, cache).getSnapshot().exceptionOrNull())
         } finally { session.clear() }
     }
@@ -98,7 +98,7 @@ class CourseCacheRepositoryTest {
         val cache = Cache().apply { readFailure = IllegalArgumentException("fixture programming error") }
         val session = remoteSession()
         try {
-            session.activate(session.begin(), MoodleSession("fixture", 12))
+            session.activateFixture(session.begin(), MoodleSession("fixture", 12))
             assertFailsWith<IllegalArgumentException> { CoursesRepositoryImpl(session, cache).getSnapshot() }
         } finally { session.clear() }
     }
@@ -112,7 +112,7 @@ class CourseCacheRepositoryTest {
             val events = mutableListOf<StorageDiagnostic>()
             val session = remoteSession()
             try {
-                session.activate(session.begin(), MoodleSession("fixture", 12))
+                session.activateFixture(session.begin(), MoodleSession("fixture", 12))
                 assertFailsWith<CancellationException> {
                     CoursesRepositoryImpl(session, cache, StorageDiagnostics(events::add)).getSnapshot()
                 }
@@ -123,30 +123,33 @@ class CourseCacheRepositoryTest {
 
     @Test fun remoteFailurePreservesOnlyTheActiveAccountsCachedCourses() = runTest {
         val cache = Cache()
-        val owner = CourseOwner(UNJBG_MOODLE_PROVIDER, 12)
-        val other = CourseOwner(UNJBG_MOODLE_PROVIDER, 99)
+        val owner = testOwner(12)
+        val other = testOwner(99)
         val snapshot = CachedCourses(listOf(CourseSummary(1, "Cuenta A", "A")), 123)
         cache.values[owner] = snapshot
         cache.values[other] = CachedCourses(listOf(CourseSummary(1, "Cuenta B", "B")), 456)
         val session = AcademicSession { IntegrationClients(createHttpClient(MockEngine {
             respond("unavailable", HttpStatusCode.ServiceUnavailable)
         })) }
+        val diagnostics = mutableListOf<AcademicDiagnostic>()
         try {
-            session.activate(session.begin(), MoodleSession("fixture", 12))
-            val result = CoursesRepositoryImpl(session, cache).getSnapshot().getOrThrow()!!
+            session.activateFixture(session.begin(), MoodleSession("fixture", 12))
+            val result = CoursesRepositoryImpl(session, cache, academicDiagnostics = AcademicDiagnostics(diagnostics::add)).getSnapshot().getOrThrow()!!
             assertEquals(snapshot.courses, result.courses)
             assertEquals(CourseSource.CACHE, result.source)
             assertTrue(result.refreshFailed)
+            assertEquals(AcademicOperation.COURSES, diagnostics.single().operation)
+            assertEquals(503, diagnostics.single().httpStatus)
             assertEquals(snapshot, cache.values[owner])
-            session.activate(session.begin(), MoodleSession("fixture-new", 100))
+            session.activateFixture(session.begin(), MoodleSession("fixture-new", 100))
             assertTrue(CoursesRepositoryImpl(session, cache).getCourses().isFailure)
         } finally { session.clear() }
     }
 
     @Test fun responseFromAnOldSessionCannotReplaceEitherAccountsSnapshot() = runTest {
         val cache = Cache()
-        val owner = CourseOwner(UNJBG_MOODLE_PROVIDER, 12)
-        val other = CourseOwner(UNJBG_MOODLE_PROVIDER, 99)
+        val owner = testOwner(12)
+        val other = testOwner(99)
         val previous = CachedCourses(listOf(CourseSummary(1, "Anterior", "A")), 123)
         val next = CachedCourses(listOf(CourseSummary(1, "Otra cuenta", "B")), 456)
         cache.values[owner] = previous
@@ -160,10 +163,10 @@ class CourseCacheRepositoryTest {
                 headers = headersOf(HttpHeaders.ContentType, "application/json"))
         })) }
         try {
-            session.activate(session.begin(), MoodleSession("fixture", 12))
+            session.activateFixture(session.begin(), MoodleSession("fixture", 12))
             val request = async { CoursesRepositoryImpl(session, cache).getCourses() }
             started.await()
-            session.activate(session.begin(), MoodleSession("fixture-new", 99))
+            session.activateFixture(session.begin(), MoodleSession("fixture-new", 99))
             release.complete(Unit)
             assertFailsWith<CancellationException> { request.await() }
             assertEquals(previous, cache.values[owner])

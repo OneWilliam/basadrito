@@ -12,6 +12,9 @@ import io.ktor.http.encodedPath
 import io.ktor.http.takeFrom
 import kotlin.coroutines.cancellation.CancellationException
 
+/** HTTP status without retaining a URL, body or credentials in the exception. */
+class HttpStatusFailure(val status: Int) : IllegalStateException("Respuesta HTTP no válida.")
+
 suspend fun <T> apiCall(block: suspend () -> T): Result<T> = try {
     Result.success(block())
 } catch (e: CancellationException) {
@@ -55,7 +58,7 @@ internal suspend fun HttpClient.getTextFollowingRedirects(url: String, maxHops: 
             hops++
             continue
         }
-        check(response.status.value in 200..299) { "Respuesta HTTP no válida (${response.status.value})." }
+        if (response.status.value !in 200..299) throw HttpStatusFailure(response.status.value)
         return response.bodyAsText()
     }
     error("Demasiadas redirecciones de autenticación.")

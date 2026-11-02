@@ -1,7 +1,5 @@
 package org.basadrito.app.database
 
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import androidx.sqlite.execSQL
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.basadrito.app.data.cache.*
@@ -11,54 +9,44 @@ import java.nio.file.Files
 import kotlin.test.*
 
 class AcademicMigrationTest {
-    @Test fun versionOneMigratesWithoutLosingCoursesAndSupportsNewAccountScopedData() = runTest {
-        val path = Files.createTempDirectory("basadrito-migration").resolve("academic.db").toString()
-        // Frozen schema v1 fixture, independent of the current entities and generated migration.
-        BundledSQLiteDriver().open(path).use {
-            it.execSQL("CREATE TABLE course_snapshots (provider TEXT NOT NULL, ownerId INTEGER NOT NULL, updatedAtMillis INTEGER NOT NULL, PRIMARY KEY(provider,ownerId))")
-            it.execSQL("CREATE TABLE courses (provider TEXT NOT NULL, ownerId INTEGER NOT NULL, courseId INTEGER NOT NULL, name TEXT NOT NULL, shortName TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(provider,ownerId,courseId))")
-            it.execSQL("INSERT INTO course_snapshots VALUES ('moodle:unjbg',12,1800000000123)")
-            it.execSQL("INSERT INTO courses VALUES ('moodle:unjbg',12,1,'Conservado','C',0)")
-            it.execSQL("PRAGMA user_version=1")
-        }
-        val database = openAcademicDatabase(path)
-        val owner = CourseOwner(UNJBG_MOODLE_PROVIDER, 12)
+    @Test fun newSchemaScopesAgendaToAccounts() = runTest {
+        val database = openAcademicDatabase(Files.createTempDirectory("basadrito-accounts").resolve("db").toString())
+        val identities = RoomAccountIdentityStore(database)
+        val first = AccountOwner(identities.resolve(org.basadrito.app.domain.auth.UniversityCode("fixture-12"), MoodleIdentity(UNJBG_MOODLE_PROVIDER, 12)) { true }.id)
+        val second = AccountOwner(identities.resolve(org.basadrito.app.domain.auth.UniversityCode("fixture-99"), MoodleIdentity(UNJBG_MOODLE_PROVIDER, 99)) { true }.id)
         try {
-            val cache = RoomCourseCache(database)
-            assertEquals("Conservado", cache.read(owner)!!.courses.single().name)
-            assertEquals(1800000000123L, cache.read(owner)!!.updatedAtMillis)
-            assertNull(cache.read(owner)!!.courses.single().startsAtEpochSeconds)
-            val academic = RoomAcademicCache(database)
-            val data = AcademicSnapshot(credits = CreditProgress(3.5, 12.5), tasks = emptyList(),
-                updatedAtMillis = mapOf(AcademicSection.CREDITS to 1800000000123L, AcademicSection.TASKS to 1800000000123L))
-            assertTrue(academic.replace(owner, data) { true })
-            assertEquals(data, academic.observe(owner).first())
-            assertNull(academic.read(CourseOwner(UNJBG_MOODLE_PROVIDER, 99)))
             val agenda = RoomAgendaCache(database)
-            val task = PersonalItem("same-id", "Mi tarea", kind = PersonalKind.TASK, date = "2026-10-22")
-            agenda.savePersonal(owner, task) { true }
-            val other = CourseOwner(UNJBG_MOODLE_PROVIDER, 99)
-            agenda.savePersonal(other, task.copy(title = "Otra cuenta")) { true }
-            agenda.savePersonal(owner, task.copy(completed = true)) { true }
-            assertTrue(agenda.observePersonal(owner).first().single().completed)
-            agenda.deletePersonal(owner, task.id) { true }
-            assertTrue(agenda.observePersonal(owner).first().isEmpty())
-            assertEquals("Otra cuenta", agenda.observePersonal(other).first().single().title)
+            val item = PersonalItem("event", "Primera cuenta", kind = PersonalKind.EVENT, date = "2026-10-22")
+            agenda.savePersonal(first, item) { true }
+            agenda.savePersonal(second, item.copy(title = "Segunda cuenta")) { true }
+            assertEquals("Primera cuenta", agenda.observePersonal(first).first().single().title)
+            assertEquals("Segunda cuenta", agenda.observePersonal(second).first().single().title)
+            val courses = RoomCourseCache(database)
+            courses.replace(first, CachedCourses(listOf(org.basadrito.app.domain.courses.CourseSummary(1, "A", "A")), 100)) { true }
+            courses.replace(second, CachedCourses(listOf(org.basadrito.app.domain.courses.CourseSummary(1, "B", "B")), 100)) { true }
+            val academic = RoomAcademicCache(database)
+            academic.replace(first, AcademicSnapshot(credits = CreditProgress(3.0, 10.0),
+                updatedAtMillis = mapOf(AcademicSection.CREDITS to 100L))) { true }
             val month = CalendarMonth(2026, 10)
-            agenda.replaceMonth(owner, month, CalendarMonthData(emptyList(), 1800000000123L)) { true }
-            assertNotNull(agenda.observeMonth(owner, month).first())
-            assertNull(agenda.observeMonth(other, month).first())
+            agenda.replaceMonth(first, month, CalendarMonthData(emptyList(), 100)) { true }
+            var checks = 0
+            assertFailsWith<kotlin.coroutines.cancellation.CancellationException> {
+                identities.delete(first.id) { ++checks == 1 }
+            }
+            assertEquals("Primera cuenta", agenda.observePersonal(first).first().single().title)
+            assertEquals("A", courses.read(first)!!.courses.single().name)
+            identities.delete(first.id) { true }
+            assertTrue(agenda.observePersonal(first).first().isEmpty())
+            assertNull(agenda.observeMonth(first, month).first())
+            assertNull(courses.read(first))
+            assertNull(academic.read(first))
+            assertEquals("Segunda cuenta", agenda.observePersonal(second).first().single().title)
+            assertEquals("B", courses.read(second)!!.courses.single().name)
         } finally { database.close() }
-        val reopened = openAcademicDatabase(path)
-        try {
-            assertEquals(CreditProgress(3.5, 12.5), RoomAcademicCache(reopened).read(owner)!!.credits)
-            assertEquals("Otra cuenta", RoomAgendaCache(reopened).observePersonal(CourseOwner(UNJBG_MOODLE_PROVIDER, 99)).first().single().title)
-            assertEquals(1800000000123L, RoomAgendaCache(reopened).observeMonth(owner, CalendarMonth(2026, 10)).first()!!.updatedAtMillis)
-        } finally { reopened.close() }
     }
     @Test fun failedAccountGuardRollsBackAcademicAndPersonalChanges() = runTest {
         val database = openAcademicDatabase(Files.createTempDirectory("basadrito-guards").resolve("db").toString())
-        val owner = CourseOwner(UNJBG_MOODLE_PROVIDER, 12)
+        val owner = AccountOwner(RoomAccountIdentityStore(database).resolve(org.basadrito.app.domain.auth.UniversityCode("fixture-12"), MoodleIdentity(UNJBG_MOODLE_PROVIDER, 12)) { true }.id)
         try {
             val cache = RoomAcademicCache(database)
             val data = AcademicSnapshot(credits = CreditProgress(3.0, 10.0), updatedAtMillis = mapOf(AcademicSection.CREDITS to 100L))

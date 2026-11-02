@@ -13,7 +13,8 @@ class AcademicRulesTest {
         val records = listOf(AcademicRecord(courseCode = "A", approved = false), AcademicRecord(courseCode = "A", approved = true),
             AcademicRecord(courseCode = "A", approved = true), AcademicRecord(courseCode = "B", approved = false))
         assertEquals(CreditProgress(3.5, 7.5), calculateCredits(plan, records))
-        assertFailsWith<IllegalArgumentException> { calculateCredits(plan, listOf(AcademicRecord(courseCode = "A", approved = null))) }
+        assertEquals(CreditProgress(0.0, 7.5), calculateCredits(plan, listOf(AcademicRecord(courseCode = "A", approved = null))))
+        assertFailsWith<IllegalArgumentException> { calculateCredits(plan, listOf(AcademicRecord(courseCode = "A", grade = "12", attempt = "1", approved = null))) }
         assertFailsWith<IllegalArgumentException> { calculateCredits(listOf(MallaCourse(code = "A", credits = "?")), records) }
     }
     @Test fun absentSubmissionOrAttendanceIsNotZeroOrCompleted() {
@@ -21,6 +22,26 @@ class AcademicRulesTest {
         assertEquals(80.0, CourseAttendance("A", 8, 10).percentage)
         assertNull(AcademicTask(1, 1, "T", null, null, SubmissionState.UNKNOWN, null).pending)
         assertFalse(AcademicTask(1, 1, "T", null, null, SubmissionState.SUBMITTED, false).pending!!)
+    }
+    @Test fun selectedAttendancePeriodAndSingleCellCurriculumHeadingsAreRead() {
+        assertEquals("active", IntranetHtmlParser.parseSelectedAttendancePeriod("""<select id="select-term"><option value="old">Anterior</option><option selected value="active">Actual</option></select>"""))
+        assertEquals("", IntranetHtmlParser.parseSelectedAttendancePeriod("""<select id="select-term"><option value="old">Anterior</option><option value="new">Otro</option></select>"""))
+        val plan = IntranetHtmlParser.parseMalla("""<table><tr><th colspan="8">CICLO I</th></tr><tr><td>19.084E1</td><td>Diseño</td><td>4</td><td>2</td><td>0</td><td>2</td></tr></table>""")
+        assertEquals(1, plan.single().cycle)
+        assertEquals(CreditProgress(4.0, 4.0), calculateCredits(plan, listOf(AcademicRecord(course = "19.084E1 - Diseño", approved = true))))
+    }
+    @Test fun curriculumHeadingsOutsideTablesAndElectiveSlotsAreNotDoubleCounted() {
+        val html = """<h5>Ciclo 8</h5><table><tr><th>Código</th><th>Asignatura</th><th>Créditos</th></tr>
+            <tr><td>19.08444</td><td>Curso</td><td>4</td><td>2</td><td>0</td><td>2</td></tr>
+            <tr><td>19.084E1</td><td>Alternativa 1</td><td>4</td><td>2</td><td>0</td><td>2</td></tr>
+            <tr><td>19.084E2</td><td>Alternativa 2</td><td>4</td><td>2</td><td>0</td><td>2</td></tr>
+            <tr><td>19.08ELC01</td><td>Electivo 01</td><td>4</td><td>2</td><td>0</td><td>2</td></tr></table>"""
+        val plan = IntranetHtmlParser.parseMalla(html)
+        assertEquals(4, plan.size)
+        assertTrue(plan.all { it.cycle == 8 })
+        val records = listOf(AcademicRecord(courseCode = "19.084E1", approved = true), AcademicRecord(courseCode = "19.084E2", approved = true),
+            AcademicRecord(courseCode = "19.08ELC01", approved = true))
+        assertEquals(CreditProgress(4.0, 8.0), calculateCredits(plan, records))
     }
     @Test fun civilDatesAndMonthsRespectLeapYearsAndInstitutionTimezone() {
         assertEquals(29, CalendarMonth(2024, 2).days)

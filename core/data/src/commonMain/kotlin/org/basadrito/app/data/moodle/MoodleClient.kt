@@ -76,7 +76,7 @@ class MoodleClient(
         if (parsed is JsonObject && ("exception" in parsed || "errorcode" in parsed || "error" in parsed)) {
             val code = (parsed["errorcode"] as? JsonPrimitive)?.content
             if (code in setOf("invalidtoken", "requireloginerror", "notloggedin")) throw MoodleSessionExpired()
-            error("Moodle rechazó la consulta.")
+            throw MoodleQueryFailure(safeMoodleCode(code))
         }
         return AppJson.decodeFromString<T>(text)
     }

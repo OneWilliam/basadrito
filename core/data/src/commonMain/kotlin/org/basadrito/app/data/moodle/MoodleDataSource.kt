@@ -10,6 +10,11 @@ import org.basadrito.app.data.moodle.dto.SubmissionStatus
 import org.basadrito.app.data.moodle.MoodleClient
 import org.basadrito.app.data.http.apiCall
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonElement
+
+data class AssignmentBatch(val assignments: List<Assignment>, val warnings: List<JsonElement>)
 
 
 class MoodleDataSource(
@@ -51,16 +56,19 @@ class MoodleDataSource(
     suspend fun getGrades(token: String, userId: Int): Result<GradeResponse> =
         api.getGrades(token, userId)
 
-    suspend fun getAssignments(token: String, courseIds: List<Int>): Result<List<Assignment>> =
+    suspend fun getAssignments(token: String, courseIds: List<Int>): Result<AssignmentBatch> =
         api.getAssignments(token, courseIds).mapCatching { response ->
-            require(response.warnings.isEmpty()) { "No se pudieron consultar las tareas de todos los cursos." }
-            response.courses.flatMap { course -> course.assignments.map { assignment ->
+            val assignments = response.courses.flatMap { course -> course.assignments.map { assignment ->
                 if (assignment.course > 0) assignment else assignment.copy(course = course.id)
             } }
+            AssignmentBatch(assignments, response.warnings)
         }
 
     suspend fun getSubmissionStatus(token: String, assignId: Int): Result<SubmissionStatus> =
-        api.getSubmissionStatus(token, assignId)
+        api.getSubmissionStatus(token, assignId).mapCatching { response ->
+            ensureNoWarnings(response.warnings)
+            response
+        }
 
     suspend fun getCourseContents(token: String, courseId: Int): Result<List<CourseSection>> =
         api.getCourseContents(token, courseId)
@@ -77,4 +85,36 @@ class MoodleDataSource(
             }
             teachers
         }
+}
+
+private fun ensureNoWarnings(warnings: List<JsonElement>) {
+    summarizeWarnings(warnings)?.let { throw it }
+}
+
+internal fun summarizeWarnings(warnings: List<JsonElement>): MoodleWarningsFailure? {
+    if (warnings.isEmpty()) return null
+    val codes = warnings.map { warning ->
+        safeMoodleCode(((warning as? JsonObject)?.get("warningcode") as? JsonPrimitive)?.content)
+    }.distinct()
+    val items = warnings.map { warning ->
+        when (((warning as? JsonObject)?.get("item") as? JsonPrimitive)?.content?.lowercase()) {
+            "course" -> "course"
+            "module" -> "module"
+            "assignment" -> "assignment"
+            else -> "other"
+        }
+    }.distinct()
+    val targets = warnings.mapNotNull { warning ->
+        val obj = warning as? JsonObject ?: return@mapNotNull null
+        val item = when ((obj["item"] as? JsonPrimitive)?.content?.lowercase()) {
+            "course" -> MoodleWarningItem.COURSE
+            "module" -> MoodleWarningItem.MODULE
+            "assignment" -> MoodleWarningItem.ASSIGNMENT
+            else -> return@mapNotNull null
+        }
+        val id = (obj["itemid"] as? JsonPrimitive)?.content?.toLongOrNull()?.takeIf { it > 0 }
+            ?: return@mapNotNull null
+        MoodleWarningTarget(item, id)
+    }.distinct().take(5)
+    return MoodleWarningsFailure(warnings.size, codes.singleOrNull() ?: "multiple", items.singleOrNull() ?: "multiple", targets)
 }

@@ -45,7 +45,8 @@ class AndroidIntranetEvaluationSession(private val session: AcademicSession) {
         check(session.isCurrent(connection)) { "La sesión cambió durante la comprobación." }
         val moodle = connection.moodle ?: error("La sesión ya no está disponible.")
         connection.allowOfflineRead = true
-        PortalAccess(StudentIdentity(moodle.username, moodle.fullName), intranetAvailable = true,
+        PortalAccess(StudentIdentity(requireNotNull(connection.account).universityCode.value, moodle.fullName), intranetAvailable = true,
+            accountId = requireNotNull(connection.account).id,
             sessionRemembered = session.persist(connection))
     }
 

@@ -28,7 +28,7 @@ class CoursesRefreshTest {
                 headers = headersOf(HttpHeaders.ContentType, "application/json"))
         })) }
         try {
-            session.activate(session.begin(), MoodleSession("fixture", 12))
+            session.activateFixture(session.begin(), MoodleSession("fixture", 12))
             val repository = CoursesRepositoryImpl(session)
             val first = async(start = CoroutineStart.UNDISPATCHED) { repository.refreshCourses(initial = true) }
             started.await()
@@ -46,24 +46,24 @@ class CoursesRefreshTest {
     }
 
     @Test fun observersFollowOnlyTheActiveOwnerAndLogoutRemovesVisibleData() = runTest {
-        val stored = MutableStateFlow<Map<CourseOwner, CachedCourses>>(emptyMap())
+        val stored = MutableStateFlow<Map<AccountOwner, CachedCourses>>(emptyMap())
         val cache = object : CourseCache {
-            override fun observe(owner: CourseOwner) = stored.map { it[owner] }.distinctUntilChanged()
-            override suspend fun read(owner: CourseOwner) = stored.value[owner]
-            override suspend fun replace(owner: CourseOwner, snapshot: CachedCourses, isCurrent: () -> Boolean): Boolean {
+            override fun observe(owner: AccountOwner) = stored.map { it[owner] }.distinctUntilChanged()
+            override suspend fun read(owner: AccountOwner) = stored.value[owner]
+            override suspend fun replace(owner: AccountOwner, snapshot: CachedCourses, isCurrent: () -> Boolean): Boolean {
                 if (!isCurrent()) return false
                 stored.update { it + (owner to snapshot) }
                 return true
             }
-            override suspend fun delete(owner: CourseOwner) { stored.update { it - owner } }
+            override suspend fun delete(owner: AccountOwner) { stored.update { it - owner } }
         }
         val session = AcademicSession { IntegrationClients(createHttpClient(MockEngine { error("No HTTP expected") })) }
-        val first = CourseOwner(UNJBG_MOODLE_PROVIDER, 12)
-        val second = CourseOwner(UNJBG_MOODLE_PROVIDER, 99)
+        val first = testOwner(12)
+        val second = testOwner(99)
         fun snapshot(name: String) = CachedCourses(listOf(CourseSummary(1, name, name)), 123)
         try {
             stored.value = mapOf(first to snapshot("A"), second to snapshot("B"))
-            session.activate(session.begin(), MoodleSession("fixture-A", 12))
+            session.activateFixture(session.begin(), MoodleSession("fixture-A", 12))
             val repository = CoursesRepositoryImpl(session, cache)
             val screens = List(2) { repository.observeCourses().stateIn(backgroundScope, SharingStarted.Eagerly, CourseFeed()) }
             for (screen in screens) assertEquals("A", screen.first { it.snapshot != null }.snapshot!!.courses.single().name)
@@ -73,7 +73,7 @@ class CoursesRefreshTest {
             }.snapshot!!.courses.single().name)
             session.clear()
             for (screen in screens) assertNull(screen.first { it.snapshot == null }.snapshot)
-            session.activate(session.begin(), MoodleSession("fixture-B", 99))
+            session.activateFixture(session.begin(), MoodleSession("fixture-B", 99))
             for (screen in screens) assertEquals("B", screen.first { it.snapshot != null }.snapshot!!.courses.single().name)
             assertEquals("A actualizada", cache.read(first)!!.courses.single().name)
         } finally { session.close() }

@@ -10,6 +10,8 @@ import org.basadrito.app.data.http.createHttpClient
 import org.basadrito.app.data.moodle.dto.MoodleSession
 import org.basadrito.app.domain.auth.AccessMode
 import org.basadrito.app.data.diagnostics.*
+import org.basadrito.app.data.cache.AccountIdentityStore
+import org.basadrito.app.domain.auth.AccountIdentity
 import kotlin.coroutines.cancellation.CancellationException
 
 
@@ -17,12 +19,14 @@ import kotlin.coroutines.cancellation.CancellationException
 class AcademicSession(
     private val store: SessionStore = NoSessionStore,
     private val diagnostics: StorageDiagnostics = ConsoleStorageDiagnostics,
+    internal val identities: AccountIdentityStore? = null,
     private val createClients: (CookiesStorage) -> IntegrationClients = { IntegrationClients(createHttpClient(it)) },
 ) {
     internal class Connection(
         val clients: IntegrationClients,
         val cookies: SessionCookieStorage,
         var moodle: MoodleSession? = null,
+        var account: AccountIdentity? = null,
         var mode: AccessMode = AccessMode.VERIFIED,
         var allowOfflineRead: Boolean = false,
     ) {
@@ -84,7 +88,8 @@ class AcademicSession(
         val moodle = candidate.moodle ?: return false
         if (!isCurrent(candidate)) return false
         return try {
-            store.save(SavedSession(moodle, cookies, allowOfflineRead = candidate.allowOfflineRead)) {
+            store.save(SavedSession(moodle, cookies, allowOfflineRead = candidate.allowOfflineRead,
+                universityCode = candidate.account?.universityCode?.value)) {
                 isCurrent(candidate) && candidate.moodle != null
             } && isCurrent(candidate)
         } catch (cancelled: CancellationException) {
@@ -120,6 +125,7 @@ class AcademicSession(
         active.compareAndSet(candidate, null)
         candidate.workScope.cancel()
         candidate.moodle = null
+        candidate.account = null
         candidate.clients.close()
     }
 }

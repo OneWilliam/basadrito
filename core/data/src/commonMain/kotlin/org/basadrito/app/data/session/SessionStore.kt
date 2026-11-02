@@ -26,6 +26,7 @@ data class SavedSession(
     val cookies: List<SavedCookie>,
     val version: Int = 1,
     val allowOfflineRead: Boolean = false,
+    val universityCode: String? = null,
 ) {
     override fun toString() = "SavedSession(<redacted>)"
 }

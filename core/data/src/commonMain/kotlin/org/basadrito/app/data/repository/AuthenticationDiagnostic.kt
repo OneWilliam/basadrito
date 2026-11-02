@@ -3,6 +3,7 @@ package org.basadrito.app.data.repository
 import io.ktor.client.plugins.ResponseException
 import org.basadrito.app.data.intranet.IntranetLoginFailure
 import org.basadrito.app.data.moodle.MoodleLoginFailure
+import org.basadrito.app.data.http.HttpStatusFailure
 
 enum class AuthenticationProvider { MOODLE, INTRANET }
 
@@ -31,6 +32,7 @@ internal fun authenticationDiagnostic(provider: AuthenticationProvider, error: E
         provider = provider,
         step = intranet?.step?.name ?: moodle?.step?.name ?: "LOGIN",
         errorType = chain.last()::class.simpleName ?: "Exception",
-        httpStatus = intranet?.httpStatus ?: chain.filterIsInstance<ResponseException>().firstOrNull()?.response?.status?.value,
+        httpStatus = intranet?.httpStatus ?: chain.filterIsInstance<ResponseException>().firstOrNull()?.response?.status?.value
+            ?: chain.filterIsInstance<HttpStatusFailure>().firstOrNull()?.status,
     )
 }

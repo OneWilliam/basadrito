@@ -9,6 +9,7 @@ enum class AccessMode { VERIFIED, LOCAL_ONLY }
 data class PortalAccess(
     val student: StudentIdentity,
     val intranetAvailable: Boolean,
+    val accountId: AccountId,
     val intranetRequirement: IntranetRequirement? = null,
     val sessionRemembered: Boolean = false,
     val mode: AccessMode = AccessMode.VERIFIED,
@@ -27,5 +28,7 @@ class SessionRecoveryException(val reason: SessionRecoveryFailure) : IllegalStat
 interface AuthRepository {
     suspend fun restoreSession(): Result<PortalAccess?>
     suspend fun signIn(username: String, moodlePassword: String, intranetPassword: String): Result<PortalAccess>
+    /** Deletes the active account's local data and signs it out. */
+    suspend fun deleteCurrentAccountData(): Result<Unit>
     fun signOut()
 }

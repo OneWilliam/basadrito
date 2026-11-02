@@ -15,6 +15,7 @@ class CoursesRepositoryImpl(
     private val session: AcademicSession,
     private val cache: CourseCache = NoCourseCache,
     private val diagnostics: StorageDiagnostics = ConsoleStorageDiagnostics,
+    private val academicDiagnostics: AcademicDiagnostics = ConsoleAcademicDiagnostics,
 ) : CoursesRepository {
     private class AccountCourses(val connection: AcademicSession.Connection) {
         val feed = MutableStateFlow(CourseFeed())
@@ -29,7 +30,7 @@ class CoursesRepositoryImpl(
     override fun observeCourses(): Flow<CourseFeed> = session.activeConnection.flatMapLatest { connection ->
         if (connection == null) flowOf(CourseFeed()) else flow {
             val state = context(connection)
-            val owner = CourseOwner(UNJBG_MOODLE_PROVIDER, requireNotNull(connection.moodle).userId)
+            val owner = AccountOwner(requireNotNull(connection.account).id)
             val local = state.observationRevision.flatMapLatest {
                 cache.observe(owner).map { Result.success(it) }.catch { error ->
                     if (error !is CourseCacheStorageException) throw error
@@ -109,7 +110,7 @@ class CoursesRepositoryImpl(
     private suspend fun fetchSnapshot(connection: AcademicSession.Connection, refresh: Boolean): Result<CourseSnapshot?> {
         val account = connection.moodle
             ?: return Result.failure(IllegalStateException("La sesión terminó."))
-        val owner = CourseOwner(UNJBG_MOODLE_PROVIDER, account.userId)
+        val owner = AccountOwner(requireNotNull(connection.account).id)
         val local = try {
             Result.success(cache.read(owner))
         } catch (error: CourseCacheStorageException) {
@@ -141,7 +142,8 @@ class CoursesRepositoryImpl(
                 Result.success(CourseSnapshot(snapshot.courses, CourseSource.REMOTE, snapshot.updatedAtMillis,
                     cacheWarning = warning))
             },
-            onFailure = {
+            onFailure = { error ->
+                academicDiagnostics.report(AcademicOperation.COURSES, error)
                 local.fold(
                     onSuccess = { cached ->
                         if (cached != null) Result.success(cached.asSnapshot(refreshFailed = true))

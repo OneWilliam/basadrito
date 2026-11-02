@@ -2,12 +2,14 @@ package org.basadrito.app.database
 
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
-import org.basadrito.app.data.cache.CourseOwner
+import org.basadrito.app.data.cache.AccountOwner
 import org.basadrito.app.domain.academic.*
 import kotlin.coroutines.cancellation.CancellationException
 
-@Entity(tableName = "academic_snapshots", indices = [Index(value = ["provider", "ownerId"], unique = true)])
-data class AcademicSnapshotEntity(@PrimaryKey val accountKey: String, val provider: String, val ownerId: Int,
+@Entity(tableName = "academic_snapshots",
+    foreignKeys = [ForeignKey(entity = LocalAccountEntity::class, parentColumns = ["id"],
+        childColumns = ["accountKey"], onDelete = ForeignKey.CASCADE)])
+data class AcademicSnapshotEntity(@PrimaryKey val accountKey: String,
     val approvedCredits: Double?, val totalCredits: Double?, val creditsAtMillis: Long?,
     val scheduleAtMillis: Long?, val attendanceAtMillis: Long?, val teachersAtMillis: Long?, val tasksAtMillis: Long?)
 
@@ -62,14 +64,14 @@ data class AcademicGraph(
     }
 }
 
-internal fun CourseOwner.academicKey() = "${provider.length}:$provider:$userId"
+internal fun AccountOwner.academicKey() = id.value
 
 @Dao
 abstract class AcademicOverviewDao {
-    @Transaction @Query("SELECT * FROM academic_snapshots WHERE provider = :provider AND ownerId = :ownerId")
-    abstract fun observe(provider: String, ownerId: Int): Flow<AcademicGraph?>
-    @Transaction @Query("SELECT * FROM academic_snapshots WHERE provider = :provider AND ownerId = :ownerId")
-    abstract suspend fun read(provider: String, ownerId: Int): AcademicGraph?
+    @Transaction @Query("SELECT * FROM academic_snapshots WHERE accountKey = :accountId")
+    abstract fun observe(accountId: String): Flow<AcademicGraph?>
+    @Transaction @Query("SELECT * FROM academic_snapshots WHERE accountKey = :accountId")
+    abstract suspend fun read(accountId: String): AcademicGraph?
     @Upsert abstract suspend fun put(snapshot: AcademicSnapshotEntity)
     @Insert abstract suspend fun putClasses(rows: List<AcademicClassEntity>)
     @Insert abstract suspend fun putAttendance(rows: List<AcademicAttendanceEntity>)
@@ -81,10 +83,10 @@ abstract class AcademicOverviewDao {
     @Query("DELETE FROM academic_tasks WHERE accountKey = :key") abstract suspend fun clearTasks(key: String)
 
     @Transaction
-    open suspend fun replace(owner: CourseOwner, data: AcademicSnapshot, isCurrent: () -> Boolean): Boolean {
+    open suspend fun replace(owner: AccountOwner, data: AcademicSnapshot, isCurrent: () -> Boolean): Boolean {
         if (!isCurrent()) return false
         val key = owner.academicKey()
-        put(AcademicSnapshotEntity(key, owner.provider, owner.userId, data.credits?.approved, data.credits?.total,
+        put(AcademicSnapshotEntity(key, data.credits?.approved, data.credits?.total,
             data.updatedAtMillis[AcademicSection.CREDITS], data.updatedAtMillis[AcademicSection.SCHEDULE],
             data.updatedAtMillis[AcademicSection.ATTENDANCE], data.updatedAtMillis[AcademicSection.TEACHERS],
             data.updatedAtMillis[AcademicSection.TASKS]))

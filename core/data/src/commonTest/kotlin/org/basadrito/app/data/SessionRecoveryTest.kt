@@ -41,6 +41,7 @@ import kotlin.test.assertTrue
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class SessionRecoveryTest {
     private class Store : SessionStore {
+        val identities = TestIdentityStore()
         var value: SavedSession? = null
         var loadFailure = false
         var saveFailure = false
@@ -62,18 +63,18 @@ class SessionRecoveryTest {
     private enum class Mode { SUCCESS, NETWORK, REVOKED, EXPIRED, EVALUATION, SERVER_ERROR, CHANGED_HTML, OTHER_IDENTITY, UNKNOWN_MOODLE }
 
     private class Cache : CourseCache {
-        val values = mutableMapOf<CourseOwner, CachedCourses>()
+        val values = mutableMapOf<AccountOwner, CachedCourses>()
         var readFailure: Exception? = null
-        override suspend fun read(owner: CourseOwner): CachedCourses? {
+        override suspend fun read(owner: AccountOwner): CachedCourses? {
             readFailure?.let { throw it }
             return values[owner]
         }
-        override suspend fun replace(owner: CourseOwner, snapshot: CachedCourses, isCurrent: () -> Boolean): Boolean {
+        override suspend fun replace(owner: AccountOwner, snapshot: CachedCourses, isCurrent: () -> Boolean): Boolean {
             if (!isCurrent()) return false
             values[owner] = snapshot
             return true
         }
-        override suspend fun delete(owner: CourseOwner) { values.remove(owner) }
+        override suspend fun delete(owner: AccountOwner) { values.remove(owner) }
     }
 
     private class Fixture(val store: Store, val mode: Mode = Mode.SUCCESS, val cache: CourseCache = NoCourseCache,
@@ -82,7 +83,7 @@ class SessionRecoveryTest {
         val paths = mutableListOf<String>()
         val receivedCookies = mutableListOf<String>()
         val httpClients = mutableListOf<HttpClient>()
-        val session = AcademicSession(store, diagnostics = storageDiagnostics) { cookieStorage ->
+        val session = AcademicSession(store, diagnostics = storageDiagnostics, identities = store.identities) { cookieStorage ->
             IntegrationClients(createHttpClient(MockEngine { request ->
                 val path = request.url.encodedPath.ifEmpty { "/" }
                 paths += path
@@ -122,7 +123,8 @@ class SessionRecoveryTest {
     fun restartUsesSavedTokenAndCookiesWithoutPostingCredentials() = runTest {
         val store = Store()
         val first = Fixture(store)
-        assertTrue(first.login().sessionRemembered)
+        val original = first.login()
+        assertTrue(original.sessionRemembered)
         val json = AppJson.encodeToString(assertNotNull(store.value))
         store.value = AppJson.decodeFromString<SavedSession>(json)
         assertFalse(json.contains("fixture-moodle-password"))
@@ -131,6 +133,7 @@ class SessionRecoveryTest {
         val reopened = Fixture(store)
         try {
             val access = assertNotNull(reopened.auth.restoreSession().getOrThrow())
+            assertEquals(original.accountId, access.accountId)
             assertTrue(access.sessionRemembered)
             assertTrue(access.intranetAvailable)
             assertEquals(listOf("/webservice/rest/server.php", "/perfil"), reopened.paths)
@@ -224,8 +227,8 @@ class SessionRecoveryTest {
     @Test
     fun offlineRecoveryRequiresSavedAccessAndOnlyReadsItsOwner() = runTest {
         val cache = Cache()
-        val owner = CourseOwner(UNJBG_MOODLE_PROVIDER, 12)
-        val other = CourseOwner(UNJBG_MOODLE_PROVIDER, 99)
+        val owner = testOwner(12)
+        val other = testOwner(99)
         cache.values[owner] = CachedCourses(listOf(CourseSummary(1, "Cuenta A", "A")), 123)
         cache.values[other] = CachedCourses(listOf(CourseSummary(1, "Cuenta B", "B")), 456)
         val store = Store()
@@ -249,7 +252,7 @@ class SessionRecoveryTest {
     @Test
     fun cachedDataCannotBypassRevocationUnknownResponsesOrEvaluation() = runTest {
         val cache = Cache()
-        cache.values[CourseOwner(UNJBG_MOODLE_PROVIDER, 12)] = CachedCourses(emptyList(), 123)
+        cache.values[testOwner(12)] = CachedCourses(emptyList(), 123)
         for (mode in listOf(Mode.REVOKED, Mode.EXPIRED, Mode.OTHER_IDENTITY, Mode.CHANGED_HTML, Mode.UNKNOWN_MOODLE)) {
             val store = Store()
             Fixture(store).apply { login(); endProcess() }
@@ -268,7 +271,7 @@ class SessionRecoveryTest {
     @Test
     fun cacheFromAnotherAccountNeverUnlocksOfflineRecovery() = runTest {
         val cache = Cache()
-        cache.values[CourseOwner(UNJBG_MOODLE_PROVIDER, 99)] = CachedCourses(emptyList(), 123)
+        cache.values[testOwner(99)] = CachedCourses(emptyList(), 123)
         val store = Store()
         Fixture(store).apply { login(); endProcess() }
         val reopened = Fixture(store, Mode.NETWORK, cache)
@@ -295,6 +298,34 @@ class SessionRecoveryTest {
         assertEquals(StorageArea.COURSE_CACHE, events.single().area)
         assertEquals(StorageAction.READ, events.single().action)
         assertFalse(events.single().logLine().contains("fixture-secret"))
+    }
+
+    @Test fun offlineAccountLookupFailureIsStorageErrorAndKeepsSavedSession() = runTest {
+        val store = Store()
+        Fixture(store).apply { login(); endProcess() }
+        val saved = store.value
+        store.identities.findFailure = AccountIdentityStorageException(kotlinx.io.IOException("fixture-secret"))
+        val events = mutableListOf<StorageDiagnostic>()
+        val reopened = Fixture(store, Mode.NETWORK, storageDiagnostics = StorageDiagnostics(events::add))
+        val error = reopened.auth.restoreSession().exceptionOrNull() as SessionRecoveryException
+        assertEquals(SessionRecoveryFailure.STORAGE, error.reason)
+        assertEquals(saved, store.value)
+        assertNull(reopened.session.authenticated())
+        assertEquals(StorageArea.ACCOUNT_IDENTITY, events.single().area)
+        assertFalse(events.single().logLine().contains("fixture-secret"))
+    }
+
+    @Test fun restoredSessionCannotUseAnIdentityWithAnotherUniversityCode() = runTest {
+        val store = Store()
+        Fixture(store).apply { login(); endProcess() }
+        store.value = requireNotNull(store.value).copy(universityCode = "different-code")
+        val reopened = Fixture(store)
+        try {
+            val result = reopened.auth.restoreSession()
+            assertEquals(SessionRecoveryFailure.EXPIRED, (result.exceptionOrNull() as SessionRecoveryException).reason)
+            assertNull(reopened.session.authenticated())
+            assertNull(store.value)
+        } finally { reopened.endProcess() }
     }
 
     @Test fun diagnosticFailureDuringRestorationStillClosesTheProvisionalClient() = runTest {

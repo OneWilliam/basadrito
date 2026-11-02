@@ -11,11 +11,13 @@ import org.basadrito.app.data.session.AcademicSession
 import org.basadrito.app.domain.auth.AuthRepository
 import org.basadrito.app.domain.auth.PortalAccess
 import org.basadrito.app.domain.auth.StudentIdentity
+import org.basadrito.app.domain.auth.UniversityCode
 import org.basadrito.app.domain.auth.IntranetRequirement
 import org.basadrito.app.domain.auth.SessionRecoveryException
 import org.basadrito.app.domain.auth.SessionRecoveryFailure
 import org.basadrito.app.data.intranet.IntranetLoginFailure
 import org.basadrito.app.data.intranet.IntranetLoginStep
+import org.basadrito.app.data.http.HttpStatusFailure
 import kotlin.coroutines.cancellation.CancellationException
 
 class AuthRepositoryImpl(
@@ -37,13 +39,17 @@ class AuthRepositoryImpl(
                 if (required.step != IntranetLoginStep.EVALUATION_REQUIRED) throw required
                 false
             }
+            val identities = session.identities ?: error("El almacenamiento de cuentas no está disponible.")
+            candidate.account = identities.resolve(UniversityCode(username.trim()),
+                MoodleIdentity(UNJBG_MOODLE_PROVIDER, moodle.userId)) { session.isCurrent(candidate) }
             if (!session.activate(candidate, moodle)) throw CancellationException("Operación cancelada")
             candidate.allowOfflineRead = intranetReady
             val remembered = session.persist(candidate)
             session.requireCurrent(candidate)
             Result.success(PortalAccess(
-                StudentIdentity(moodle.username, moodle.fullName),
+                StudentIdentity(requireNotNull(candidate.account).universityCode.value, moodle.fullName),
                 intranetAvailable = intranetReady,
+                accountId = requireNotNull(candidate.account).id,
                 intranetRequirement = if (intranetReady) null else IntranetRequirement.TEACHER_EVALUATION,
                 sessionRemembered = remembered,
             ))
@@ -52,6 +58,14 @@ class AuthRepositoryImpl(
             throw cancelled
         } catch (error: Exception) {
             session.discard(candidate)
+
+            if (error is AccountIdentityStorageException) {
+                storageDiagnostics.report(StorageArea.ACCOUNT_IDENTITY, StorageAction.WRITE, error)
+                return Result.failure(IllegalStateException("No se pudo abrir la cuenta local. Intenta nuevamente."))
+            }
+            if (error is AccountIdentityConflictException) {
+                return Result.failure(IllegalStateException("El código universitario no coincide con la cuenta Moodle guardada."))
+            }
 
             diagnostics.report(authenticationDiagnostic(provider, error))
             val service = if (provider == AuthenticationProvider.MOODLE) "Moodle" else "Intranet"
@@ -87,6 +101,16 @@ class AuthRepositoryImpl(
                 username = site.username.ifBlank { saved.moodle.username },
                 fullName = site.fullname.ifBlank { "${site.firstName} ${site.lastName}".trim() }.ifBlank { saved.moodle.fullName },
             )
+            candidate.account = (session.identities ?: throw MoodleSessionExpired()).let { identities ->
+                val identity = MoodleIdentity(UNJBG_MOODLE_PROVIDER, moodle.userId)
+                val account = identities.find(identity) ?: saved.universityCode?.let { code ->
+                    identities.resolve(UniversityCode(code), identity) { session.isCurrent(candidate) }
+                } ?: throw MoodleSessionExpired()
+                if (saved.universityCode != null && saved.universityCode != account.universityCode.value) {
+                    throw MoodleSessionExpired()
+                }
+                account
+            }
             provider = AuthenticationProvider.INTRANET
             val intranetReady = try {
                 candidate.clients.intranet.checkAccess().getOrThrow()
@@ -100,8 +124,9 @@ class AuthRepositoryImpl(
             val remembered = session.persist(candidate)
             session.requireCurrent(candidate)
             Result.success(PortalAccess(
-                StudentIdentity(moodle.username, moodle.fullName),
+                StudentIdentity(requireNotNull(candidate.account).universityCode.value, moodle.fullName),
                 intranetAvailable = intranetReady,
+                accountId = requireNotNull(candidate.account).id,
                 intranetRequirement = if (intranetReady) null else IntranetRequirement.TEACHER_EVALUATION,
                 sessionRemembered = remembered,
             ))
@@ -110,17 +135,33 @@ class AuthRepositoryImpl(
             throw cancelled
         } catch (error: Exception) {
             session.requireCurrent(candidate)
+            if (error is AccountIdentityStorageException) {
+                session.discard(candidate)
+                storageDiagnostics.report(StorageArea.ACCOUNT_IDENTITY, StorageAction.READ, error)
+                return Result.failure(SessionRecoveryException(SessionRecoveryFailure.STORAGE))
+            }
             val causes = generateSequence(error as Throwable) { it.cause }.take(8).toList()
             val expired = causes.any { it is MoodleSessionExpired || it is IntranetSessionExpired ||
-                it is ResponseException && it.response.status.value in setOf(401, 403) }
+                it is ResponseException && it.response.status.value in setOf(401, 403) ||
+                it is HttpStatusFailure && it.status in setOf(401, 403) }
             val unavailable = causes.any { it is kotlinx.io.IOException || it is HttpRequestTimeoutException ||
-                it is ResponseException && it.response.status.value in 500..599 }
+                it is ResponseException && it.response.status.value in 500..599 ||
+                it is HttpStatusFailure && it.status in 500..599 }
             var localAccessRestored = false
             try {
                 diagnostics.report(authenticationDiagnostic(provider, error))
                 if (!expired && unavailable && saved.allowOfflineRead) {
+                    candidate.account = try {
+                        session.identities?.find(MoodleIdentity(UNJBG_MOODLE_PROVIDER, saved.moodle.userId))
+                    } catch (storageError: AccountIdentityStorageException) {
+                        storageDiagnostics.report(StorageArea.ACCOUNT_IDENTITY, StorageAction.READ, storageError)
+                        return Result.failure(SessionRecoveryException(SessionRecoveryFailure.STORAGE))
+                    }
+                    if (candidate.account == null || saved.universityCode != candidate.account?.universityCode?.value) {
+                        return Result.failure(SessionRecoveryException(SessionRecoveryFailure.EXPIRED))
+                    }
                     val local = try {
-                        cache.read(CourseOwner(UNJBG_MOODLE_PROVIDER, saved.moodle.userId))
+                        cache.read(AccountOwner(requireNotNull(candidate.account).id))
                     } catch (storageError: CourseCacheStorageException) {
                         storageDiagnostics.report(StorageArea.COURSE_CACHE, StorageAction.READ, storageError)
                         return Result.failure(SessionRecoveryException(SessionRecoveryFailure.STORAGE))
@@ -131,8 +172,9 @@ class AuthRepositoryImpl(
                         if (!session.activate(candidate, saved.moodle)) throw CancellationException("La sesión cambió.")
                         localAccessRestored = true
                         return Result.success(PortalAccess(
-                            StudentIdentity(saved.moodle.username, saved.moodle.fullName),
-                            intranetAvailable = false, sessionRemembered = true, mode = AccessMode.LOCAL_ONLY,
+                            StudentIdentity(requireNotNull(candidate.account).universityCode.value, saved.moodle.fullName),
+                            intranetAvailable = false, accountId = requireNotNull(candidate.account).id,
+                            sessionRemembered = true, mode = AccessMode.LOCAL_ONLY,
                         ))
                     }
                 }
@@ -148,6 +190,26 @@ class AuthRepositoryImpl(
             } finally {
                 if (!localAccessRestored) session.discard(candidate)
             }
+        }
+    }
+
+    override suspend fun deleteCurrentAccountData(): Result<Unit> {
+        val connection = session.authenticated()
+            ?: return Result.failure(IllegalStateException("Inicia sesión para borrar tus datos."))
+        val account = connection.account
+            ?: return Result.failure(IllegalStateException("No hay una cuenta local activa."))
+        val identities = session.identities
+            ?: return Result.failure(IllegalStateException("El almacenamiento de cuentas no está disponible."))
+        return try {
+            identities.delete(account.id) { session.isCurrent(connection) }
+            session.requireCurrent(connection)
+            session.clear()
+            Result.success(Unit)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            storageDiagnostics.report(StorageArea.ACCOUNT_IDENTITY, StorageAction.CLEAR, error)
+            Result.failure(IllegalStateException("No se pudieron borrar los datos de la cuenta."))
         }
     }
 

@@ -12,12 +12,13 @@ import org.basadrito.app.data.repository.AcademicRepositoryImpl
 import org.basadrito.app.data.repository.PersonalAgendaRepositoryImpl
 import org.basadrito.app.data.repository.CalendarRepositoryImpl
 import org.basadrito.app.database.RoomAgendaCache
+import org.basadrito.app.database.RoomAccountIdentityStore
 import org.basadrito.app.database.openAcademicDatabase
 
 /** iOS composition root. Keychain persistence and device validation are still pending. */
 fun MainViewController(): platform.UIKit.UIViewController {
-    val session = AcademicSession()
     val database = openAcademicDatabase()
+    val session = AcademicSession(identities = RoomAccountIdentityStore(database))
     val cache = RoomCourseCache(database)
     val courses = CoursesRepositoryImpl(session, cache)
     val academic = AcademicRepositoryImpl(session, courses, RoomAcademicCache(database))

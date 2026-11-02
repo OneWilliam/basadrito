@@ -44,12 +44,13 @@ class PersonalAgendaRepositoryImpl(private val session: AcademicSession, private
             error("No se pudo guardar el cambio en tu agenda. Intenta nuevamente.")
         }
     }
-    private fun owner(connection: AcademicSession.Connection) = CourseOwner(UNJBG_MOODLE_PROVIDER, requireNotNull(connection.moodle).userId)
+    private fun owner(connection: AcademicSession.Connection) = AccountOwner(requireNotNull(connection.account).id)
 }
 
 class CalendarRepositoryImpl(private val session: AcademicSession, private val academic: AcademicRepository,
     private val personal: PersonalAgendaRepository, private val cache: AgendaCache,
-    private val diagnostics: StorageDiagnostics = ConsoleStorageDiagnostics) : CalendarRepository {
+    private val diagnostics: StorageDiagnostics = ConsoleStorageDiagnostics,
+    private val academicDiagnostics: AcademicDiagnostics = ConsoleAcademicDiagnostics) : CalendarRepository {
     private data class Status(val loading: Boolean = false, val failed: Boolean = false,
         val storageFailed: Boolean = false, val remote: CalendarMonthData? = null)
     private class MonthState {
@@ -69,7 +70,7 @@ class CalendarRepositoryImpl(private val session: AcademicSession, private val a
     override fun observe(month: CalendarMonth): Flow<CalendarFeed> = session.activeConnection.flatMapLatest { connection ->
         if (connection == null) flowOf(CalendarFeed()) else flow {
             val state = state(connection, month)
-            val owner = CourseOwner(UNJBG_MOODLE_PROVIDER, requireNotNull(connection.moodle).userId)
+            val owner = AccountOwner(requireNotNull(connection.account).id)
             val stored = state.revision.flatMapLatest { cache.observeMonth(owner, month).map { Result.success(it) }.catch { error ->
                 if (error !is CourseCacheStorageException) throw error
                 diagnostics.report(StorageArea.ACADEMIC_CACHE, StorageAction.READ, error)
@@ -96,7 +97,10 @@ class CalendarRepositoryImpl(private val session: AcademicSession, private val a
                 CalendarFeed((classes + tasks + own).filter { it.date.startsWith(month.key + "-") }
                     .sortedWith(compareBy<CalendarEvent> { it.date }.thenBy { it.time ?: "" }.thenBy { it.id }),
                     status.loading || academicFeed.isRefreshing, status.failed || AcademicSection.TASKS in academicFeed.failedSections,
-                    status.storageFailed || saved.isFailure || academicFeed.storageFailed, schedule != null, academicFeed.snapshot.tasks != null)
+                    status.storageFailed || saved.isFailure || academicFeed.storageFailed, schedule != null,
+                    academicFeed.snapshot.tasks != null, academicFeed.tasksPartial,
+                    scheduleRefreshFailed = status.failed,
+                    tasksRefreshFailed = AcademicSection.TASKS in academicFeed.failedSections)
             })
         }
     }
@@ -118,7 +122,7 @@ class CalendarRepositoryImpl(private val session: AcademicSession, private val a
                     }
                     session.requireCurrent(connection)
                     result.fold(onSuccess = { data ->
-                        val saved = try { cache.replaceMonth(CourseOwner(UNJBG_MOODLE_PROVIDER, requireNotNull(connection.moodle).userId), month, data) {
+                        val saved = try { cache.replaceMonth(AccountOwner(requireNotNull(connection.account).id), month, data) {
                             session.isCurrent(connection) } }
                         catch (error: CourseCacheStorageException) {
                             diagnostics.report(StorageArea.ACADEMIC_CACHE, StorageAction.WRITE, error)
@@ -126,7 +130,10 @@ class CalendarRepositoryImpl(private val session: AcademicSession, private val a
                         }
                         session.requireCurrent(connection)
                         state.status.update { it.copy(remote = data, storageFailed = !saved) }
-                    }, onFailure = { state.status.update { it.copy(failed = true) } })
+                    }, onFailure = { error ->
+                        academicDiagnostics.report(AcademicOperation.MONTH_SCHEDULE, error)
+                        state.status.update { it.copy(failed = true) }
+                    })
                     tasks.await()
                 } finally { state.status.update { it.copy(loading = false) }; state.revision.update { it + 1 } }
             }.also { state.work = it; it.start() }

@@ -6,14 +6,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlin.coroutines.cancellation.CancellationException
 import org.basadrito.app.data.cache.CachedCourses
-import org.basadrito.app.data.cache.CourseOwner
+import org.basadrito.app.data.cache.AccountOwner
 import org.basadrito.app.domain.courses.CourseSummary
 
-@Entity(tableName = "course_snapshots", primaryKeys = ["provider", "ownerId"])
-data class CourseSnapshotEntity(val provider: String, val ownerId: Int, val updatedAtMillis: Long)
+@Entity(tableName = "course_snapshots", primaryKeys = ["accountId"],
+    foreignKeys = [ForeignKey(entity = LocalAccountEntity::class, parentColumns = ["id"],
+        childColumns = ["accountId"], onDelete = ForeignKey.CASCADE)])
+data class CourseSnapshotEntity(val accountId: String, val updatedAtMillis: Long)
 
-@Entity(tableName = "courses", primaryKeys = ["provider", "ownerId", "courseId"])
-data class CourseEntity(val provider: String, val ownerId: Int, val courseId: Int,
+@Entity(tableName = "courses", primaryKeys = ["accountId", "courseId"],
+    foreignKeys = [ForeignKey(entity = LocalAccountEntity::class, parentColumns = ["id"],
+        childColumns = ["accountId"], onDelete = ForeignKey.CASCADE)])
+data class CourseEntity(val accountId: String, val courseId: Int,
     val name: String, val shortName: String, val position: Int,
     val startsAtEpochSeconds: Long? = null, val endsAtEpochSeconds: Long? = null)
 
@@ -26,38 +30,38 @@ abstract class CourseDao {
     @Query("""
         SELECT s.updatedAtMillis, c.courseId, c.name, c.shortName, c.startsAtEpochSeconds, c.endsAtEpochSeconds
         FROM course_snapshots AS s LEFT JOIN courses AS c
-        ON s.provider = c.provider AND s.ownerId = c.ownerId
-        WHERE s.provider = :provider AND s.ownerId = :ownerId ORDER BY c.position
+        ON s.accountId = c.accountId
+        WHERE s.accountId = :accountId ORDER BY c.position
     """)
-    abstract fun observe(provider: String, ownerId: Int): Flow<List<ObservedCourseRow>>
+    abstract fun observe(accountId: String): Flow<List<ObservedCourseRow>>
 
-    @Query("SELECT * FROM course_snapshots WHERE provider = :provider AND ownerId = :ownerId")
-    abstract suspend fun snapshot(provider: String, ownerId: Int): CourseSnapshotEntity?
-    @Query("SELECT * FROM courses WHERE provider = :provider AND ownerId = :ownerId ORDER BY position")
-    abstract suspend fun courses(provider: String, ownerId: Int): List<CourseEntity>
+    @Query("SELECT * FROM course_snapshots WHERE accountId = :accountId")
+    abstract suspend fun snapshot(accountId: String): CourseSnapshotEntity?
+    @Query("SELECT * FROM courses WHERE accountId = :accountId ORDER BY position")
+    abstract suspend fun courses(accountId: String): List<CourseEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putSnapshot(snapshot: CourseSnapshotEntity)
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putCourses(courses: List<CourseEntity>)
-    @Query("DELETE FROM courses WHERE provider = :provider AND ownerId = :ownerId")
-    abstract suspend fun deleteCourses(provider: String, ownerId: Int)
-    @Query("DELETE FROM course_snapshots WHERE provider = :provider AND ownerId = :ownerId")
-    abstract suspend fun deleteSnapshot(provider: String, ownerId: Int)
+    @Query("DELETE FROM courses WHERE accountId = :accountId")
+    abstract suspend fun deleteCourses(accountId: String)
+    @Query("DELETE FROM course_snapshots WHERE accountId = :accountId")
+    abstract suspend fun deleteSnapshot(accountId: String)
 
     @Transaction
-    open suspend fun read(owner: CourseOwner): CachedCourses? {
-        val snapshot = snapshot(owner.provider, owner.userId) ?: return null
-        return CachedCourses(courses(owner.provider, owner.userId).map { CourseSummary(it.courseId, it.name, it.shortName,
+    open suspend fun read(owner: AccountOwner): CachedCourses? {
+        val snapshot = snapshot(owner.id.value) ?: return null
+        return CachedCourses(courses(owner.id.value).map { CourseSummary(it.courseId, it.name, it.shortName,
             it.startsAtEpochSeconds, it.endsAtEpochSeconds) }, snapshot.updatedAtMillis)
     }
 
     @Transaction
-    open suspend fun replace(owner: CourseOwner, snapshot: CachedCourses, isCurrent: () -> Boolean): Boolean {
+    open suspend fun replace(owner: AccountOwner, snapshot: CachedCourses, isCurrent: () -> Boolean): Boolean {
         if (!isCurrent()) return false
-        deleteCourses(owner.provider, owner.userId)
-        putSnapshot(CourseSnapshotEntity(owner.provider, owner.userId, snapshot.updatedAtMillis))
+        deleteCourses(owner.id.value)
+        putSnapshot(CourseSnapshotEntity(owner.id.value, snapshot.updatedAtMillis))
         putCourses(snapshot.courses.mapIndexed { index, course ->
-            CourseEntity(owner.provider, owner.userId, course.id, course.name, course.shortName, index,
+            CourseEntity(owner.id.value, course.id, course.name, course.shortName, index,
                 course.startsAtEpochSeconds, course.endsAtEpochSeconds)
         })
         // A logout/account switch during SQL execution rolls the whole replacement back.
@@ -66,21 +70,23 @@ abstract class CourseDao {
     }
 
     @Transaction
-    open suspend fun delete(owner: CourseOwner) {
-        deleteCourses(owner.provider, owner.userId)
-        deleteSnapshot(owner.provider, owner.userId)
+    open suspend fun delete(owner: AccountOwner) {
+        deleteCourses(owner.id.value)
+        deleteSnapshot(owner.id.value)
     }
 }
 
 @Database(entities = [CourseEntity::class, CourseSnapshotEntity::class, AcademicSnapshotEntity::class,
     AcademicClassEntity::class, AcademicAttendanceEntity::class, AcademicTeacherEntity::class, AcademicTaskEntity::class,
-    CalendarMonthEntity::class, CalendarClassEntity::class, PersonalItemEntity::class],
-    version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)], exportSchema = true)
+    CalendarMonthEntity::class, CalendarClassEntity::class, PersonalItemEntity::class,
+    LocalAccountEntity::class, MoodleIdentityEntity::class],
+    version = 5, autoMigrations = [AutoMigration(from = 1, to = 2)], exportSchema = true)
 @ConstructedBy(AcademicDatabaseConstructor::class)
 abstract class AcademicDatabase : RoomDatabase() {
     abstract fun courseDao(): CourseDao
     abstract fun academicOverviewDao(): AcademicOverviewDao
     abstract fun agendaDao(): AgendaDao
+    abstract fun accountIdentityDao(): AccountIdentityDao
 }
 
 @Suppress("KotlinNoActualForExpect")

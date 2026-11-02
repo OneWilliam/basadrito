@@ -14,6 +14,11 @@ import org.basadrito.app.data.http.createHttpClient
 import org.basadrito.app.data.repository.AuthRepositoryImpl
 import org.basadrito.app.data.repository.AuthenticationDiagnostics
 import org.basadrito.app.data.session.AcademicSession
+import org.basadrito.app.data.cache.AccountIdentityStore
+import org.basadrito.app.data.cache.MoodleIdentity
+import org.basadrito.app.domain.auth.AccountId
+import org.basadrito.app.domain.auth.AccountIdentity
+import org.basadrito.app.domain.auth.UniversityCode
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,10 +39,10 @@ class AuthRepositoryTest {
     }
     private enum class Failure { NONE, MOODLE_REJECTED, INTRANET_REJECTED, TRANSPORT, CANCELLED }
 
-    private class Fixture(private val failure: Failure = Failure.NONE) {
+    private class Fixture(private val failure: Failure = Failure.NONE, identities: AccountIdentityStore? = TestIdentityStore()) {
         val clients = mutableListOf<HttpClient>()
         val requests = mutableListOf<String>()
-        val session = AcademicSession {
+        val session = AcademicSession(identities = identities) {
             val client = createHttpClient(MockEngine { request ->
                 val path = request.url.encodedPath.ifEmpty { "/" }
                 requests += path
@@ -67,6 +72,46 @@ class AuthRepositoryTest {
             IntegrationClients(client)
         }
         val auth = AuthRepositoryImpl(session)
+    }
+
+    @Test fun identityIsResolvedOnlyAfterBothLogins() = runTest {
+        var calls = 0
+        val identities = object : AccountIdentityStore {
+            override suspend fun resolve(code: UniversityCode, moodle: MoodleIdentity, isCurrent: () -> Boolean): AccountIdentity {
+                assertTrue(isCurrent())
+                assertEquals("2099-000001", code.value)
+                assertEquals(12, moodle.userId)
+                calls++
+                return AccountIdentity(AccountId("local-account"), code)
+            }
+            override suspend fun find(moodle: MoodleIdentity): AccountIdentity? = null
+            override suspend fun delete(accountId: AccountId, isCurrent: () -> Boolean) = Unit
+        }
+        val rejected = Fixture(Failure.INTRANET_REJECTED, identities)
+        try { assertTrue(rejected.auth.signIn("2099-000001", "fixture", "fixture").isFailure); assertEquals(0, calls) }
+        finally { rejected.auth.signOut() }
+        val success = Fixture(identities = identities)
+        try {
+            val access = success.auth.signIn("2099-000001", "fixture", "fixture").getOrThrow()
+            assertEquals(AccountId("local-account"), access.accountId)
+            assertEquals("2099-000001", access.student.username)
+            assertEquals(1, calls)
+        }
+        finally { success.auth.signOut() }
+    }
+
+    @Test fun deletingActiveAccountRemovesOnlyItsIdentityAndEndsSession() = runTest {
+        val identities = TestIdentityStore()
+        val other = MoodleIdentity("moodle:unjbg", 99)
+        identities.resolve(UniversityCode("fixture-other"), other) { true }
+        val fixture = Fixture(identities = identities)
+        try {
+            fixture.auth.signIn("2099-000001", "fixture", "fixture").getOrThrow()
+            assertTrue(fixture.auth.deleteCurrentAccountData().isSuccess)
+            assertEquals(null, identities.find(MoodleIdentity("moodle:unjbg", 12)))
+            assertTrue(identities.find(other) != null)
+            assertTrue(fixture.auth.deleteCurrentAccountData().isFailure)
+        } finally { fixture.auth.signOut() }
     }
 
     @Test

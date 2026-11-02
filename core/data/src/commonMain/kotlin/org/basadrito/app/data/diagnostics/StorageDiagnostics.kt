@@ -1,7 +1,7 @@
 package org.basadrito.app.data.diagnostics
 
 enum class StorageAction { READ, WRITE, CLEAR }
-enum class StorageArea { COURSE_CACHE, ACADEMIC_CACHE, SESSION_STORE }
+enum class StorageArea { COURSE_CACHE, ACADEMIC_CACHE, ACCOUNT_IDENTITY, SESSION_STORE }
 
 /** Only operation and exception type are recorded: never messages, paths or account data. */
 data class StorageDiagnostic(val area: StorageArea, val action: StorageAction, val errorType: String) {

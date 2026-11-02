@@ -40,7 +40,8 @@ data class AcademicSnapshot(
 )
 
 data class AcademicFeed(val snapshot: AcademicSnapshot = AcademicSnapshot(), val isRefreshing: Boolean = false,
-    val failedSections: Set<AcademicSection> = emptySet(), val storageFailed: Boolean = false)
+    val failedSections: Set<AcademicSection> = emptySet(), val storageFailed: Boolean = false,
+    val tasksPartial: Boolean = false)
 
 interface AcademicRepository {
     fun observe(): Flow<AcademicFeed>

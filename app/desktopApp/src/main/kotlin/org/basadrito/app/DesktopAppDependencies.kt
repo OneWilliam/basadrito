@@ -10,14 +10,15 @@ import org.basadrito.app.data.repository.AcademicRepositoryImpl
 import org.basadrito.app.data.repository.PersonalAgendaRepositoryImpl
 import org.basadrito.app.data.repository.CalendarRepositoryImpl
 import org.basadrito.app.database.RoomAgendaCache
+import org.basadrito.app.database.RoomAccountIdentityStore
 import org.basadrito.app.database.openAcademicDatabase
 import java.io.File
 
 /** Desktop composition root. Protected persistence is pending; access lives in memory. */
 internal class DesktopAppDependencies {
-    private val session = AcademicSession()
     private val directory = File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "Basadrito")
     private val database = openAcademicDatabase(File(directory, "academic-cache.db").absolutePath)
+    private val session = AcademicSession(identities = RoomAccountIdentityStore(database))
     private val cache = RoomCourseCache(database)
     private val courses = CoursesRepositoryImpl(session, cache)
     private val academic = AcademicRepositoryImpl(session, courses, RoomAcademicCache(database))
