@@ -28,6 +28,7 @@ class SessionRecoveryViewModelTest {
         }
         override suspend fun signIn(username: String, moodlePassword: String, intranetPassword: String): Result<PortalAccess> =
             Result.success(access)
+        override suspend fun deleteCurrentAccountData(): Result<Unit> = Result.success(Unit)
         override fun signOut() { logoutCount++ }
     }
 
@@ -87,6 +88,6 @@ class SessionRecoveryViewModelTest {
     }
 
     private companion object {
-        val access = PortalAccess(StudentIdentity("student", "Estudiante ficticio"), true, sessionRemembered = true)
+        val access = PortalAccess(StudentIdentity("student", "Estudiante ficticio"), true, org.basadrito.app.domain.auth.AccountId("fixture-account"), sessionRemembered = true)
     }
 }

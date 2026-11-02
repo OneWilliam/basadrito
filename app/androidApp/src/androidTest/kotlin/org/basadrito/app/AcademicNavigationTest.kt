@@ -72,10 +72,18 @@ class AcademicNavigationTest {
         saveScreenshot("navigation-courses-top-test.png")
         val back = compose.onNodeWithContentDescription("Volver").fetchSemanticsNode().boundsInRoot
         val bell = compose.onNodeWithContentDescription("Notificaciones, próximamente").fetchSemanticsNode().boundsInRoot
+        var requestsBeforeScroll = 0
+        var modelsBeforeScroll = 0
+        compose.runOnIdle { requestsBeforeScroll = courseRequests; modelsBeforeScroll = createdModels }
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Curso ficticio 21"))
         compose.onNodeWithText("Curso ficticio 21").assertIsDisplayed()
         assertEquals(back, compose.onNodeWithContentDescription("Volver").fetchSemanticsNode().boundsInRoot)
         assertEquals(bell, compose.onNodeWithContentDescription("Notificaciones, próximamente").fetchSemanticsNode().boundsInRoot)
+        repeat(4) { compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(durationMillis = 400) } }
+        compose.runOnIdle {
+            assertEquals("Scroll must not reload courses", requestsBeforeScroll, courseRequests)
+            assertEquals("Scroll must not recreate the model", modelsBeforeScroll, createdModels)
+        }
         compose.onNodeWithContentDescription("Ajustes").performClick()
         saveScreenshot("navigation-settings-top-test.png")
         val settingsBack = compose.onNodeWithContentDescription("Volver").fetchSemanticsNode().boundsInRoot
@@ -161,7 +169,7 @@ class AcademicNavigationTest {
     }
 
     private companion object {
-        val fixtureAccess = PortalAccess(StudentIdentity("fixture-student", "Estudiante ficticio"), intranetAvailable = true, sessionRemembered = true)
+        val fixtureAccess = PortalAccess(StudentIdentity("fixture-student", "Estudiante ficticio"), intranetAvailable = true, accountId = org.basadrito.app.domain.auth.AccountId("fixture-account"), sessionRemembered = true)
     }
 
     private fun saveScreenshot(name: String) {

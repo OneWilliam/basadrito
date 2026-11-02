@@ -42,7 +42,7 @@ class AppNavigatorTest {
 
     @Test
     fun restoringOrPendingAccessCannotOpenPrivateDestinations() {
-        val access = PortalAccess(StudentIdentity("fixture", "Estudiante ficticio"), intranetAvailable = true)
+        val access = PortalAccess(StudentIdentity("fixture", "Estudiante ficticio"), intranetAvailable = true, accountId = org.basadrito.app.domain.auth.AccountId("fixture-account"))
         assertFalse(canShowAcademicNavigation(AuthUiState()))
         assertFalse(canShowAcademicNavigation(AuthUiState(access = access, isRestoring = true)))
         assertFalse(canShowAcademicNavigation(AuthUiState(access = access.copy(intranetAvailable = false))))

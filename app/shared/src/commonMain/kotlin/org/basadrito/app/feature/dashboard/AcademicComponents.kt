@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.basadrito.app.domain.academic.*
+import org.basadrito.app.designsystem.MoodleTaskWarnings
 import org.basadrito.app.domain.courses.CourseSummary
 import kotlin.math.roundToInt
 import kotlin.time.Clock
@@ -21,14 +22,15 @@ internal fun academicNumber(value: Double) = if (value % 1.0 == 0.0) value.toLon
     else ((value * 100).roundToInt() / 100.0).toString()
 
 /** Exact course code first, then an unambiguous normalized name; never substring matching. */
+private val courseCodePattern = Regex("\\b\\d{2}\\.[0-9A-Z]{5,9}\\b")
+// Moodle short names encode period + curriculum code + section, e.g. 26.2.19.084E1A.
+private val moodleShortCode = Regex("^\\d{2}\\.[12]\\.(\\d{2}\\.(?:\\d{5}|\\d{3}E\\d+|\\d{2}ELC\\d+))[A-Z]$")
 internal fun matchesCourse(course: CourseSummary, external: String): Boolean {
-    val pattern = Regex("\\b\\d{2}\\.\\d{5}\\b")
-    val a = pattern.find(course.shortName)?.value ?: pattern.find(course.name)?.value
-    val b = pattern.find(external)?.value
+    val a = moodleShortCode.matchEntire(course.shortName.trim())?.groupValues?.get(1)
+        ?: courseCodePattern.find(course.name)?.value ?: courseCodePattern.find(course.shortName)?.value
+    val b = courseCodePattern.find(external)?.value
     if (a != null && b != null) return a == b
-    fun name(value: String) = value.substringAfter(" - ", value).lowercase()
-        .replace(Regex("[^\\p{L}\\p{N}]"), "")
-    return name(external).isNotEmpty() && name(course.name) == name(external)
+    return courseNameKey(external).isNotEmpty() && courseNameKey(course.name) == courseNameKey(external)
 }
 
 @Composable
@@ -66,12 +68,14 @@ internal fun AcademicOverview(feed: AcademicFeed, courses: List<CourseSummary>) 
 }
 
 @Composable
-internal fun AcademicWarnings(feed: AcademicFeed) {
-    if (feed.isRefreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (feed.failedSections.isNotEmpty()) Text("No se pudo actualizar: " + feed.failedSections.joinToString { when (it) {
+internal fun AcademicWarnings(feed: AcademicFeed, showLoading: Boolean = true) {
+    if (showLoading && feed.isRefreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
+    val failures = if (feed.tasksPartial) feed.failedSections - AcademicSection.TASKS else feed.failedSections
+    if (failures.isNotEmpty()) Text("No se pudo actualizar: " + failures.joinToString { when (it) {
         AcademicSection.CREDITS -> "créditos"; AcademicSection.SCHEDULE -> "horario"
         AcademicSection.ATTENDANCE -> "asistencia"; AcademicSection.TEACHERS -> "docentes"; AcademicSection.TASKS -> "tareas"
     } }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    MoodleTaskWarnings(feed.tasksPartial)
     if (feed.storageFailed) Text("No se pudo leer o guardar parte de la copia sin conexión.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
 }
@@ -85,6 +89,7 @@ internal fun PendingTasks(feed: AcademicFeed, courses: List<CourseSummary>) {
     when {
         tasks == null -> Text("Las tareas aún no están disponibles.", style = MaterialTheme.typography.bodySmall)
         available.isNullOrEmpty() && tasks.any { it.pending == null } -> Text("No se pudo comprobar el estado de las entregas.")
+        available.isNullOrEmpty() && AcademicSection.TASKS in feed.failedSections -> Text("No se pudo comprobar si hay más tareas pendientes.")
         available.isNullOrEmpty() -> Text("No hay tareas pendientes.")
         else -> Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface,
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {

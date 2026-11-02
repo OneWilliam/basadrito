@@ -27,12 +27,13 @@ import org.jetbrains.compose.resources.painterResource
 /** Only the controls stay pinned; the caller scrolls the backdrop and its cards. */
 @Composable
 fun FeatureScreen(title: String, onBack: (() -> Unit)? = null, subtitle: String? = null,
-    scrolled: Boolean = false, content: @Composable () -> Unit) {
+    scrolled: Boolean = false, home: Boolean = false, onNotifications: (() -> Unit)? = null,
+    unreadCount: Int = 0, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         content()
         Surface(color = if (scrolled) MaterialTheme.colorScheme.background else Color.Transparent,
             shadowElevation = if (scrolled) 2.dp else 0.dp) {
-            FeatureHeader(title, onBack, subtitle, scrolled)
+            FeatureHeader(title, onBack, subtitle, scrolled, home, onNotifications, unreadCount)
         }
     }
 }
@@ -55,11 +56,12 @@ fun FeatureBackdrop(modifier: Modifier = Modifier, home: Boolean = false) {
 
 /** Native controls shared by Inicio, Cursos and Ajustes. */
 @Composable
-fun FeatureHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String? = null, scrolled: Boolean = false) {
+fun FeatureHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String? = null, scrolled: Boolean = false,
+    home: Boolean = false, onNotifications: (() -> Unit)? = null, unreadCount: Int = 0) {
     val ink = if (scrolled) MaterialTheme.colorScheme.onBackground else if (LocalDarkAppearance.current) Color(0xFFF7F7F8) else BasadritoColors.ink
     val button = Color.White.copy(alpha = if (LocalDarkAppearance.current) .20f else .72f)
     Box(Modifier.fillMaxWidth().heightIn(min = 76.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.fillMaxWidth().padding(horizontal = if (home) 24.dp else 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (onBack != null) IconButton(onClick = onBack,
                 modifier = Modifier.size(44.dp).background(button, CircleShape)) {
@@ -69,8 +71,11 @@ fun FeatureHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String?
                 subtitle?.let { Text(it, color = ink, style = MaterialTheme.typography.labelMedium) }
                 Text(title, color = ink, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             }
-            IconButton(onClick = {}, enabled = false,
-                modifier = Modifier.size(44.dp).background(button, CircleShape).semantics { contentDescription = "Notificaciones, próximamente" }) {
+            BadgedBox(badge = { if (unreadCount > 0) Badge(containerColor = MaterialTheme.colorScheme.onSurface,
+                contentColor = MaterialTheme.colorScheme.surface) { Text(unreadCount.toString()) } }) {
+            IconButton(onClick = { onNotifications?.invoke() }, enabled = onNotifications != null,
+                modifier = Modifier.size(44.dp).background(button, CircleShape).semantics {
+                    contentDescription = if (onNotifications != null) "Notificaciones" else "Notificaciones, próximamente" }) {
                 // A native outline avoids a remote image dependency or a fictitious unread count.
                 Canvas(Modifier.size(22.dp)) {
                     val w = size.width; val h = size.height
@@ -82,6 +87,7 @@ fun FeatureHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String?
                     drawPath(bell, ink, style = Stroke(1.7.dp.toPx()))
                     drawLine(ink, Offset(.43f*w, .9f*h), Offset(.57f*w, .9f*h), 1.7.dp.toPx())
                 }
+            }
             }
         }
     }

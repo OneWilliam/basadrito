@@ -57,7 +57,7 @@ fun AppNavigation(
         return
     }
     if (!canShowAcademicNavigation(state)) return
-    key(access.student.username) {
+    key(access.accountId.value) {
         AcademicNavigation(access, createDashboardViewModel, onSignOut, themeMode, onThemeChange, onReconnect, createCalendarViewModel)
     }
 }
@@ -76,7 +76,8 @@ private fun AcademicNavigation(access: PortalAccess, createDashboardViewModel: (
                 rememberViewModelStoreNavEntryDecorator(),
             ),
             entryProvider = entryProvider {
-                entry<AppDestination.Home> { HomeRoute(access, createDashboardViewModel) { navigator.select(MainSection.COURSES) } }
+                entry<AppDestination.Home> { HomeRoute(access, createDashboardViewModel,
+                    onCourses = { navigator.select(MainSection.COURSES) }, onCalendar = { navigator.select(MainSection.CALENDAR) }) }
                 entry<AppDestination.Courses> { DashboardRoute(access, createDashboardViewModel, navigator::back) }
                 entry<AppDestination.Calendar> { CalendarRoute(createCalendarViewModel, navigator::back) }
                 entry<AppDestination.Settings> {
