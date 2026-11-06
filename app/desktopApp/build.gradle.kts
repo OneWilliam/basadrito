@@ -13,14 +13,27 @@ dependencies {
     implementation(project(":core:database"))
 
     implementation(compose.desktop.currentOs)
+    implementation(libs.compose.material3)
+    implementation("org.jetbrains.runtime:jbr-api:1.9.0")
     implementation(libs.kotlinx.coroutinesSwing)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.log4k)
 
     implementation(libs.compose.uiToolingPreview)
+    testImplementation(kotlin("test"))
+}
+
+// Native caption buttons over client content require JBR, not just the jbr-api dependency.
+val desktopRuntime = javaToolchains.launcherFor {
+    languageVersion = JavaLanguageVersion.of(25)
+    vendor = JvmVendorSpec.JETBRAINS
 }
 
 compose.desktop {
     application {
+        javaHome = desktopRuntime.get().metadata.installationPath.asFile.absolutePath
         mainClass = "org.basadrito.app.MainKt"
+        jvmArgs += listOf("--enable-native-access=ALL-UNNAMED")
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
@@ -28,4 +41,9 @@ compose.desktop {
             packageVersion = "1.0.0"
         }
     }
+}
+
+tasks.withType<Test>().configureEach {
+    javaLauncher.set(desktopRuntime)
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
 }
