@@ -5,14 +5,15 @@
 | Contenido | Adaptador | Alcance |
 |---|---|---|
 | Cursos de Moodle y fecha de actualización | Room 2.8.5 / SQLite 2.7.1, módulo `core/database` | Android y JVM; entrada iOS preparada. |
-| Créditos, horario, asistencia, docentes, tareas, clases mensuales y agenda propia | Mismo archivo Room, esquema 5 | Separados por cuenta local; se conservan al cerrar sesión. |
+| Créditos, horario, asistencia, docentes, tareas, clases mensuales y agenda propia | Mismo archivo Room, esquema 7 | Separados por cuenta local; se conservan al cerrar sesión. |
+| Archivos descargados | Archivos privados y metadatos en Room | Separados por cuenta y curso; la tabla conserva solo el identificador relativo, nombre y tipo. |
 | Apariencia claro/oscuro/sistema | Preferencias de plataforma | Independiente de las cuentas y de Room. |
 | Token, identidad y cookies | `AndroidSessionStore` | Android: AES-256-GCM y Android Keystore. |
 | Sesiones web y datos propios del servidor | Pendiente | BFF y almacenamiento web pospuestos. |
 
 Room no almacena contraseñas, tokens ni cookies. Su archivo Android reside en el directorio privado `noBackupFilesDir`, excluido del respaldo y transferencia. La DB académica no está cifrada por Room: su aislamiento frente a otras aplicaciones depende del almacenamiento privado del sistema. El cifrado de la sesión es una responsabilidad distinta.
 
-El esquema 5 usa una cuenta local, vínculos externos y claves foráneas. No existe una migración desde los esquemas anteriores: una base anterior requiere recreación explícita. Los datos anteriores no se eliminan automáticamente.
+El esquema 7 usa una cuenta local, vínculos externos y claves foráneas. Room migra de 5 a 6 y de 6 a 7 conservando los datos. La marca de lista parcial se incorpora en el paso 5 a 6. No existe una ruta desde los esquemas 1 o 2 hasta el esquema actual; los datos anteriores no se eliminan automáticamente.
 
 La [guía de Room KMP](https://developer.android.com/kotlin/multiplatform/room) orienta la configuración. `core/database` declara Android, JVM e iOS; no se introduce Room en los fuentes compartidos que compilan a JS/Wasm. Room exporta los esquemas JSON para registrar sus cambios.
 
@@ -79,7 +80,7 @@ La asistencia usa clases asistidas sobre dictadas. El porcentaje de faltas que r
 
 Se admite una sesión activa y cachés de varias cuentas. `accounts.id` es un UUID local estable y `universityCode` es único. Tras autenticarse en ambos portales con el código, la identidad Moodle verificada se vincula a la cuenta. La tabla `moodle_identities` impide vincular un mismo ID externo a dos cuentas o dos IDs del mismo servidor a una cuenta. El código por sí solo no concede acceso a la caché: se necesita una sesión autenticada o una recuperación protegida previamente validada.
 
-Las tablas principales referencian el ID local mediante claves foráneas; las clases y el detalle académico dependen de sus instantáneas. No se guarda aún una identidad externa independiente para Intranet: el acceso usa el mismo código institucional autenticado. Una selección de cuentas y varias sesiones protegidas simultáneas siguen pendientes.
+Las tablas principales referencian el ID local mediante claves foráneas; las clases y el detalle académico dependen de sus instantáneas. No se guarda aún una identidad externa independiente para Intranet: el acceso usa el mismo código institucional autenticado. Ajustes permite elegir una cuenta local o introducir otra; el cambio cierra la sesión activa y requiere autenticarse de nuevo. No se mantienen varias sesiones protegidas simultáneas.
 
 | Acción | Acceso protegido | Caché académica |
 |---|---|---|
@@ -91,7 +92,7 @@ Las tablas principales referencian el ID local mediante claves foráneas; las cl
 
 La UI no recibe una operación para consultar un ID arbitrario. Las respuestas pendientes comprueban que su conexión sigue vigente antes de publicar o escribir; si cambia durante la transacción SQL, se revierte la sustitución. Al salir se retira la navegación privada y se liberan sus ViewModels. Este aislamiento es una regla de acceso de la aplicación, no cifrado por cuenta: Room conserva los datos sin cifrar en el almacenamiento privado de Android.
 
-La caché no caduca por tiempo en este primer alcance; conserva la fecha de actualización y permite solicitar otra consulta. `AuthRepository.deleteCurrentAccountData()` borra la cuenta local activa y sus datos relacionados, y cierra su sesión. Su control en Ajustes y un selector de cuentas siguen pendientes. No se mantienen múltiples sesiones protegidas simultáneas.
+La caché no caduca por tiempo en este primer alcance; conserva la fecha de actualización y permite solicitar otra consulta. Ajustes ofrece borrar la cuenta local activa, sus datos relacionados y sus archivos privados en Android, y cerrar su sesión. Como los archivos y SQLite no comparten una transacción, Android registra el borrado pendiente antes de eliminar los datos y vuelve a intentar la limpieza antes del siguiente acceso. Si la limpieza queda pendiente después de cerrar la cuenta, se informa al usuario.
 
 ## Recuperación y lectura local
 
@@ -108,7 +109,7 @@ Una caché por sí sola nunca recupera la cuenta después de logout. Un fallo te
 
 ## Manejo de fallos de almacenamiento
 
-Una lectura sin filas devuelve ausencia; una consulta fallida devuelve un error de almacenamiento. El adaptador Room traduce `SQLiteException` a `CourseCacheStorageException`; la cancelación y las excepciones inesperadas se propagan.
+Una lectura sin filas devuelve ausencia; una consulta fallida devuelve un error de almacenamiento. El adaptador Room traduce `SQLiteException` a `CacheStorageException`; la cancelación y las excepciones inesperadas se propagan.
 
 | Fallo | Comportamiento |
 |---|---|
@@ -120,6 +121,10 @@ Una lectura sin filas devuelve ausencia; una consulta fallida devuelve un error 
 
 Los diagnósticos de almacenamiento registran únicamente área, acción y tipo de excepción, sin mensajes originales, rutas, identificadores ni secretos. El diagnóstico de autenticación conserva proveedor, etapa, tipo y estado HTTP. Los fallos de los propios callbacks de diagnóstico no se silencian; la recuperación libera el cliente provisional mediante `finally`, incluso si falla ese callback.
 
+En Android, los diagnósticos de autenticación, almacenamiento y actualización académica llegan al destino común de log4k. Cada actualización académica genera un identificador aleatorio para relacionar sus fallos sin identificar a la cuenta; las advertencias detalladas de Moodle solo incluyen identificadores en compilaciones de depuración.
+
+Autenticación, almacenamiento y datos académicos usan el mismo contrato de eventos. La correlación actual corresponde a cada actualización académica; no vincula todavía todos los flujos de la aplicación. La salida de log4k en ejecución queda pendiente de comprobación.
+
 Escritorio tiene DB y preferencias persistentes, pero su sesión sigue en memoria: al reabrir exige login. iOS tiene composición de DB y preferencias preparada; Keychain y validación de esa plataforma quedan pendientes. La caché iOS usa el directorio de cachés del sistema y puede ser depurada por este.
 
 ## Pruebas y evolución
@@ -130,4 +135,6 @@ Escritorio tiene DB y preferencias persistentes, pero su sesión sigue en memori
 | Repositorios con proveedores controlados | Lectura de la cuenta activa, retención ante fallos, rechazo de respuestas tardías y recuperación local solo con acceso protegido propio. |
 | Android 16 | Almacén cifrado, reapertura de Room, separación de cuentas y preferencias de apariencia. |
 
-Quedan fuera de este alcance la sincronización en segundo plano, la conservación de archivos descargados y el historial por períodos en Room. Los nuevos conjuntos académicos tendrán sus propios contratos y claves. El BFF podrá incorporar PostgreSQL cuando necesite datos propios persistentes; no se replica la DB universitaria.
+Las descargas en Android se escriben por bloques en archivos privados de la cuenta y se registran en Room al terminar. El límite actual es de 50 MB por archivo; ante cancelación o error se intenta limpiar el temporal. Quedan fuera de este alcance la sincronización en segundo plano y el historial por períodos en Room. El BFF podrá incorporar PostgreSQL cuando necesite datos propios persistentes; no se replica la DB universitaria.
+
+Las pruebas comprueban la cancelación de una descarga, la limpieza de su temporal, el cambio de sesión durante la transferencia y la serialización de una descarga con el borrado de sus archivos. También comprueban la recuperación de borrados pendientes ante fallos simulados del almacén de identidad, la sesión protegida y la limpieza de archivos. Estas pruebas no simulan una interrupción abrupta del proceso ni todos los fallos posibles de Room.

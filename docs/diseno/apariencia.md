@@ -30,6 +30,12 @@ Las superficies, etiquetas y barra inferior consumen roles del tema. Los adornos
 
 Cambiar apariencia actualiza la composición sin recrear la pila ni sus ViewModels. Android adapta también el contraste de las barras del sistema.
 
+### Ventana de Windows
+
+Escritorio conserva el marco nativo de Windows (`undecorated = false`), incluidos bordes, sombra y redimensionado. La barra de título del sistema se sustituye por contenido de la app: solo quedan los controles nativos de minimizar, maximizar/restaurar y cerrar superpuestos, con fondo transparente en reposo y contraste según el tema. No se añade una franja superior vacía; la cabecera reserva únicamente el ancho de los controles.
+
+La ejecución y los paquetes de escritorio usan JetBrains Runtime 25 mediante el toolchain de Gradle. Gradle lo descarga si no encuentra una instalación compatible; la dependencia `jbr-api` por sí sola no habilita estas decoraciones en otros JDK. Ejecuta `:app:desktopApp:run` y reinicia cualquier instancia anterior para aplicar el cambio de runtime.
+
 ## Pantallas conectadas
 
 Inicio presenta identidad, progreso académico, cursos y tareas. Cursos añade búsqueda por nombre, nombre corto o docente y tarjetas reutilizables. La actualización se solicita desde Inicio; ambos destinos conservan la última instantánea ante un fallo. Ajustes permite volver a comprobar la conexión cuando el acceso es exclusivamente local.
@@ -45,6 +51,8 @@ Inicio sigue las vistas contraída y extendida del diseño: resumen compacto, ta
 La semana usa el calendario institucional cuando el período de los cursos es inequívoco; como alternativa, requiere fechas comunes completas de Moodle. Los detalles y límites están en [datos y persistencia](datos-y-persistencia.md). La vista extendida ofrece el porcentaje de asistencia calculado con asistidas/dictadas y acceso a Cursos y Calendario.
 
 El modal de notificaciones incluye Todas/Tareas/Avisos, contador y marcado de lectura. Los avisos actuales se derivan de tareas con entrega próxima y clases que comienzan en la siguiente hora. El estado de lectura es guardable dentro del destino de la cuenta; no es un historial persistente ni un servicio push. No se generan advertencias de asistencia sin reglas de riesgo aprobadas.
+
+Los recordatorios de tareas y clases también pueden solicitar una notificación del sistema mientras la sesión académica está activa y el proceso de la aplicación sigue ejecutándose. Android solicita permiso cuando corresponde y usa un canal propio; en escritorio se utiliza la bandeja del sistema cuando está disponible. La entrega se deduplica por cuenta y recordatorio. Los avisos de errores permanecen en el centro de la aplicación. Todavía no se programan recordatorios para cuando el proceso está cerrado, ni hay sincronización de lectura con las notificaciones del sistema.
 
 Cursos añade filtros Todos/Hoy/Con pendientes y búsqueda por docente. Sus tarjetas muestran aula, marcadores L/M/X/J/V/S, pendientes, entregas vencidas y asistencia. Los marcadores se activan con el horario semanal de Intranet y la unión inequívoca con el curso Moodle; se normalizan el código, los prefijos institucionales y las secciones entre paréntesis o al final del nombre. El nombre corto Moodle `año.semestre.código+sección` se descompone antes de comparar códigos: la letra de sección no forma parte del código curricular. Los marcadores usan una altura de línea propia para centrar la letra dentro del círculo. Calendario incluye mes compacto con puntos por origen, selección de día, tarjetas de actividad y filtros Todo/Académico/Universidad/Mis eventos. Universidad permanece deshabilitado hasta integrar su fuente. El botón Agregar evento queda fijo; la actualización se abre desde los controles de filtros. La agenda permite administrar tareas, eventos y exámenes personales. Las tareas propias también se administran desde Inicio. Los ajustes de paleta, preferencias de notificación e idioma siguen pendientes. Las fuentes institucionales de eventos y los recordatorios necesitan su definición de datos y reglas.
 

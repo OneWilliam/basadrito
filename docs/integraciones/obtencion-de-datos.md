@@ -48,12 +48,13 @@ La primera opción de períodos no se interpreta automáticamente como el perío
 | `AcademicRepository` | Créditos de la malla listada, horario, docentes, asistencia y tareas con éxito parcial por fuente. |
 | `CalendarRepository` | Agenda mensual con clases, entregas y elementos personales, conservando origen y fechas. |
 | `PersonalAgendaRepository` | Crear, editar, completar y eliminar tareas propias; crear, editar y eliminar eventos/exámenes personales. |
+| `AssignmentSubmissionRepository` | Consultar si una tarea admite la preparación de un borrador nuevo y guardar un archivo en ese borrador. |
 
 Las tareas propias pueden no tener fecha. Cuando tienen fecha aparecen también en Calendario. Se guardan por cuenta y se conservan al cerrar sesión, sin quedar accesibles a otra identidad. Su almacenamiento es local; no se anuncia sincronización con un servidor.
 
-Si Moodle devuelve tareas junto con advertencias, la app muestra las tareas recibidas y conserva en pantalla las que estaban en la última copia completa, indicando que la lista puede estar incompleta. No consulta el contenido de cada curso para identificar la actividad restringida. Para no presentar una respuesta incompleta como copia completa, esta combinación parcial permanece en memoria y no reemplaza la última instantánea completa en Room.
+Si Moodle devuelve tareas junto con advertencias, la app combina las tareas recibidas con la copia anterior y guarda el resultado en Room marcado como parcial. Esa marca se conserva sin conexión: las tareas antiguas podrían estar desactualizadas y la lista podría estar incompleta. Una respuesta completa posterior reemplaza la lista y elimina la marca. No consulta el contenido de cada curso para identificar la actividad restringida.
 
-Inicio y Cursos ya consumen los contratos académicos. Calendario tiene ruta, ViewModel y operaciones propios. Notas detalladas, contenidos de curso y descarga/apertura de archivos disponen de adaptadores de datos, pero sus pantallas completas siguen pendientes. Planificación curricular, widget de notas, eventos institucionales y recordatorios no se presentan como funciones terminadas.
+Inicio y Cursos ya consumen los contratos académicos. Calendario tiene ruta, ViewModel y operaciones propios. El detalle consulta notas y contenidos y permite descargar archivos en Android. La preparación de entregas solo intenta crear un borrador individual nuevo si Moodle confirma que admite archivos, permite editar y usa borradores; comprueba el estado antes de guardar y no confirma la entrega para calificación. La comprobación y el guardado no son atómicos frente a cambios concurrentes. Si el resultado es incierto se debe consultar Moodle antes de reintentar. Notas y listado de contenidos aún no se guardan para consulta sin conexión.
 
 La configuración futura de planificación contempla cursos aprobados/seleccionados manualmente, horarios con código de curso, día, inicio, fin e instancia, límites configurables de créditos y cursos previstos por ciclo. No hay un límite institucional fijo incorporado al cálculo de avance.
 
@@ -62,3 +63,5 @@ La configuración futura de planificación contempla cursos aprobados/selecciona
 Los créditos se deduplican por código e intento. Se distingue el total de la malla listada del requisito oficial de egreso, que puede depender de electivos. No se toma el total de un mockup como dato institucional. La semana requiere un calendario institucional aplicable al período identificado o fechas comunes válidas de cursos; un intervalo desconocido no produce una semana ficticia.
 
 Las pruebas cubren parsers, agregación, integración de respuestas controladas, límites de origen de archivos, uso local sin HTTP, aislamiento por cuenta, conservación de cursos existentes y operaciones personales transaccionales. La UI comprueba créditos y una tarea propia compartida entre Inicio y Calendario.
+
+Los parsers de notas asocian el sílabo dentro del bloque de cada curso y omiten la asociación si hay varias opciones. Esta regla se comprobó con HTML de prueba; queda pendiente contrastarla con el formato entregado por Intranet.
