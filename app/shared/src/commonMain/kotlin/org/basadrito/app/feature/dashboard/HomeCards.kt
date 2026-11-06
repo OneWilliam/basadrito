@@ -97,6 +97,13 @@ internal fun courseWeek(courses: List<CourseSummary>, now: Long): Pair<Int, Int>
     val next = nextClass(course, allCourses, academic.classes, now)
     val start = next?.let { civilClassInstant(it.startIso) }
     val minutes = start?.let { ((it.epochSeconds - now.epochSeconds + 59) / 60).coerceAtLeast(0) }
+    val nextLabel = when {
+        minutes == null -> null
+        minutes == 0L -> "En curso"
+        minutes < 60 -> "En $minutes min"
+        minutes < 1440 -> "En ${(minutes + 59) / 60} h"
+        else -> next.day.takeIf { it.isNotBlank() } ?: "Próximamente"
+    }
     Surface(onClick = onOpen, modifier = Modifier.width(172.dp).testTag("home-course-${course.id}"),
         shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp) {
         Column(Modifier.heightIn(min = 112.dp).padding(6.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -104,16 +111,16 @@ internal fun courseWeek(courses: List<CourseSummary>, now: Long): Pair<Int, Int>
                 if (minutes != null) Surface(color = MaterialTheme.colorScheme.onSurface, shape = RoundedCornerShape(20.dp)) {
                     Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         HomeClock(color = MaterialTheme.colorScheme.surface)
-                        Text(if (minutes == 0L) "En curso" else "En $minutes min", fontSize = 9.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.surface)
+                        Text(nextLabel.orEmpty(), fontSize = 9.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.surface)
                     }
                 }
-                Text(if (next != null) "Próxima clase" else "Sin horario", fontSize = 9.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (next != null) "Próxima clase" else if (academic.classes == null) "Horario no disponible" else "Sin próxima clase", fontSize = 9.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(courseDisplayName(course.name).lowercase().replaceFirstChar { it.uppercase() }, fontSize = 14.sp, lineHeight = 19.sp,
                 fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 HomeClock()
-                Text(next?.let { "${it.startTime} – ${it.endTime}" } ?: "Por confirmar", fontSize = 10.sp, lineHeight = 14.sp,
+                Text(next?.let { "${it.startTime} – ${it.endTime}" } ?: "Sin fecha próxima", fontSize = 10.sp, lineHeight = 14.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 next?.detail?.takeIf { it.isNotBlank() }?.let {
                     Text("· $it", fontSize = 10.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -139,7 +146,7 @@ internal fun courseWeek(courses: List<CourseSummary>, now: Long): Pair<Int, Int>
     }
     when {
         tasks == null -> Text("Las tareas aún no están disponibles.", fontSize = 12.sp)
-        tasks.isEmpty() -> Text(if (feed.snapshot.tasks?.any { it.pending == null } == true) "Hay entregas sin estado confirmado." else "No hay tareas pendientes.", fontSize = 12.sp)
+        tasks.isEmpty() -> Text(if (feed.tasksPartial || feed.snapshot.tasks?.any { it.pending == null } == true) "No se pudo confirmar la lista completa." else "No hay tareas pendientes.", fontSize = 12.sp)
         else -> Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface,
             border = if (compact) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) 0.dp else 12.dp, vertical = 4.dp)) {
@@ -165,10 +172,36 @@ internal fun courseWeek(courses: List<CourseSummary>, now: Long): Pair<Int, Int>
     }
 }
 
-@Composable internal fun ExpandedAcademicOverview(feed: AcademicFeed, courses: List<CourseSummary>, now: Instant, onCourses: () -> Unit, onCalendar: () -> Unit) {
+@Composable internal fun DesktopAcademicOverview(feed: AcademicFeed, courses: List<CourseSummary>, now: Instant) {
+    val credits = feed.snapshot.credits
+    val week = academicWeek(courses, now.epochSeconds)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Avance curricular", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(credits?.let { "${academicNumber(it.approved)} / ${academicNumber(it.total)}" } ?: "—",
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(credits?.let { "${academicNumber(it.fraction * 100)} % de créditos aprobados" } ?: "Créditos sin datos",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LinearProgressIndicator(progress = { credits?.fraction?.toFloat() ?: 0f }, modifier = Modifier.fillMaxWidth().height(6.dp), drawStopIndicator = {})
+            Text(credits?.let { "Restantes ${academicNumber(it.total - it.approved)} · En curso —" } ?: "Pendiente de confirmar",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Semana académica", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(week?.let { "${it.first} de ${it.second}" } ?: "—", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(week?.let { "${(it.first * 100.0 / it.second).roundToInt()} % del período" } ?: "Fechas por confirmar",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LinearProgressIndicator(progress = { week?.let { it.first.toFloat() / it.second } ?: 0f },
+                modifier = Modifier.fillMaxWidth().height(6.dp), color = Color(0xFF6FBBE3), drawStopIndicator = {})
+        }
+    }
+}
+
+@Composable internal fun ExpandedAcademicOverview(feed: AcademicFeed, courses: List<CourseSummary>, now: Instant, onCourses: () -> Unit, onCalendar: () -> Unit, showCredits: Boolean = true) {
     Spacer(Modifier.height(12.dp))
     HorizontalDivider()
     Spacer(Modifier.height(12.dp))
+    if (showCredits) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("Créditos", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         TextButton({}, enabled = false, modifier = Modifier.height(28.dp), contentPadding = PaddingValues(0.dp)) { Text("Ver malla", fontSize = 10.sp) }
@@ -178,6 +211,7 @@ internal fun courseWeek(courses: List<CourseSummary>, now: Long): Pair<Int, Int>
     Text(feed.snapshot.credits?.let { "Aprobados ${academicNumber(it.approved)} · En curso — · Restantes ${academicNumber(it.total - it.approved)}" }
         ?: "Créditos pendientes de confirmar", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(12.dp)); HorizontalDivider(); Spacer(Modifier.height(12.dp))
+    }
     Text("Promedio ponderado", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("—", fontSize = 28.sp, fontWeight = FontWeight.Bold)

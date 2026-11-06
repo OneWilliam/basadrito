@@ -37,6 +37,10 @@ fun LoginScreen(
     val uriHandler = LocalUriHandler.current
     val canSubmit = state.username.isNotBlank() && state.moodlePassword.isNotBlank() && !state.isLoading
     val dark = LocalDarkAppearance.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    if (maxWidth >= 760.dp) {
+        DesktopLogin(state, onUsernameChange, onMoodlePasswordChange, onIntranetPasswordChange, onLogin, canSubmit)
+    } else {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(if (dark)
         listOf(Color(0xFF0B0B0B), Color(0xFF141416), Color(0xFF1B1C20)) else listOf(
         BasadritoColors.loginStart, BasadritoColors.loginMiddle, BasadritoColors.loginEnd))),
@@ -70,6 +74,43 @@ fun LoginScreen(
                     BasadritoPrimaryButton(canSubmit, state.isLoading, state.loadingMessage, onLogin)
                     Text("Términos de uso y condiciones · Política de privacidad", Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+    }
+    }
+}
+
+@Composable
+private fun DesktopLogin(state: AuthUiState, onUsernameChange: (String) -> Unit,
+    onMoodlePasswordChange: (String) -> Unit, onIntranetPasswordChange: (String) -> Unit,
+    onLogin: () -> Unit, canSubmit: Boolean) {
+    val uriHandler = LocalUriHandler.current
+    MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFFF6B5E), surface = Color(0xFF0A0A0B))) {
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF321114), Color(0xFF0C0C0C)),
+            center = androidx.compose.ui.geometry.Offset(900f, 0f), radius = 1500f)), contentAlignment = Alignment.Center) {
+            Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Surface(Modifier.widthIn(max = 440.dp).fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF393336))) {
+                    Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Inicia sesión", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("Usa tus credenciales institucionales", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        BasadritoTextField(state.username, onUsernameChange, "Código universitario", "Ingresa tu código", Res.drawable.icon_user, !state.isLoading)
+                        BasadritoTextField(state.moodlePassword, onMoodlePasswordChange, "Contraseña Moodle", "Ingresa tu contraseña", Res.drawable.icon_lock, !state.isLoading, isPassword = true)
+                        BasadritoTextField(state.intranetPassword, onIntranetPasswordChange, "Contraseña Intranet", "Vacía: usar la de Moodle", Res.drawable.icon_lock, !state.isLoading,
+                            isPassword = true, imeAction = ImeAction.Done, onSubmit = { if (canSubmit) onLogin() })
+                        TextButton(onClick = { uriHandler.openUri("https://campus.unjbg.edu.pe/") }, enabled = !state.isLoading,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("¿Olvidaste tu contraseña?") }
+                        state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        Text("Términos de uso y condiciones · Política de privacidad", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                Box(Modifier.widthIn(max = 360.dp).fillMaxWidth()) {
+                    BasadritoPrimaryButton(canSubmit, state.isLoading, state.loadingMessage, onLogin)
                 }
             }
         }

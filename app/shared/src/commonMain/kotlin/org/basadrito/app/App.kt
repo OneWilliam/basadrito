@@ -21,6 +21,11 @@ import androidx.compose.ui.platform.LocalUriHandler
 fun App(
     container: AppContainer,
     onDarkChanged: (Boolean) -> Unit = {},
+    saveCourseFile: org.basadrito.app.domain.academic.CourseFileSaver? = null,
+    openCourseFile: (suspend (String, Int, org.basadrito.app.domain.academic.DownloadedCourseFile) -> Unit)? = null,
+    discardCourseFile: (suspend (String, Int, org.basadrito.app.domain.academic.DownloadedCourseFile) -> Unit)? = null,
+    selectAssignmentFile: (suspend () -> org.basadrito.app.domain.academic.AssignmentUploadFile?)? = null,
+    systemNotifications: org.basadrito.app.notifications.SystemNotifications? = null,
     intranetEvaluationContent: (@Composable (onConfirmed: (PortalAccess) -> Unit, onSignOut: () -> Unit) -> Unit)? = null,
 ) {
     val onboarding: OnboardingViewModel = viewModel { container.createOnboardingViewModel() }
@@ -34,18 +39,18 @@ fun App(
             return@BasadritoTheme
         }
         if (state.isRestoring) {
-            SessionRecoveryScreen(state, { auth.restoreSession() }, auth::signOut)
+            SessionRecoveryScreen(state, { auth.restoreSession() }, { systemNotifications?.clear(); auth.signOut() })
             return@BasadritoTheme
         }
         if (state.access?.intranetRequirement != null) {
             if (intranetEvaluationContent != null) {
-                intranetEvaluationContent(auth::acceptConfirmedIntranetAccess, auth::signOut)
+                intranetEvaluationContent(auth::acceptConfirmedIntranetAccess) { systemNotifications?.clear(); auth.signOut() }
             } else {
                 val uriHandler = LocalUriHandler.current
                 AlertDialog(onDismissRequest = {}, title = { Text("Evaluación docente pendiente") },
                     text = { Text("Completa la evaluación en la Intranet y vuelve a iniciar sesión.") },
                     confirmButton = { TextButton(onClick = { uriHandler.openUri("https://intranet.unjbg.edu.pe/alumno/evaluacion-docente") }) { Text("Abrir en navegador") } },
-                    dismissButton = { TextButton(onClick = auth::signOut) { Text("Volver al login") } })
+                    dismissButton = { TextButton(onClick = { systemNotifications?.clear(); auth.signOut() }) { Text("Volver al login") } })
             }
             return@BasadritoTheme
         }
@@ -56,11 +61,19 @@ fun App(
             onIntranetPasswordChange = auth::setIntranetPassword,
             onSignIn = { auth.signIn() },
             createDashboardViewModel = container::createDashboardViewModel,
-            onSignOut = auth::signOut,
+            onSignOut = { systemNotifications?.clear(); auth.signOut() },
             themeMode = themeMode,
             onThemeChange = container.appearance::setMode,
             onReconnect = { auth.restoreSession() },
             createCalendarViewModel = container::createCalendarViewModel,
+            saveCourseFile = saveCourseFile,
+            openCourseFile = openCourseFile,
+            discardCourseFile = discardCourseFile,
+            selectAssignmentFile = selectAssignmentFile,
+            systemNotifications = systemNotifications,
+            onLoadAccounts = auth::loadLocalAccounts,
+            onSwitchAccount = { account -> systemNotifications?.clear(); auth.switchAccount(account) },
+            onDeleteAccount = { systemNotifications?.clear(); auth.deleteCurrentAccountData() },
         )
     }
 }

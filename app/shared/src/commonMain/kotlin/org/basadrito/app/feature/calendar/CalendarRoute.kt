@@ -26,7 +26,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import org.basadrito.app.designsystem.*
 import org.basadrito.app.domain.calendar.*
 import org.basadrito.app.feature.agenda.PersonalItemEditor
-import org.basadrito.app.designsystem.MoodleTaskWarnings
 import org.basadrito.app.feature.dashboard.institutionDateLabel
 import kotlin.time.Instant
 
@@ -37,6 +36,16 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
     val state by model.state.collectAsStateWithLifecycle()
     val own by model.personalItems.collectAsStateWithLifecycle()
     val error by model.errorMessage.collectAsStateWithLifecycle()
+    val notifications = LocalNotificationCenter.current
+    val warnings = buildList {
+        if (state.scheduleRefreshFailed) add(HomeNotice("calendar:schedule", "No se pudo actualizar el horario", "Se conserva la información disponible.", false))
+        if (state.tasksRefreshFailed && !state.tasksPartial) add(HomeNotice("calendar:tasks", "No se pudieron actualizar las tareas", "Se conserva la información disponible.", false))
+        if (state.tasksPartial) add(HomeNotice("sync:tasks-partial", "Algunas actividades no están disponibles", "Se muestran las tareas accesibles; algunas guardadas podrían estar desactualizadas.", false))
+        if (state.refreshFailed && !state.scheduleRefreshFailed && !state.tasksRefreshFailed) add(HomeNotice("calendar:refresh", "No se pudo actualizar el calendario", "Se conserva la información disponible.", false))
+        if (state.storageFailed) add(HomeNotice("calendar:storage", "No se pudo actualizar la agenda guardada", "Parte de la información no pudo leerse o guardarse.", false))
+        error?.let { add(HomeNotice("calendar:personal", "No se pudo actualizar la agenda", it, false)) }
+    }
+    LaunchedEffect(warnings, notifications) { notifications?.publish("calendar", warnings) }
     val today = institutionToday()
     var day by rememberSaveable(month.key) { mutableStateOf(today.takeIf { it.startsWith(month.key) } ?: month.firstDate) }
     var filter by rememberSaveable { mutableStateOf("Todo") }
@@ -139,12 +148,6 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
                 item(key = "status") {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (state.isRefreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        if (state.scheduleRefreshFailed) Text("No se pudo actualizar el horario de Intranet.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                        if (state.tasksRefreshFailed && !state.tasksPartial) Text("No se pudieron actualizar las tareas de Moodle.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                        if (state.refreshFailed && !state.scheduleRefreshFailed && !state.tasksRefreshFailed) Text("Alguna fuente no pudo actualizarse. Se conserva la copia disponible.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                        MoodleTaskWarnings(state.tasksPartial)
-                        if (state.storageFailed) Text("No se pudo leer o guardar parte de la agenda.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                        error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
                         if (!state.hasSchedule || !state.hasTasks) Text("${if (!state.hasSchedule) "Horario no disponible. " else ""}${if (!state.hasTasks) "Entregas no disponibles." else ""}", fontSize = 11.sp)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Text((if (day == today) "Hoy · " else "") + institutionDateLabel(day).replaceFirstChar { it.lowercase() }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)

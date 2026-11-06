@@ -7,6 +7,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -20,6 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -36,44 +40,55 @@ import kotlin.math.sin
 import org.basadrito.app.designsystem.BasadritoColors
 
 private data class OnboardingPage(
-    val color: Color,
     val eyebrow: String,
     val title: String,
     val description: String,
     val illustration: DrawableResource,
-    val indicator: DrawableResource,
 )
 
 private val pages = listOf(
-    OnboardingPage(Color(0xFFFF9D93), "TODO EN ORDEN", "Tus cursos, en un solo lugar",
-        "Revisa notas, sílabos y entregas sin saltar entre plataformas.", Res.drawable.onboarding_core, Res.drawable.onboarding_dots_core),
-    OnboardingPage(Color(0xFF90E4C1), "SIEMPRE A TIEMPO", "Gestión y alertas inteligentes",
-        "Anticipa parciales, faltas y fechas límite antes de que se conviertan en un problema.", Res.drawable.onboarding_alerts, Res.drawable.onboarding_dots_alerts),
-    OnboardingPage(Color(0xFFD8C3F2), "CAMPUS CONECTADO", "Todo tu campus contigo",
-        "Encuentra aulas, servicios y personas de la comunidad UNJBG.", Res.drawable.onboarding_campus, Res.drawable.onboarding_dots_campus),
+    OnboardingPage("TODO EN ORDEN", "Tus cursos, en un solo lugar",
+        "Revisa notas, sílabos y entregas sin saltar entre plataformas.", Res.drawable.onboarding_core),
+    OnboardingPage("SIEMPRE A TIEMPO", "Gestión y alertas inteligentes",
+        "Anticipa parciales, faltas y fechas límite antes de que se conviertan en un problema.", Res.drawable.onboarding_alerts),
+    OnboardingPage("CAMPUS CONECTADO", "Todo tu campus contigo",
+        "Encuentra aulas, servicios y personas de la comunidad UNJBG.", Res.drawable.onboarding_campus),
 )
 
 @Composable
 fun OnboardingScreen(step: Int, onNext: () -> Unit, onBack: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= 760.dp) {
+            WideOnboarding(step, onNext, onBack)
+        } else {
+            CompactOnboarding(step, onNext, onBack)
+        }
+    }
+}
+
+@Composable
+private fun CompactOnboarding(step: Int, onNext: () -> Unit, onBack: () -> Unit) {
     if (step == 0) {
         WelcomeScreen(onNext)
         return
     }
     val page = pages[step - 1]
-    Box(Modifier.fillMaxSize().background(page.color), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().background(onboardingBackground), contentAlignment = Alignment.TopCenter) {
         BoxWithConstraints(Modifier.widthIn(max = 480.dp).fillMaxSize().safeDrawingPadding()) {
             val viewportHeight = maxHeight
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = viewportHeight)) {
                 Image(painterResource(page.illustration), null,
                     Modifier.fillMaxWidth().aspectRatio(390f / 495f), contentScale = ContentScale.FillWidth)
                 Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
-                    Text(page.eyebrow, fontSize = 10.sp, lineHeight = 24.sp, color = BasadritoColors.ink)
-                    Text(page.title, style = MaterialTheme.typography.headlineLarge, lineHeight = 36.sp, color = BasadritoColors.ink)
-                    Text(page.description, fontSize = 14.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium, color = BasadritoColors.ink)
+                    Text(page.eyebrow, fontSize = 10.sp, lineHeight = 24.sp, color = Color.White)
+                    Text(page.title, style = MaterialTheme.typography.headlineLarge, lineHeight = 36.sp, color = Color.White)
+                    Text(page.description, fontSize = 14.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium, color = Color.LightGray)
                 }
                 Spacer(Modifier.weight(1f).heightIn(min = 24.dp))
-                Image(painterResource(page.indicator), "Paso $step de 3",
-                    Modifier.align(Alignment.CenterHorizontally).size(82.dp, 34.dp))
+                Row(Modifier.align(Alignment.CenterHorizontally).padding(10.dp)
+                    .semantics { contentDescription = "Paso $step de 3" }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(3) { index -> Box(Modifier.size(10.dp).background(if (index == step - 1) Color.White else Color.Gray, CircleShape)) }
+                }
                 Row(Modifier.fillMaxWidth().padding(start = 21.dp, end = 15.dp, top = 12.dp, bottom = 20.dp),
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     OnboardingButton("Atrás", onBack)
@@ -81,6 +96,64 @@ fun OnboardingScreen(step: Int, onNext: () -> Unit, onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+private val onboardingBackground = Brush.radialGradient(
+    colors = listOf(Color(0xFF321114), Color(0xFF0C0C0C), Color(0xFF0C0C0C)),
+    center = androidx.compose.ui.geometry.Offset(900f, 0f), radius = 1500f,
+)
+
+@Composable
+private fun WideOnboarding(step: Int, onNext: () -> Unit, onBack: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(onboardingBackground).safeDrawingPadding(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize()) {
+            if (step == 0) {
+                Column(Modifier.fillMaxSize().padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
+                    Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF171717),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF383335))) {
+                        Image(painterResource(Res.drawable.logo), "Logo de Basadrito", Modifier.size(180.dp).padding(12.dp))
+                    }
+                    Spacer(Modifier.height(36.dp))
+                    Text("Basadrito", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold)
+                    Text("Tu vida universitaria en un solo lugar.", Modifier.padding(top = 20.dp), color = Color.LightGray, fontSize = 18.sp)
+                    Spacer(Modifier.height(70.dp))
+                    DesktopOnboardingButton("Comenzar", onNext)
+                }
+            } else {
+                val page = pages[step - 1]
+                Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 32.dp)) {
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                        Column(Modifier.weight(0.7f).padding(top = 35.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                            Text(page.eyebrow, color = Color.White, fontSize = 18.sp)
+                            Text(page.title, color = Color.White, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
+                            Text(page.description, color = Color.LightGray, fontSize = 20.sp, lineHeight = 26.sp)
+                        }
+                        Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(24.dp))
+                            .background(Color(0xFF0A0A0B)).border(1.dp, Color(0xFF393336), RoundedCornerShape(24.dp)))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            repeat(3) { index ->
+                                Box(Modifier.size(14.dp).background(if (index == step - 1) Color.White else Color(0xFF5D5659), CircleShape))
+                            }
+                        }
+                        TextButton(onBack) { Text("Anterior", color = Color.White) }
+                        Spacer(Modifier.width(16.dp))
+                        DesktopOnboardingButton(if (step == 3) "Ingresar" else "Siguiente", onNext)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopOnboardingButton(label: String, onClick: () -> Unit) {
+    OutlinedButton(onClick, modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 140.dp),
+        shape = CircleShape, border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF575052))) {
+        Text(label, color = Color.White, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -94,7 +167,7 @@ private fun OnboardingButton(text: String, onClick: () -> Unit) {
 
 @Composable
 private fun WelcomeScreen(onStart: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().background(onboardingBackground), contentAlignment = Alignment.TopCenter) {
         BoxWithConstraints(Modifier.widthIn(max = 480.dp).fillMaxSize().safeDrawingPadding()) {
             val viewportHeight = maxHeight
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = viewportHeight),
@@ -104,10 +177,10 @@ private fun WelcomeScreen(onStart: () -> Unit) {
                 Text(buildAnnotatedString {
                     append("Bienvenido a ")
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Basadrito") }
-                }, Modifier.padding(horizontal = 24.dp), fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-1).sp, color = MaterialTheme.colorScheme.onBackground)
+                }, Modifier.padding(horizontal = 24.dp), fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-1).sp, color = Color.White)
                 Text("Tu vida universitaria en\nun solo lugar.", Modifier.padding(top = 38.dp, bottom = 60.dp),
                     fontSize = 24.sp, lineHeight = 26.sp, letterSpacing = (-1).sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = MaterialTheme.colorScheme.onBackground)
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = Color.LightGray)
                 Button(onStart, Modifier.padding(horizontal = 42.dp).fillMaxWidth().heightIn(min = 48.dp),
                     shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6B5E), contentColor = BasadritoColors.ink)) {
                     Text("Comenzar", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)

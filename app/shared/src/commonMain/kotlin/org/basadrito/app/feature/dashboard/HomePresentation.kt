@@ -1,37 +1,24 @@
 package org.basadrito.app.feature.dashboard
 
 import org.basadrito.app.domain.academic.AcademicClass
+import org.basadrito.app.domain.academic.academicCourseDisplayName
+import org.basadrito.app.domain.academic.academicCourseNameKey
+import org.basadrito.app.domain.academic.academicClassInstant
+import org.basadrito.app.domain.academic.nextAcademicClass
 import org.basadrito.app.domain.courses.CourseSummary
 import org.basadrito.app.domain.calendar.CalendarMonth
 import org.basadrito.app.domain.calendar.institutionDate
 import kotlin.time.Instant
 
-private val periodWrapper = Regex("^\\d{2}-[IVX]+\\s+[A-Z]{2,8}\\s+")
-private val leadingCourseCode = Regex("^\\d{2}\\.[0-9A-Z]{5,9}(?:\\s*[-–]\\s*|\\s+)")
-private val parenthesizedSection = Regex("\\s*\\([A-Z]\\)$")
-private val trailingSection = Regex("-[A-Z](?:\\s+F\\d+)?$")
-private val nonNameCharacters = Regex("[^\\p{L}\\p{N}]")
-private val explicitTimezone = Regex("(?:Z|[+-]\\d{2}:\\d{2})$")
-
 /** Provider wrappers identify a period/section, not the subject's display name. */
-internal fun courseDisplayName(raw: String): String = raw.trim()
-    .replace(periodWrapper, "")
-    .replace(leadingCourseCode, "")
-    .replace(parenthesizedSection, "")
-    .replace(trailingSection, "").trim()
+internal fun courseDisplayName(raw: String): String = academicCourseDisplayName(raw)
 
-internal fun courseNameKey(raw: String): String = courseDisplayName(raw).lowercase()
-    .replace('á', 'a').replace('é', 'e').replace('í', 'i').replace('ó', 'o').replace('ú', 'u').replace('ü', 'u')
-    .replace(nonNameCharacters, "")
+internal fun courseNameKey(raw: String): String = academicCourseNameKey(raw)
 
-internal fun civilClassInstant(iso: String): Instant? = runCatching {
-    Instant.parse(if (explicitTimezone.containsMatchIn(iso)) iso else iso + "-05:00")
-}.getOrNull()
+internal fun civilClassInstant(iso: String): Instant? = academicClassInstant(iso)
 
 internal fun nextClass(course: CourseSummary, allCourses: List<CourseSummary>, rows: List<AcademicClass>?, now: Instant): AcademicClass? =
-    rows?.filter { row -> matchesCourse(course, row.course) && allCourses.count { matchesCourse(it, row.course) } == 1 &&
-        civilClassInstant(row.endIso)?.let { it > now } == true }
-        ?.minByOrNull { civilClassInstant(it.startIso)?.epochSeconds ?: Long.MAX_VALUE }
+    nextAcademicClass(course, allCourses, rows, now)
 
 internal fun deadlineText(due: Long?, now: Long): String {
     if (due == null) return "Sin fecha"

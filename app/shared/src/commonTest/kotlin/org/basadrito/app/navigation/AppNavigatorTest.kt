@@ -13,6 +13,18 @@ import kotlin.test.assertTrue
 
 class AppNavigatorTest {
     @Test
+    fun courseDetailReturnsToCoursesAndDoesNotDuplicate() {
+        val stack = mutableListOf<NavKey>(AppDestination.Home, AppDestination.Courses)
+        val navigator = AppNavigator(stack)
+        navigator.openCourse(42)
+        navigator.openCourse(42)
+        assertEquals(AppDestination.CourseDetail(42), navigator.current)
+        assertEquals(3, stack.size)
+        navigator.back()
+        assertEquals(AppDestination.Courses, navigator.current)
+    }
+
+    @Test
     fun selectingSectionsAndBackNeverDuplicateOrRemoveRoot() {
         val stack = mutableListOf<NavKey>(AppDestination.Courses)
         val navigator = AppNavigator(stack)
@@ -52,7 +64,7 @@ class AppNavigatorTest {
 
     @Test
     fun typedRoutesRoundTripWithoutReflectionOrSessionMaterial() {
-        val routes: List<AppDestination> = listOf(AppDestination.Home, AppDestination.Courses, AppDestination.Settings)
+        val routes: List<AppDestination> = listOf(AppDestination.Home, AppDestination.Courses, AppDestination.CourseDetail(42), AppDestination.Settings)
         val encoded = Json.encodeToString(routes)
         assertEquals(routes, Json.decodeFromString<List<AppDestination>>(encoded))
         assertFalse(encoded.contains("token", ignoreCase = true))

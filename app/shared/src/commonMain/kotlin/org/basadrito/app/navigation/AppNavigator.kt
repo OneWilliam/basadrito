@@ -21,6 +21,11 @@ internal class AppNavigator(private val backStack: MutableList<NavKey>) {
         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
     }
 
+    fun openCourse(courseId: Int) {
+        val destination = AppDestination.CourseDetail(courseId)
+        if (current != destination) backStack.add(destination)
+    }
+
     fun reset() {
         backStack.clear()
         backStack.add(AppDestination.Home)

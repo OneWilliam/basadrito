@@ -14,6 +14,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -41,8 +43,6 @@ fun HomeRoute(access: PortalAccess, createViewModel: () -> DashboardViewModel, o
     val scrolled by remember { derivedStateOf { scroll.value > 0 } }
     val carouselPage by remember { derivedStateOf { carousel.firstVisibleItemIndex / 2 } }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var notificationsOpen by rememberSaveable { mutableStateOf(false) }
-    var readNotices by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var now by remember { mutableStateOf(Clock.System.now()) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); now = Clock.System.now() } }
     val name = access.student.fullName.trim().substringBefore(' ').lowercase().replaceFirstChar { it.uppercase() }
@@ -50,11 +50,55 @@ fun HomeRoute(access: PortalAccess, createViewModel: () -> DashboardViewModel, o
         state.courses.sortedBy { nextClass(it, state.courses, academic.snapshot.classes, now)
             ?.let { row -> civilClassInstant(row.startIso)?.epochSeconds } ?: Long.MAX_VALUE }
     }
-    val notices = remember(academic.snapshot, state.courses, now) { homeNotices(academic, state.courses, now) }
-    if (notificationsOpen) HomeNotifications(notices, readNotices, { readNotices = it }, { notificationsOpen = false })
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    if (maxWidth >= 840.dp) {
+        FeatureScreen("Inicio", home = true, background = Color.Transparent) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll)
+                .padding(start = 24.dp, end = 24.dp, top = 90.dp, bottom = 24.dp)) {
+            Text("Hola, $name", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            Text(institutionDateLabel(institutionDate(now.epochSeconds)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(20.dp))
+            Row(Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Top) {
+                Surface(Modifier.weight(1.25f), shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Dashboard académico", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        DesktopAcademicOverview(academic, state.courses, now)
+                        ExpandedAcademicOverview(academic, state.courses, now, onCourses, onCalendar, showCredits = false)
+                        AcademicDataStatus(state, access.mode == AccessMode.LOCAL_ONLY)
+                        if (access.mode != AccessMode.LOCAL_ONLY)
+                            TextButton({ model.loadCourses() }, enabled = !state.isLoading && !academic.isRefreshing) { Text("Actualizar datos") }
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Cursos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                TextButton(onCourses) { Text("Ver cursos") }
+                            }
+                            if (ordered.isEmpty()) Text("No hay cursos disponibles.", style = MaterialTheme.typography.bodySmall)
+                            else LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                items(ordered, key = { it.id }) { course -> HomeCourseCard(course, state.courses, academic.snapshot, now, onCourses) }
+                            }
+                        }
+                    }
+                    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CompactPendingTasks(academic, state.courses, now)
+                            PersonalTasks(model)
+                        }
+                    }
+                }
+            }
+            }
+        }
+    } else {
     FeatureScreen("Hola, $name", subtitle = institutionDateLabel(institutionDate(now.epochSeconds)),
-        scrolled = scrolled, home = true, onNotifications = { notificationsOpen = true },
-        unreadCount = notices.count { it.id !in readNotices }) {
+        scrolled = scrolled, home = true) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Box(Modifier.fillMaxWidth()) {
                 FeatureBackdrop(Modifier.matchParentSize(), home = true)
@@ -82,10 +126,8 @@ fun HomeRoute(access: PortalAccess, createViewModel: () -> DashboardViewModel, o
                 .padding(top = 8.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AcademicDataStatus(state, access.mode == AccessMode.LOCAL_ONLY)
                 state.errorMessage?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     TextButton({ model.loadCourses() }, enabled = !state.isLoading) { Text("Reintentar") }
                 }
-                if (academic.failedSections.isNotEmpty() || academic.storageFailed) AcademicWarnings(academic, showLoading = false)
                 if (!expanded) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Cursos", fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
@@ -110,5 +152,7 @@ fun HomeRoute(access: PortalAccess, createViewModel: () -> DashboardViewModel, o
                 PersonalTasks(model)
             }
         }
+    }
+    }
     }
 }

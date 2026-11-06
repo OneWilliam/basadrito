@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -24,16 +25,20 @@ import basadrito.app.shared.generated.resources.Res
 import basadrito.app.shared.generated.resources.settings_back
 import org.jetbrains.compose.resources.painterResource
 
+val LocalWindowControlsInset = staticCompositionLocalOf { 0.dp }
+
 /** Only the controls stay pinned; the caller scrolls the backdrop and its cards. */
 @Composable
 fun FeatureScreen(title: String, onBack: (() -> Unit)? = null, subtitle: String? = null,
     scrolled: Boolean = false, home: Boolean = false, onNotifications: (() -> Unit)? = null,
-    unreadCount: Int = 0, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    unreadCount: Int = 0, background: Color = MaterialTheme.colorScheme.background, content: @Composable () -> Unit) {
+    val center = LocalNotificationCenter.current
+    Box(Modifier.fillMaxSize().background(background)) {
         content()
         Surface(color = if (scrolled) MaterialTheme.colorScheme.background else Color.Transparent,
             shadowElevation = if (scrolled) 2.dp else 0.dp) {
-            FeatureHeader(title, onBack, subtitle, scrolled, home, onNotifications, unreadCount)
+            FeatureHeader(title, onBack, subtitle, scrolled, home, onNotifications ?: center?.let { { it.open = true } },
+                if (onNotifications != null) unreadCount else center?.unread ?: 0)
         }
     }
 }
@@ -41,16 +46,16 @@ fun FeatureScreen(title: String, onBack: (() -> Unit)? = null, subtitle: String?
 @Composable
 fun FeatureBackdrop(modifier: Modifier = Modifier, home: Boolean = false) {
     val stops = if (LocalDarkAppearance.current) {
-        if (home) arrayOf(0f to Color(0xFF261ED2), .54f to Color(0xFF27438D), 1f to Color(0xFF2027A4))
-        else arrayOf(0f to Color(0xFF27448D), .30f to Color(0xFF241ED2), 1f to Color(0xFF2027A4))
+        if (home) arrayOf(0f to Color(0xFF43171C), .54f to Color(0xFF281416), 1f to Color(0xFF171113))
+        else arrayOf(0f to Color(0xFF43171C), .30f to Color(0xFF321719), 1f to Color(0xFF171113))
     } else {
-        if (home) arrayOf(0f to Color(0xFFA39FFF), .54f to Color(0xFF6282D4), 1f to Color(0xFF6F75E3))
-        else arrayOf(0f to Color(0xFF6282D4), .30f to Color(0xFFA39FFF), 1f to Color(0xFF6F75E3))
+        if (home) arrayOf(0f to Color(0xFFFFDDD9), .54f to Color(0xFFFFC5BC), 1f to Color(0xFFF4A99F))
+        else arrayOf(0f to Color(0xFFFFDDD9), .30f to Color(0xFFFFC5BC), 1f to Color(0xFFF4A99F))
     }
     Box(modifier.clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
         .clipToBounds().background(Brush.verticalGradient(*stops))) {
-        Box(Modifier.offset((-70).dp, (-94).dp).requiredSize(210.dp).background(Color.White.copy(alpha = .16f), CircleShape))
-        Box(Modifier.align(Alignment.TopEnd).offset(60.dp, (-14).dp).requiredSize(180.dp).background(Color.White.copy(alpha = .16f), CircleShape))
+        Box(Modifier.offset((-70).dp, 0.dp).requiredSize(210.dp).background(Color.White.copy(alpha = .16f), CircleShape))
+        Box(Modifier.align(Alignment.TopEnd).offset(60.dp, 0.dp).requiredSize(180.dp).background(Color.White.copy(alpha = .16f), CircleShape))
     }
 }
 
@@ -61,7 +66,7 @@ fun FeatureHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String?
     val ink = if (scrolled) MaterialTheme.colorScheme.onBackground else if (LocalDarkAppearance.current) Color(0xFFF7F7F8) else BasadritoColors.ink
     val button = Color.White.copy(alpha = if (LocalDarkAppearance.current) .20f else .72f)
     Box(Modifier.fillMaxWidth().heightIn(min = 76.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = if (home) 24.dp else 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.fillMaxWidth().padding(end = LocalWindowControlsInset.current).padding(horizontal = if (home) 24.dp else 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (onBack != null) IconButton(onClick = onBack,
                 modifier = Modifier.size(44.dp).background(button, CircleShape)) {

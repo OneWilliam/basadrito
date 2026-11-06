@@ -3,22 +3,39 @@ package org.basadrito.app
 import org.basadrito.app.feature.dashboard.*
 import org.basadrito.app.domain.academic.*
 import org.basadrito.app.domain.courses.CourseSummary
+import org.basadrito.app.designsystem.NotificationCenter
+import org.basadrito.app.designsystem.HomeNotice
 import kotlin.test.*
 import kotlin.time.Instant
 
 class HomePresentationTest {
+    @Test fun synchronizationWarningsAppearInTheSharedNoticeFeed() {
+        val feed = AcademicFeed(tasksPartial = true, failedSections = setOf(AcademicSection.TASKS, AcademicSection.SCHEDULE))
+        val notices = homeNotices(feed, emptyList(), Instant.parse("2026-10-23T13:00:00Z"))
+        assertEquals(setOf("sync:tasks-partial", "sync:academic:SCHEDULE"), notices.map { it.id }.toSet())
+        assertTrue(notices.none { it.task })
+        val center = NotificationCenter()
+        center.publish("academic", notices)
+        center.publish("calendar", listOf(HomeNotice("sync:tasks-partial", "Aviso", "Detalle", false)))
+        assertEquals(2, center.unread)
+        center.read = listOf("sync:tasks-partial")
+        assertEquals(1, center.unread)
+        center.publish("calendar", emptyList())
+        center.publish("academic", emptyList())
+        assertTrue(center.notices.isEmpty())
+    }
     @Test fun institutionalWrappersAndElectiveCodesMatchWithoutSubstringJoins() {
         val course = CourseSummary(1, "26-II ESIS DISEÑO ASISTIDO POR COMPUTADOR-A F2", "")
-        assertTrue(matchesCourse(course, "19.084E1 - DISEÑO ASISTIDO POR COMPUTADOR"))
-        assertTrue(matchesCourse(course, "19.084E1 DISEÑO ASISTIDO POR COMPUTADOR (A)"))
-        assertTrue(matchesCourse(CourseSummary(3, "26-II ESIS INGENIERÍA WEB Y APLICACIONES MÓVILES-A", ""),
+        assertTrue(matchesAcademicCourse(course, "19.084E1 - DISEÑO ASISTIDO POR COMPUTADOR"))
+        assertTrue(matchesAcademicCourse(course, "19.084E1 DISEÑO ASISTIDO POR COMPUTADOR (A)"))
+        assertTrue(matchesAcademicCourse(CourseSummary(3, "26-II ESIS INGENIERÍA WEB Y APLICACIONES MÓVILES-A", ""),
             "19.08444 INGENIERÍA WEB Y APLICACIONES MÓVILES (A)"))
         assertEquals("DISEÑO ASISTIDO POR COMPUTADOR", courseDisplayName(course.name))
-        assertFalse(matchesCourse(course, "DISEÑO ASISTIDO"))
-        assertFalse(matchesCourse(CourseSummary(2, "19.084E1 - Diseño", "19.084E1"), "19.084E2 - Diseño"))
-        assertTrue(matchesCourse(course.copy(shortName = "26.2.19.084E1A"), "19.084E1 DISEÑO ASISTIDO POR COMPUTADOR (A)"))
-        assertTrue(matchesCourse(CourseSummary(4, "26-II ESIS WEB-A F2", "26.2.19.08444A"), "19.08444 WEB (A)"))
-        assertFalse(matchesCourse(CourseSummary(4, "26-II ESIS WEB-A F2", "26.2.19.08444A"), "19.08445 WEB (A)"))
+        assertFalse(matchesAcademicCourse(course, "DISEÑO ASISTIDO"))
+        assertFalse(matchesAcademicCourse(CourseSummary(2, "19.084E1 - Diseño", "19.084E1"), "19.084E2 - Diseño"))
+        assertTrue(matchesAcademicCourse(course.copy(shortName = "26.2.19.084E1A"), "19.084E1 DISEÑO ASISTIDO POR COMPUTADOR (A)"))
+        assertTrue(matchesAcademicCourse(CourseSummary(4, "26-II ESIS WEB-A F2", "26.2.19.08444A"), "19.08444 WEB (A)"))
+        assertFalse(matchesAcademicCourse(CourseSummary(4, "26-II ESIS WEB-A F2", "26.2.19.08444A"), "19.08445 WEB (A)"))
     }
     @Test fun nextClassUsesInstitutionTimeAndRejectsAmbiguousCourses() {
         val now = Instant.parse("2026-10-23T13:00:00Z")
@@ -48,8 +65,9 @@ class HomePresentationTest {
         val tasks = listOf(AcademicTask(1, 1, "Entrega", now.epochSeconds + 3600, null, SubmissionState.NEW, false),
             AcademicTask(2, 1, "Desconocida", now.epochSeconds + 3600, null, SubmissionState.UNKNOWN, null))
         val notices = homeNotices(AcademicFeed(AcademicSnapshot(tasks = tasks, attendance = listOf(CourseAttendance("A", 1, 10)))), emptyList(), now)
-        assertEquals(1, notices.size)
-        assertTrue(notices.single().detail.startsWith("Entrega"))
+        assertEquals(setOf("sync:task-status", "task:1:${now.epochSeconds + 3600}"), notices.map { it.id }.toSet())
+        assertTrue(notices.single { it.task }.detail.startsWith("Entrega"))
+        assertTrue(notices.none { it.id.contains("attendance") })
     }
     @Test fun publishedTermCalendarAgreesWithAttendanceWeekAnchors() {
         val courses = listOf(CourseSummary(1, "26-II ESIS Curso-A", ""))

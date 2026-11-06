@@ -104,6 +104,41 @@ class AuthViewModel(
         }
     }
 
+    fun loadLocalAccounts() {
+        val request = generation
+        if (state.value.access == null) return
+        operationScope.launch {
+            auth.localAccounts().fold(
+                onSuccess = { accounts -> updateFor(request) { it.copy(localAccounts = accounts, accountsError = null) } },
+                onFailure = { updateFor(request) { it.copy(accountsError = "No se pudieron consultar las cuentas guardadas.") } },
+            )
+        }
+    }
+
+    fun switchAccount(code: String) {
+        signOut()
+        if (!state.value.isRestoring && state.value.access == null) setUsername(code)
+    }
+
+    fun deleteCurrentAccountData(): Job? {
+        if (state.value.isLoading || state.value.access == null) return null
+        val request = ++generation
+        mutableState.update { it.copy(isLoading = true, accountsError = null) }
+        return operationScope.launch {
+            try {
+                auth.deleteCurrentAccountData().fold(
+                    onSuccess = { updateFor(request) { AuthUiState() } },
+                    onFailure = { error -> updateFor(request) {
+                        if (error is org.basadrito.app.domain.auth.AccountDeletionPendingException) AuthUiState(errorMessage = error.message)
+                        else it.copy(accountsError = error.message ?: "No se pudieron borrar los datos de la cuenta.")
+                    } },
+                )
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { updateFor(request) { it.copy(accountsError = "No se pudieron borrar los datos de la cuenta.") } }
+            finally { updateFor(request) { it.copy(isLoading = false) } }
+        }.also { operation = it }
+    }
+
     fun acceptConfirmedIntranetAccess(access: PortalAccess) {
         val previous = state.value.access ?: return
         if (previous.intranetRequirement == null || !access.intranetAvailable ||

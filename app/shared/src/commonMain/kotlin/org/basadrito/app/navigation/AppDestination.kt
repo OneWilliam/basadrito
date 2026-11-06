@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 sealed interface AppDestination : NavKey {
     @Serializable data object Home : AppDestination
     @Serializable data object Courses : AppDestination
+    @Serializable data class CourseDetail(val courseId: Int) : AppDestination
     @Serializable data object Settings : AppDestination
     @Serializable data object Calendar : AppDestination
 }

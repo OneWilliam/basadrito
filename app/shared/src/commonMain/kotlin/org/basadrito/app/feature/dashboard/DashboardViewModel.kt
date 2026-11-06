@@ -19,6 +19,7 @@ import org.basadrito.app.domain.calendar.*
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import org.basadrito.app.domain.diagnostics.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DashboardViewModel(
@@ -26,7 +27,12 @@ class DashboardViewModel(
     scope: CoroutineScope? = null,
     private val academic: AcademicRepository = NoAcademicRepository,
     private val personal: PersonalAgendaRepository = NoPersonalAgendaRepository,
+    private val submissions: AssignmentSubmissionRepository = NoAssignmentSubmissionRepository,
+    private val diagnostics: Diagnostics = NoDiagnostics,
 ) : ViewModel() {
+    fun report(operation: DiagnosticOperation, error: Throwable) {
+        diagnostics.report(DiagnosticEvent(operation, error::class.simpleName ?: "Exception"))
+    }
     private val operationScope = scope ?: viewModelScope
     private val mutableState = MutableStateFlow(DashboardUiState())
     val state = mutableState.asStateFlow()
@@ -34,6 +40,22 @@ class DashboardViewModel(
     private var cleared = false
     private val mutableAcademicState = MutableStateFlow(AcademicFeed())
     val academicState = mutableAcademicState.asStateFlow()
+    private val mutableNewTasks = MutableStateFlow<List<NewAcademicTask>>(emptyList())
+    val newTasks = mutableNewTasks.asStateFlow()
+    private val newTaskObservation = operationScope.launch {
+        try { academic.observeNewTasks().collect { if (!cleared) mutableNewTasks.value = it } }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) { report(DiagnosticOperation.ACADEMIC_OBSERVATION, error) }
+    }
+    suspend fun acknowledgeNewTask(accountId: String, taskId: Int): Result<Unit> = academic.acknowledgeNewTask(accountId, taskId)
+    suspend fun courseGrades(period: String) = academic.courseGrades(period)
+    suspend fun courseContents(courseId: Int) = academic.courseContents(courseId)
+    suspend fun streamSyllabus(studentSectionId: String, syllabusTeacherId: String, write: DownloadConsumer) = academic.streamSyllabus(studentSectionId, syllabusTeacherId, write)
+    suspend fun streamCourseFile(courseId: Int, file: CourseFile, write: DownloadConsumer) = academic.streamCourseFile(courseId, file, write)
+    suspend fun downloadedFiles(courseId: Int) = academic.downloadedFiles(courseId)
+    suspend fun recordDownloadedFile(accountId: String, courseId: Int, file: org.basadrito.app.domain.academic.DownloadedCourseFile) = academic.recordDownloadedFile(accountId, courseId, file)
+    suspend fun inspectAssignment(accountId: String, courseId: Int, assignmentId: Int) = submissions.inspect(accountId, courseId, assignmentId)
+    suspend fun saveAssignmentDraft(accountId: String, courseId: Int, assignmentId: Int, file: AssignmentUploadFile) = submissions.saveNewDraft(accountId, courseId, assignmentId, file)
     private val own = MutableStateFlow(emptyList<PersonalItem>())
     val personalItems = own.asStateFlow()
     private val ownError = MutableStateFlow<String?>(null)
@@ -49,7 +71,7 @@ class DashboardViewModel(
     private val academicObservation = operationScope.launch {
         try { academic.observe().collect { if (!cleared) mutableAcademicState.value = it } }
         catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { academicError() }
+        catch (error: Exception) { report(DiagnosticOperation.ACADEMIC_OBSERVATION, error); academicError() }
     }
     private val observation: Job = operationScope.launch {
         try {
@@ -69,7 +91,8 @@ class DashboardViewModel(
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            report(DiagnosticOperation.COURSE_OBSERVATION, error)
             if (!cleared) showError()
         }
     }
@@ -83,7 +106,7 @@ class DashboardViewModel(
         academicRefresh = operationScope.launch {
             try { academic.refresh(initial) }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { academicError() }
+            catch (error: Exception) { report(DiagnosticOperation.ACADEMIC_REFRESH, error); academicError() }
         }
         return operationScope.launch {
             try {
@@ -97,7 +120,8 @@ class DashboardViewModel(
                 )
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                report(DiagnosticOperation.COURSE_REFRESH, error)
                 if (!cleared) showError()
             } finally {
                 if (!cleared) mutableState.update { it.copy(isLoading = false) }

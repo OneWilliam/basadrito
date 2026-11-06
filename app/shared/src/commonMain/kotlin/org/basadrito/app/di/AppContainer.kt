@@ -11,8 +11,12 @@ import org.basadrito.app.designsystem.AppearancePreferences
 import org.basadrito.app.designsystem.MemoryAppearancePreferences
 import org.basadrito.app.domain.academic.AcademicRepository
 import org.basadrito.app.domain.academic.NoAcademicRepository
+import org.basadrito.app.domain.academic.AssignmentSubmissionRepository
+import org.basadrito.app.domain.academic.NoAssignmentSubmissionRepository
 import org.basadrito.app.domain.calendar.*
 import org.basadrito.app.feature.calendar.CalendarViewModel
+import org.basadrito.app.domain.diagnostics.Diagnostics
+import org.basadrito.app.domain.diagnostics.NoDiagnostics
 
 class AppContainer(
     private val authRepository: AuthRepository,
@@ -22,6 +26,8 @@ class AppContainer(
     private val academicRepository: AcademicRepository = NoAcademicRepository,
     private val personalRepository: PersonalAgendaRepository = NoPersonalAgendaRepository,
     private val calendarRepository: CalendarRepository = NoCalendarRepository,
+    private val submissions: AssignmentSubmissionRepository = NoAssignmentSubmissionRepository,
+    private val diagnostics: Diagnostics = NoDiagnostics,
 ) {
     fun createOnboardingViewModel() = OnboardingViewModel(onboardingPreferences)
 
@@ -29,6 +35,6 @@ class AppContainer(
         return AuthViewModel(authRepository)
     }
 
-    fun createDashboardViewModel(): DashboardViewModel = DashboardViewModel(coursesRepository, academic = academicRepository, personal = personalRepository)
+    fun createDashboardViewModel(): DashboardViewModel = DashboardViewModel(coursesRepository, academic = academicRepository, personal = personalRepository, submissions = submissions, diagnostics = diagnostics)
     fun createCalendarViewModel() = CalendarViewModel(calendarRepository, personalRepository)
 }

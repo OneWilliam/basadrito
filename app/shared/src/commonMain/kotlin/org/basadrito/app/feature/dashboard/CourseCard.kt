@@ -30,20 +30,20 @@ internal fun courseHeaderLabel(courses: List<CourseSummary>): String {
     return (period?.let { "Semestre $it · " } ?: "") + "${courses.size} cursos" + (week?.let { " · Semana $it" } ?: "")
 }
 
-@Composable internal fun CourseCard(course: CourseSummary, index: Int, academic: AcademicSnapshot = AcademicSnapshot(), allCourses: List<CourseSummary> = listOf(course)) {
+@Composable internal fun CourseCard(course: CourseSummary, index: Int, academic: AcademicSnapshot = AcademicSnapshot(), allCourses: List<CourseSummary> = listOf(course), onClick: () -> Unit = {}) {
     val accents = listOf(Color(0xFF6FBBE3), Color(0xFF9873E4), Color(0xFF36C294), Color(0xFFF58C80))
     val accent = accents[index % accents.size]
     val classes = remember(course, academic.classes, allCourses) {
-        academic.classes?.filter { row -> matchesCourse(course, row.course) && allCourses.count { matchesCourse(it, row.course) } == 1 }
+        matchingCourseClasses(course, allCourses, academic.classes)
     }
     val attendance = remember(course, academic.attendance, allCourses) {
-        academic.attendance?.filter { row -> matchesCourse(course, row.course) && allCourses.count { matchesCourse(it, row.course) } == 1 }?.singleOrNull()?.percentage
+        uniqueCourseMatch(course, allCourses, academic.attendance) { it.course }?.percentage
     }
     val tasks = remember(course.id, academic.tasks) { academic.tasks?.filter { it.courseId == course.id } }
-    val known = tasks != null && tasks.none { it.pending == null }
+    val known = !academic.tasksPartial && tasks != null && tasks.none { it.pending == null }
     val pending = if (known) tasks.count { it.pending == true } else null
     val overdue = if (known) tasks.count { it.pending == true && it.dueAtEpochSeconds?.let { due -> due < Clock.System.now().epochSeconds } == true } else null
-    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface,
+    Surface(onClick = onClick, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), shadowElevation = 1.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

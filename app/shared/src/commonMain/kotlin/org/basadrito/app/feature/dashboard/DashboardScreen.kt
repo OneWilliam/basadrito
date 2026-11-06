@@ -31,12 +31,16 @@ import kotlin.time.Clock
 @Composable
 fun DashboardScreen(courses: List<CourseSummary>, isLoading: Boolean, errorMessage: String?,
     onRetry: () -> Unit, sessionRemembered: Boolean = true, onBack: () -> Unit = {},
-    snapshotState: DashboardUiState = DashboardUiState(), localOnly: Boolean = false, academic: AcademicFeed = AcademicFeed()) {
+    snapshotState: DashboardUiState = DashboardUiState(), localOnly: Boolean = false, academic: AcademicFeed = AcademicFeed(),
+    onCourse: (Int) -> Unit = {}) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("Todos") }
+    LaunchedEffect(academic.tasksPartial, academic.hasUnknownTaskStatus) {
+        if ((academic.tasksPartial || academic.hasUnknownTaskStatus) && filter == "Con pendientes") filter = "Todos"
+    }
     val today = institutionToday()
     val todayIds = remember(courses, academic.snapshot.classes, today) {
-        courses.filter { course -> academic.snapshot.classes?.any { it.startIso.take(10) == today && matchesCourse(course, it.course) } == true }.map { it.id }.toSet()
+        courses.filter { course -> matchingCourseClasses(course, courses, academic.snapshot.classes)?.any { it.startIso.take(10) == today } == true }.map { it.id }.toSet()
     }
     val pendingIds = remember(academic.snapshot.tasks) { academic.snapshot.tasks.orEmpty().filter { it.pending == true }.map { it.courseId }.toSet() }
     val filtered = remember(courses, query, academic.snapshot.teachers, filter, todayIds, pendingIds) { courses.filter {
@@ -74,7 +78,7 @@ fun DashboardScreen(courses: List<CourseSummary>, isLoading: Boolean, errorMessa
           Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Todos", "Hoy", "Con pendientes").forEach { option ->
-                    val available = when (option) { "Hoy" -> academic.snapshot.classes != null; "Con pendientes" -> academic.snapshot.tasks != null; else -> true }
+                    val available = when (option) { "Hoy" -> academic.snapshot.classes != null; "Con pendientes" -> academic.snapshot.tasks != null && !academic.tasksPartial && !academic.hasUnknownTaskStatus; else -> true }
                     val count = when (option) { "Hoy" -> todayIds.size; "Con pendientes" -> pendingIds.size; else -> courses.size }
                     FilterChip(selected = filter == option, onClick = { filter = option }, enabled = available,
                         shape = RoundedCornerShape(20.dp), border = null,
@@ -89,7 +93,6 @@ fun DashboardScreen(courses: List<CourseSummary>, isLoading: Boolean, errorMessa
             AcademicWarnings(academic)
             if (isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (errorMessage != null) {
-                Text(errorMessage, color = MaterialTheme.colorScheme.error)
                 TextButton(onRetry, enabled = !isLoading) { Text("Reintentar") }
             }
             if (!isLoading && errorMessage == null && filtered.isEmpty()) Text(
@@ -98,7 +101,7 @@ fun DashboardScreen(courses: List<CourseSummary>, isLoading: Boolean, errorMessa
         }
         }
         itemsIndexed(filtered, key = { _, course -> course.id }) { index, course ->
-            Box(Modifier.padding(horizontal = 16.dp)) { CourseCard(course, index, academic.snapshot, courses) }
+            Box(Modifier.padding(horizontal = 16.dp)) { CourseCard(course, index, academic.snapshot, courses, onClick = { onCourse(course.id) }) }
         }
       }
     }
@@ -106,7 +109,7 @@ fun DashboardScreen(courses: List<CourseSummary>, isLoading: Boolean, errorMessa
 
 @Composable
 internal fun AcademicDataStatus(state: DashboardUiState, localOnly: Boolean) {
-    if (!localOnly && !state.refreshFailed && state.cacheWarning == null) return
+    if (!localOnly) return
     val status = when {
         localOnly -> "Sin conexión · lectura local de esta cuenta"
         state.refreshFailed -> "No se pudo actualizar · mostrando cursos guardados"
@@ -116,11 +119,5 @@ internal fun AcademicDataStatus(state: DashboardUiState, localOnly: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (state.source != null || localOnly)
             Text(status, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodySmall)
-        state.cacheWarning?.let { warning ->
-            Text(when (warning) {
-                CourseCacheWarning.READ_FAILED -> "No se pudo leer la copia anterior de los cursos."
-                CourseCacheWarning.WRITE_FAILED -> "Los cursos se pueden consultar, pero no quedaron guardados para usarlos sin conexión."
-            }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        }
     }
 }

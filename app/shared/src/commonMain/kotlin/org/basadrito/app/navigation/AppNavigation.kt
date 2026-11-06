@@ -3,6 +3,12 @@ package org.basadrito.app.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
+import kotlin.time.Clock
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -18,11 +24,19 @@ import org.basadrito.app.feature.auth.AuthUiState
 import org.basadrito.app.feature.auth.LoginScreen
 import org.basadrito.app.feature.dashboard.DashboardRoute
 import org.basadrito.app.feature.dashboard.DashboardViewModel
+import org.basadrito.app.feature.dashboard.CourseDetailRoute
+import org.basadrito.app.designsystem.NotificationCenter
+import org.basadrito.app.designsystem.LocalNotificationCenter
+import org.basadrito.app.designsystem.HomeNotice
+import org.basadrito.app.feature.dashboard.HomeNotifications
+import org.basadrito.app.feature.dashboard.homeNotices
 import org.basadrito.app.feature.settings.SettingsScreen
 import org.basadrito.app.designsystem.ThemeMode
 import org.basadrito.app.feature.dashboard.HomeRoute
 import org.basadrito.app.feature.calendar.CalendarRoute
 import org.basadrito.app.feature.calendar.CalendarViewModel
+import org.basadrito.app.notifications.SystemNotifications
+import org.basadrito.app.notifications.ReminderDelivery
 
 // Explicit serializers also work on non-JVM targets, where route reflection is unavailable.
 private val routeConfiguration = SavedStateConfiguration {
@@ -30,6 +44,7 @@ private val routeConfiguration = SavedStateConfiguration {
         polymorphic(NavKey::class) {
             subclass(AppDestination.Home::class, AppDestination.Home.serializer())
             subclass(AppDestination.Courses::class, AppDestination.Courses.serializer())
+            subclass(AppDestination.CourseDetail::class, AppDestination.CourseDetail.serializer())
             subclass(AppDestination.Settings::class, AppDestination.Settings.serializer())
             subclass(AppDestination.Calendar::class, AppDestination.Calendar.serializer())
         }
@@ -50,6 +65,14 @@ fun AppNavigation(
     onThemeChange: (ThemeMode) -> Unit = {},
     onReconnect: () -> Unit = {},
     createCalendarViewModel: () -> CalendarViewModel = { CalendarViewModel() },
+    saveCourseFile: org.basadrito.app.domain.academic.CourseFileSaver? = null,
+    openCourseFile: (suspend (String, Int, org.basadrito.app.domain.academic.DownloadedCourseFile) -> Unit)? = null,
+    discardCourseFile: (suspend (String, Int, org.basadrito.app.domain.academic.DownloadedCourseFile) -> Unit)? = null,
+    selectAssignmentFile: (suspend () -> org.basadrito.app.domain.academic.AssignmentUploadFile?)? = null,
+    systemNotifications: SystemNotifications? = null,
+    onLoadAccounts: () -> Unit = {},
+    onSwitchAccount: (String) -> Unit = {},
+    onDeleteAccount: () -> Unit = {},
 ) {
     val access = state.access
     if (access == null) {
@@ -58,15 +81,57 @@ fun AppNavigation(
     }
     if (!canShowAcademicNavigation(state)) return
     key(access.accountId.value) {
-        AcademicNavigation(access, createDashboardViewModel, onSignOut, themeMode, onThemeChange, onReconnect, createCalendarViewModel)
+        AcademicNavigation(access, state, createDashboardViewModel, onSignOut, themeMode, onThemeChange, onReconnect, createCalendarViewModel, saveCourseFile, openCourseFile, discardCourseFile, selectAssignmentFile, onLoadAccounts, onSwitchAccount, onDeleteAccount, systemNotifications)
     }
 }
 
 @Composable
-private fun AcademicNavigation(access: PortalAccess, createDashboardViewModel: () -> DashboardViewModel, onSignOut: () -> Unit,
-    themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit, onReconnect: () -> Unit, createCalendarViewModel: () -> CalendarViewModel) {
+private fun AcademicNavigation(access: PortalAccess, authState: AuthUiState, createDashboardViewModel: () -> DashboardViewModel, onSignOut: () -> Unit,
+    themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit, onReconnect: () -> Unit, createCalendarViewModel: () -> CalendarViewModel,
+    saveCourseFile: org.basadrito.app.domain.academic.CourseFileSaver?,
+    openCourseFile: (suspend (String, Int, org.basadrito.app.domain.academic.DownloadedCourseFile) -> Unit)?,
+    discardCourseFile: (suspend (String, Int, org.basadrito.app.domain.academic.DownloadedCourseFile) -> Unit)?,
+    selectAssignmentFile: (suspend () -> org.basadrito.app.domain.academic.AssignmentUploadFile?)?,
+    onLoadAccounts: () -> Unit, onSwitchAccount: (String) -> Unit, onDeleteAccount: () -> Unit,
+    systemNotifications: SystemNotifications?) {
     val backStack = rememberNavBackStack(routeConfiguration, AppDestination.Home)
     val navigator = remember(backStack) { AppNavigator(backStack) }
+    val notifications = remember { NotificationCenter() }
+    val notificationModel: DashboardViewModel = viewModel(key = "academic-notifications:${access.accountId.value}") { createDashboardViewModel() }
+    val academic by notificationModel.academicState.collectAsStateWithLifecycle()
+    val newTasks by notificationModel.newTasks.collectAsStateWithLifecycle()
+    val courseState by notificationModel.state.collectAsStateWithLifecycle()
+    var now by remember { mutableStateOf(Clock.System.now()) }
+    LaunchedEffect(Unit) { while (true) { delay(60_000); now = Clock.System.now() } }
+    val notices = remember(academic, courseState, now) {
+        homeNotices(academic, courseState.courses, now) + buildList {
+            if (courseState.errorMessage != null || courseState.refreshFailed) add(HomeNotice("sync:courses", "No se pudieron actualizar los cursos", "Se conserva la información disponible.", false))
+            if (courseState.cacheWarning != null) add(HomeNotice("sync:course-storage", "No se pudo actualizar la copia de cursos", "Revisa la disponibilidad de almacenamiento.", false))
+        }
+    }
+    LaunchedEffect(notices) { notifications.publish("academic", notices) }
+    val delivery = remember(access.accountId, systemNotifications) { systemNotifications?.let { ReminderDelivery(access.accountId.value, it) } }
+    LaunchedEffect(notices, delivery) {
+        notices.filter { it.id.startsWith("task:") || it.id.startsWith("class:") }
+            .forEach { delivery?.deliver(it.id, it.title, it.detail) }
+    }
+    LaunchedEffect(newTasks, systemNotifications, access.accountId, now) {
+        newTasks.forEach { task ->
+            if (systemNotifications?.show(access.accountId.value, "new-task:${task.id}", "Nueva tarea", task.name) == true) {
+                notificationModel.acknowledgeNewTask(access.accountId.value, task.id).onFailure {
+                    notificationModel.report(org.basadrito.app.domain.diagnostics.DiagnosticOperation.NOTIFICATION_DELIVERY, it)
+                }
+            }
+        }
+    }
+    LaunchedEffect(systemNotifications, access.accountId, access.mode) {
+        if (systemNotifications?.refreshWhileRunning == true && access.mode != org.basadrito.app.domain.auth.AccessMode.LOCAL_ONLY) {
+            while (true) { delay(15 * 60_000L); notificationModel.loadCourses() }
+        }
+    }
+    CompositionLocalProvider(LocalNotificationCenter provides notifications) {
+    if (notifications.open) HomeNotifications(notifications.notices, notifications.read,
+        { notifications.read = it }, { notifications.open = false })
     MainNavigationScaffold(navigator.current, navigator::select) {
         NavDisplay(
             backStack = backStack,
@@ -78,15 +143,22 @@ private fun AcademicNavigation(access: PortalAccess, createDashboardViewModel: (
             entryProvider = entryProvider {
                 entry<AppDestination.Home> { HomeRoute(access, createDashboardViewModel,
                     onCourses = { navigator.select(MainSection.COURSES) }, onCalendar = { navigator.select(MainSection.CALENDAR) }) }
-                entry<AppDestination.Courses> { DashboardRoute(access, createDashboardViewModel, navigator::back) }
+                entry<AppDestination.Courses> { DashboardRoute(access, createDashboardViewModel, navigator::back, navigator::openCourse) }
+                entry<AppDestination.CourseDetail> { destination ->
+                    CourseDetailRoute(destination.courseId, createDashboardViewModel, navigator::back, access.accountId.value, saveCourseFile, openCourseFile, discardCourseFile, selectAssignmentFile)
+                }
                 entry<AppDestination.Calendar> { CalendarRoute(createCalendarViewModel, navigator::back) }
                 entry<AppDestination.Settings> {
-                    SettingsScreen(access, navigator::back, themeMode, onThemeChange, onReconnect) {
+                    SettingsScreen(access, navigator::back, themeMode, onThemeChange, onReconnect,
+                        accounts = authState.localAccounts, accountsError = authState.accountsError,
+                        accountOperationInProgress = authState.isLoading, onLoadAccounts = onLoadAccounts,
+                        onSwitchAccount = onSwitchAccount, onDeleteAccount = onDeleteAccount) {
                         navigator.reset()
                         onSignOut()
                     }
                 }
             },
         )
+    }
     }
 }

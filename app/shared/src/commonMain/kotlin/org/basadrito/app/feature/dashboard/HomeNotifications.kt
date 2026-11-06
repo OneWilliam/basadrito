@@ -19,10 +19,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.basadrito.app.domain.academic.AcademicFeed
+import org.basadrito.app.domain.academic.AcademicSection
 import org.basadrito.app.domain.courses.CourseSummary
 import kotlin.time.Instant
-
-internal data class HomeNotice(val id: String, val title: String, val detail: String, val task: Boolean)
+import org.basadrito.app.designsystem.HomeNotice
 internal fun homeNotices(feed: AcademicFeed, courses: List<CourseSummary>, now: Instant): List<HomeNotice> {
     val tasks = feed.snapshot.tasks.orEmpty().filter { it.pending == true && it.dueAtEpochSeconds?.let { due ->
         due >= now.epochSeconds && due - now.epochSeconds <= 172800 } == true }.map {
@@ -36,7 +36,21 @@ internal fun homeNotices(feed: AcademicFeed, courses: List<CourseSummary>, now: 
                 "Tu clase empieza en ${(seconds + 59) / 60} min", "${courseDisplayName(course.name)} · ${row.startTime} – ${row.endTime} · ${row.detail}", false)
         }
     } }
-    return classes + tasks
+    val issues = buildList {
+        if (feed.tasksPartial) add(HomeNotice("sync:tasks-partial", "Algunas actividades no están disponibles",
+            "Se muestran las tareas accesibles; algunas guardadas podrían estar desactualizadas.", false))
+        if (feed.hasUnknownTaskStatus) add(HomeNotice("sync:task-status", "No se pudo confirmar el estado de algunas tareas",
+            "Los pendientes pueden estar incompletos. Actualiza cuando haya conexión.", false))
+        (if (feed.tasksPartial) feed.failedSections - AcademicSection.TASKS else feed.failedSections).forEach { section ->
+            val name = when (section) {
+                AcademicSection.CREDITS -> "créditos"; AcademicSection.SCHEDULE -> "horario"
+                AcademicSection.ATTENDANCE -> "asistencia"; AcademicSection.TEACHERS -> "docentes"; AcademicSection.TASKS -> "tareas"
+            }
+            add(HomeNotice("sync:academic:$section", "No se pudo actualizar $name", "Se conserva la información disponible.", false))
+        }
+        if (feed.storageFailed) add(HomeNotice("sync:academic-storage", "No se pudo actualizar la copia sin conexión", "Parte de los datos no pudo leerse o guardarse.", false))
+    }
+    return issues + classes + tasks
 }
 
 /** In-app upcoming notices use available academic data; this is not a push delivery history. */
@@ -62,7 +76,7 @@ internal fun homeNotices(feed: AcademicFeed, courses: List<CourseSummary>, now: 
                 }
                 val shown = notices.filter { filter == "Todas" || (filter == "Tareas") == it.task }
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Próximos avisos", fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
+                    Text("Avisos", fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
                     if (shown.isEmpty()) Text("No hay notificaciones disponibles.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
                     shown.forEach { notice ->
                         Surface(onClick = { onRead((read + notice.id).distinct()) }, shape = RoundedCornerShape(14.dp),
