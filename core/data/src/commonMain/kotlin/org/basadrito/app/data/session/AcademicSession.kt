@@ -116,6 +116,13 @@ class AcademicSession(
         store.clear()
     }
 
+    internal fun clearIfCurrent(candidate: Connection) {
+        if (connection.compareAndSet(candidate, null)) {
+            close(candidate)
+            store.clear { connection.value == null }
+        }
+    }
+
     private fun releaseMemory() { connection.getAndUpdate { null }?.let(::close) }
 
     /** Release process resources without deleting saved access; only signOut clears the store. */

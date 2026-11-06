@@ -17,6 +17,10 @@ data class PortalAccess(
 
 enum class SessionRecoveryFailure { EXPIRED, TEMPORARY, STORAGE }
 
+class AccountDeletionPendingException : IllegalStateException(
+    "La cuenta se cerró y sus datos se eliminaron de la base. La limpieza de archivos se reintentará al iniciar sesión."
+)
+
 class SessionRecoveryException(val reason: SessionRecoveryFailure) : IllegalStateException(when (reason) {
     SessionRecoveryFailure.EXPIRED -> "Tu acceso guardado ya no es válido. Inicia sesión nuevamente."
     SessionRecoveryFailure.TEMPORARY -> "No se pudo comprobar el acceso guardado. Revisa tu conexión e intenta nuevamente."
@@ -30,5 +34,6 @@ interface AuthRepository {
     suspend fun signIn(username: String, moodlePassword: String, intranetPassword: String): Result<PortalAccess>
     /** Deletes the active account's local data and signs it out. */
     suspend fun deleteCurrentAccountData(): Result<Unit>
+    suspend fun localAccounts(): Result<List<AccountIdentity>> = Result.success(emptyList())
     fun signOut()
 }

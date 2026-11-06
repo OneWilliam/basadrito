@@ -14,11 +14,17 @@ import org.basadrito.app.data.http.createHttpClient
 import org.basadrito.app.data.repository.AuthRepositoryImpl
 import org.basadrito.app.data.repository.AuthenticationDiagnostics
 import org.basadrito.app.data.session.AcademicSession
+import org.basadrito.app.data.session.SessionStore
+import org.basadrito.app.data.session.NoSessionStore
+import org.basadrito.app.data.session.SavedSession
 import org.basadrito.app.data.cache.AccountIdentityStore
 import org.basadrito.app.data.cache.MoodleIdentity
+import org.basadrito.app.data.cache.AccountFileCleanup
+import org.basadrito.app.data.cache.PendingAccountDeletion
 import org.basadrito.app.domain.auth.AccountId
 import org.basadrito.app.domain.auth.AccountIdentity
 import org.basadrito.app.domain.auth.UniversityCode
+import org.basadrito.app.domain.auth.AccountDeletionPendingException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,8 +32,100 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 
 class AuthRepositoryTest {
+    @Test fun failedIdentityDeletionKeepsJournalAndRetriesBeforeLogin() = runTest {
+        val underlying = TestIdentityStore()
+        var failDelete = true
+        val identities = object : AccountIdentityStore by underlying {
+            override suspend fun delete(accountId: AccountId, isCurrent: () -> Boolean) {
+                if (failDelete) error("fixture storage failure")
+                underlying.delete(accountId, isCurrent)
+            }
+        }
+        val fixture = Fixture(identities = identities)
+        val files = Journal()
+        val auth = AuthRepositoryImpl(fixture.session, accountFiles = files)
+        try {
+            auth.signIn("2099-000001", "fixture", "fixture").getOrThrow()
+            assertTrue(auth.deleteCurrentAccountData().isFailure)
+            assertTrue(files.pending().isNotEmpty())
+            assertTrue(identities.find(MoodleIdentity("moodle:unjbg", 12)) != null)
+            failDelete = false
+            auth.signIn("2099-000001", "fixture", "fixture").getOrThrow()
+            assertTrue(files.pending().isEmpty())
+            assertEquals(1, files.deleted)
+        } finally { auth.signOut() }
+    }
+
+    @Test fun failedSessionClearKeepsJournalAndPreventsRestoringDeletedAccount() = runTest {
+        val store = object : SessionStore {
+            var value: SavedSession? = null
+            var failClear = false
+            override suspend fun load() = value
+            override suspend fun save(session: SavedSession, isCurrent: () -> Boolean): Boolean {
+                if (!isCurrent()) return false
+                value = session
+                return true
+            }
+            override fun clear(isCurrent: () -> Boolean) {
+                if (failClear) error("fixture session failure")
+                if (isCurrent()) value = null
+            }
+        }
+        val fixture = Fixture(sessionStore = store)
+        val files = Journal()
+        val auth = AuthRepositoryImpl(fixture.session, accountFiles = files)
+        try {
+            auth.signIn("2099-000001", "fixture", "fixture").getOrThrow()
+            store.failClear = true
+            assertIs<AccountDeletionPendingException>(auth.deleteCurrentAccountData().exceptionOrNull())
+            assertTrue(files.pending().isNotEmpty())
+            assertTrue(auth.restoreSession().isFailure)
+            assertTrue(files.pending().isNotEmpty())
+            store.failClear = false
+            assertEquals(null, auth.restoreSession().getOrThrow())
+            assertEquals(null, store.value)
+            assertTrue(files.pending().isEmpty())
+        } finally { store.failClear = false; auth.signOut() }
+    }
+
+    private class Journal : AccountFileCleanup {
+        var marker: PendingAccountDeletion? = null
+        var deleted = 0
+        override suspend fun markPending(account: AccountIdentity) { marker = PendingAccountDeletion(account) }
+        override suspend fun pending() = listOfNotNull(marker)
+        override suspend fun clearPending(accountId: AccountId) { marker = null }
+        override suspend fun delete(accountId: AccountId) { deleted++ }
+    }
+    @Test fun interruptedFileCleanupIsRetriedBeforeNextLogin() = runTest {
+        val identities = TestIdentityStore()
+        val fixture = Fixture(identities = identities)
+        var marker: PendingAccountDeletion? = null
+        var failCleanup = true
+        var attempts = 0
+        val files = object : AccountFileCleanup {
+            override suspend fun markPending(account: AccountIdentity) { marker = PendingAccountDeletion(account) }
+            override suspend fun pending() = listOfNotNull(marker)
+            override suspend fun clearPending(accountId: AccountId) { marker = null }
+            override suspend fun delete(accountId: AccountId) {
+                attempts++
+                if (failCleanup) throw IllegalStateException("fixture")
+            }
+        }
+        val auth = AuthRepositoryImpl(fixture.session, accountFiles = files)
+        try {
+            auth.signIn("2099-000001", "fixture", "fixture").getOrThrow()
+            assertIs<AccountDeletionPendingException>(auth.deleteCurrentAccountData().exceptionOrNull())
+            assertTrue(marker != null)
+            assertEquals(null, identities.find(MoodleIdentity("moodle:unjbg", 12)))
+            failCleanup = false
+            auth.signIn("2099-000001", "fixture", "fixture").getOrThrow()
+            assertEquals(2, attempts)
+            assertEquals(null, marker)
+        } finally { auth.signOut() }
+    }
     @Test fun diagnosticCancellationPropagatesAfterProvisionalClientIsClosed() = runTest {
         val fixture = Fixture(Failure.MOODLE_REJECTED)
         val repository = AuthRepositoryImpl(fixture.session, AuthenticationDiagnostics { throw CancellationException("fixture") })
@@ -39,10 +137,11 @@ class AuthRepositoryTest {
     }
     private enum class Failure { NONE, MOODLE_REJECTED, INTRANET_REJECTED, TRANSPORT, CANCELLED }
 
-    private class Fixture(private val failure: Failure = Failure.NONE, identities: AccountIdentityStore? = TestIdentityStore()) {
+    private class Fixture(private val failure: Failure = Failure.NONE, identities: AccountIdentityStore? = TestIdentityStore(),
+        sessionStore: SessionStore = NoSessionStore) {
         val clients = mutableListOf<HttpClient>()
         val requests = mutableListOf<String>()
-        val session = AcademicSession(identities = identities) {
+        val session = AcademicSession(store = sessionStore, identities = identities) {
             val client = createHttpClient(MockEngine { request ->
                 val path = request.url.encodedPath.ifEmpty { "/" }
                 requests += path

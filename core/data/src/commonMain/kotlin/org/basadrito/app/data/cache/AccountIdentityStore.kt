@@ -20,4 +20,15 @@ interface AccountIdentityStore {
     suspend fun resolve(code: UniversityCode, moodle: MoodleIdentity, isCurrent: () -> Boolean): AccountIdentity
     suspend fun find(moodle: MoodleIdentity): AccountIdentity?
     suspend fun delete(accountId: AccountId, isCurrent: () -> Boolean)
+    suspend fun list(): List<AccountIdentity> = emptyList()
+}
+
+data class PendingAccountDeletion(val account: AccountIdentity)
+
+/** Deletes only app-owned files of the selected account. */
+fun interface AccountFileCleanup {
+    suspend fun delete(accountId: AccountId)
+    suspend fun markPending(account: AccountIdentity) = Unit
+    suspend fun pending(): List<PendingAccountDeletion> = emptyList()
+    suspend fun clearPending(accountId: AccountId) = Unit
 }

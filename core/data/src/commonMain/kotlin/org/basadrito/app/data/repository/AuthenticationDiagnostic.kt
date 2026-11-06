@@ -4,33 +4,26 @@ import io.ktor.client.plugins.ResponseException
 import org.basadrito.app.data.intranet.IntranetLoginFailure
 import org.basadrito.app.data.moodle.MoodleLoginFailure
 import org.basadrito.app.data.http.HttpStatusFailure
+import org.basadrito.app.domain.diagnostics.DiagnosticEvent
+import org.basadrito.app.domain.diagnostics.DiagnosticOperation
+import org.basadrito.app.domain.diagnostics.Diagnostics
 
 enum class AuthenticationProvider { MOODLE, INTRANET }
 
-data class AuthenticationDiagnostic(
-    val provider: AuthenticationProvider,
-    val step: String,
-    val errorType: String,
-    val httpStatus: Int?,
-) {
-    fun logLine() = "provider=${provider.name} step=$step type=$errorType http=${httpStatus ?: "none"}"
+typealias AuthenticationDiagnostics = Diagnostics
+
+object ConsoleAuthenticationDiagnostics : Diagnostics {
+    override fun report(event: DiagnosticEvent) = println("operation=${event.operation.name} provider=${event.source} step=${event.action} type=${event.errorType} http=${event.httpStatus ?: "none"}")
 }
 
-fun interface AuthenticationDiagnostics {
-    fun report(diagnostic: AuthenticationDiagnostic)
-}
-
-object ConsoleAuthenticationDiagnostics : AuthenticationDiagnostics {
-    override fun report(diagnostic: AuthenticationDiagnostic) = println(diagnostic.logLine())
-}
-
-internal fun authenticationDiagnostic(provider: AuthenticationProvider, error: Exception): AuthenticationDiagnostic {
+internal fun authenticationDiagnostic(provider: AuthenticationProvider, error: Exception): DiagnosticEvent {
     val chain = generateSequence(error as Throwable) { it.cause }.take(8).toList()
     val intranet = chain.filterIsInstance<IntranetLoginFailure>().firstOrNull()
     val moodle = chain.filterIsInstance<MoodleLoginFailure>().firstOrNull()
-    return AuthenticationDiagnostic(
-        provider = provider,
-        step = intranet?.step?.name ?: moodle?.step?.name ?: "LOGIN",
+    return DiagnosticEvent(
+        operation = DiagnosticOperation.AUTHENTICATION,
+        source = provider.name,
+        action = intranet?.step?.name ?: moodle?.step?.name ?: "LOGIN",
         errorType = chain.last()::class.simpleName ?: "Exception",
         httpStatus = intranet?.httpStatus ?: chain.filterIsInstance<ResponseException>().firstOrNull()?.response?.status?.value
             ?: chain.filterIsInstance<HttpStatusFailure>().firstOrNull()?.status,

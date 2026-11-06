@@ -21,7 +21,7 @@ class PersonalAgendaRepositoryImpl(private val session: AcademicSession, private
         if (connection == null) flowOf(emptyList()) else cache.observePersonal(owner(connection)).map {
             if (session.isCurrent(connection)) it else emptyList()
         }.catch { error ->
-            if (error is CourseCacheStorageException) diagnostics.report(StorageArea.ACADEMIC_CACHE, StorageAction.READ, error)
+            if (error is CacheStorageException) diagnostics.report(StorageArea.AGENDA, StorageAction.READ, error)
             throw error
         }
     }
@@ -39,8 +39,8 @@ class PersonalAgendaRepositoryImpl(private val session: AcademicSession, private
     private suspend fun write(action: StorageAction, block: suspend (AcademicSession.Connection) -> Unit): Result<Unit> = apiCall {
         val connection = session.authenticated() ?: error("Inicia sesión para usar tu agenda.")
         try { block(connection); session.requireCurrent(connection) }
-        catch (error: CourseCacheStorageException) {
-            diagnostics.report(StorageArea.ACADEMIC_CACHE, action, error)
+        catch (error: CacheStorageException) {
+            diagnostics.report(StorageArea.AGENDA, action, error)
             error("No se pudo guardar el cambio en tu agenda. Intenta nuevamente.")
         }
     }
@@ -72,8 +72,8 @@ class CalendarRepositoryImpl(private val session: AcademicSession, private val a
             val state = state(connection, month)
             val owner = AccountOwner(requireNotNull(connection.account).id)
             val stored = state.revision.flatMapLatest { cache.observeMonth(owner, month).map { Result.success(it) }.catch { error ->
-                if (error !is CourseCacheStorageException) throw error
-                diagnostics.report(StorageArea.ACADEMIC_CACHE, StorageAction.READ, error)
+                if (error !is CacheStorageException) throw error
+                diagnostics.report(StorageArea.AGENDA, StorageAction.READ, error)
                 emit(Result.failure(error))
             } }
             emitAll(combine(stored, academic.observe(), personal.observe(), state.status) { saved, academicFeed, personalItems, status ->
@@ -124,8 +124,8 @@ class CalendarRepositoryImpl(private val session: AcademicSession, private val a
                     result.fold(onSuccess = { data ->
                         val saved = try { cache.replaceMonth(AccountOwner(requireNotNull(connection.account).id), month, data) {
                             session.isCurrent(connection) } }
-                        catch (error: CourseCacheStorageException) {
-                            diagnostics.report(StorageArea.ACADEMIC_CACHE, StorageAction.WRITE, error)
+                        catch (error: CacheStorageException) {
+                            diagnostics.report(StorageArea.AGENDA, StorageAction.WRITE, error)
                             false
                         }
                         session.requireCurrent(connection)

@@ -5,6 +5,11 @@ import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.get
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.exhausted
+import kotlinx.io.readByteArray
+import org.basadrito.app.domain.academic.DownloadLimitExceededException
 import io.ktor.http.HttpHeaders
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
@@ -14,6 +19,19 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /** HTTP status without retaining a URL, body or credentials in the exception. */
 class HttpStatusFailure(val status: Int) : IllegalStateException("Respuesta HTTP no válida.")
+
+private const val MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024
+
+internal suspend fun HttpResponse.streamBoundedDownload(write: suspend (ByteArray) -> Unit) {
+    val channel = bodyAsChannel()
+    var total = 0L
+    while (!channel.exhausted()) {
+        val chunk = channel.readRemaining(64 * 1024L).readByteArray()
+        total += chunk.size
+        if (total > MAX_DOWNLOAD_BYTES) throw DownloadLimitExceededException()
+        if (chunk.isNotEmpty()) write(chunk)
+    }
+}
 
 suspend fun <T> apiCall(block: suspend () -> T): Result<T> = try {
     Result.success(block())

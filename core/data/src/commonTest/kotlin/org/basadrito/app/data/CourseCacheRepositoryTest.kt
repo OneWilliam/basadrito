@@ -16,6 +16,7 @@ import org.basadrito.app.data.moodle.dto.MoodleSession
 import org.basadrito.app.data.repository.CoursesRepositoryImpl
 import org.basadrito.app.data.session.AcademicSession
 import org.basadrito.app.domain.courses.*
+import org.basadrito.app.domain.diagnostics.DiagnosticEvent
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.*
 
@@ -50,10 +51,10 @@ class CourseCacheRepositoryTest {
     @Test fun failedOrRejectedSaveKeepsRemoteDataAndReportsItWasNotSaved() = runTest {
         for (throwsStorageError in listOf(true, false)) {
             val cache = Cache().apply {
-                if (throwsStorageError) writeFailure = CourseCacheStorageException(IllegalStateException("fixture-token-secret"))
+                if (throwsStorageError) writeFailure = CacheStorageException(IllegalStateException("fixture-token-secret"))
                 else rejectWrite = true
             }
-            val events = mutableListOf<StorageDiagnostic>()
+            val events = mutableListOf<DiagnosticEvent>()
             val session = remoteSession()
             try {
                 session.activateFixture(session.begin(), MoodleSession("fixture", 12))
@@ -62,16 +63,16 @@ class CourseCacheRepositoryTest {
                 assertEquals(CourseSource.REMOTE, result.source)
                 assertEquals(CourseCacheWarning.WRITE_FAILED, result.cacheWarning)
                 assertTrue(cache.values.isEmpty())
-                assertEquals(if (throwsStorageError) listOf(StorageArea.COURSE_CACHE to StorageAction.WRITE) else emptyList(),
-                    events.map { it.area to it.action })
-                assertFalse(events.joinToString { it.logLine() }.contains("fixture-token-secret"))
+                assertEquals(if (throwsStorageError) listOf("COURSE_CACHE" to "WRITE") else emptyList(),
+                    events.map { it.source to it.action })
+                assertFalse(events.toString().contains("fixture-token-secret"))
             } finally { session.clear() }
         }
     }
 
     @Test fun readFailureIsNotAnAbsentSnapshotAndOnlineRecoveryKeepsItsWarning() = runTest {
-        val cache = Cache().apply { readFailure = CourseCacheStorageException(kotlinx.io.IOException("fixture-path-secret")) }
-        val events = mutableListOf<StorageDiagnostic>()
+        val cache = Cache().apply { readFailure = CacheStorageException(kotlinx.io.IOException("fixture-path-secret")) }
+        val events = mutableListOf<DiagnosticEvent>()
         val session = remoteSession()
         try {
             session.activateFixture(session.begin(), MoodleSession("fixture", 12))
@@ -81,12 +82,12 @@ class CourseCacheRepositoryTest {
             assertEquals(CourseSource.REMOTE, result.source)
             assertEquals(CourseCacheWarning.READ_FAILED, result.cacheWarning)
             assertEquals(2, events.size)
-            assertFalse(events.joinToString { it.logLine() }.contains("fixture-path-secret"))
+            assertFalse(events.toString().contains("fixture-path-secret"))
         } finally { session.clear() }
     }
 
     @Test fun failedLocalAndRemoteReadsReturnStorageFailureInsteadOfAnEmptySuccess() = runTest {
-        val cache = Cache().apply { readFailure = CourseCacheStorageException(kotlinx.io.IOException("fixture")) }
+        val cache = Cache().apply { readFailure = CacheStorageException(kotlinx.io.IOException("fixture")) }
         val session = remoteSession(unavailable = true)
         try {
             session.activateFixture(session.begin(), MoodleSession("fixture", 12))
@@ -109,7 +110,7 @@ class CourseCacheRepositoryTest {
                 if (reading) readFailure = CancellationException("fixture")
                 else writeFailure = CancellationException("fixture")
             }
-            val events = mutableListOf<StorageDiagnostic>()
+            val events = mutableListOf<DiagnosticEvent>()
             val session = remoteSession()
             try {
                 session.activateFixture(session.begin(), MoodleSession("fixture", 12))
@@ -131,14 +132,14 @@ class CourseCacheRepositoryTest {
         val session = AcademicSession { IntegrationClients(createHttpClient(MockEngine {
             respond("unavailable", HttpStatusCode.ServiceUnavailable)
         })) }
-        val diagnostics = mutableListOf<AcademicDiagnostic>()
+        val diagnostics = mutableListOf<DiagnosticEvent>()
         try {
             session.activateFixture(session.begin(), MoodleSession("fixture", 12))
             val result = CoursesRepositoryImpl(session, cache, academicDiagnostics = AcademicDiagnostics(diagnostics::add)).getSnapshot().getOrThrow()!!
             assertEquals(snapshot.courses, result.courses)
             assertEquals(CourseSource.CACHE, result.source)
             assertTrue(result.refreshFailed)
-            assertEquals(AcademicOperation.COURSES, diagnostics.single().operation)
+            assertEquals(AcademicOperation.COURSES.name, diagnostics.single().action)
             assertEquals(503, diagnostics.single().httpStatus)
             assertEquals(snapshot, cache.values[owner])
             session.activateFixture(session.begin(), MoodleSession("fixture-new", 100))

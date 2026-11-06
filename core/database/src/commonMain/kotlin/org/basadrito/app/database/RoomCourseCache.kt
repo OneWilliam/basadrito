@@ -5,7 +5,7 @@ import kotlinx.coroutines.sync.withLock
 import org.basadrito.app.data.cache.CachedCourses
 import org.basadrito.app.data.cache.CourseCache
 import org.basadrito.app.data.cache.AccountOwner
-import org.basadrito.app.data.cache.CourseCacheStorageException
+import org.basadrito.app.data.cache.CacheStorageException
 import androidx.sqlite.SQLiteException
 import kotlinx.coroutines.flow.*
 import org.basadrito.app.domain.courses.CourseSummary
@@ -19,7 +19,7 @@ class RoomCourseCache(private val database: AcademicDatabase) : CourseCache {
                 } }, first.updatedAtMillis)
             }
         }.distinctUntilChanged().catch { error ->
-            if (error is SQLiteException) throw CourseCacheStorageException(error)
+            if (error is SQLiteException) throw CacheStorageException(error)
             throw error
         }
 
@@ -33,7 +33,7 @@ class RoomCourseCache(private val database: AcademicDatabase) : CourseCache {
         try {
             block()
         } catch (error: SQLiteException) {
-            throw CourseCacheStorageException(error)
+            throw CacheStorageException(error)
         }
     }
     fun close() = database.close()

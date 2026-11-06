@@ -33,7 +33,7 @@ class CoursesRepositoryImpl(
             val owner = AccountOwner(requireNotNull(connection.account).id)
             val local = state.observationRevision.flatMapLatest {
                 cache.observe(owner).map { Result.success(it) }.catch { error ->
-                    if (error !is CourseCacheStorageException) throw error
+                    if (error !is CacheStorageException) throw error
                     diagnostics.report(StorageArea.COURSE_CACHE, StorageAction.READ, error)
                     emit(Result.failure(error))
                 }
@@ -113,7 +113,7 @@ class CoursesRepositoryImpl(
         val owner = AccountOwner(requireNotNull(connection.account).id)
         val local = try {
             Result.success(cache.read(owner))
-        } catch (error: CourseCacheStorageException) {
+        } catch (error: CacheStorageException) {
             diagnostics.report(StorageArea.COURSE_CACHE, StorageAction.READ, error)
             Result.failure(CoursesStorageException())
         }
@@ -129,7 +129,7 @@ class CoursesRepositoryImpl(
                     Clock.System.now().toEpochMilliseconds())
                 val saved = try {
                     cache.replace(owner, snapshot) { session.isCurrent(connection) }
-                } catch (error: CourseCacheStorageException) {
+                } catch (error: CacheStorageException) {
                     diagnostics.report(StorageArea.COURSE_CACHE, StorageAction.WRITE, error)
                     false
                 }

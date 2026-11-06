@@ -13,6 +13,8 @@ import org.basadrito.app.data.intranet.dto.AcademicRecord
 import org.basadrito.app.data.intranet.dto.MallaCourse
 import org.basadrito.app.data.moodle.summarizeWarnings
 import org.basadrito.app.data.intranet.format.toDoubleFlexible
+import org.basadrito.app.data.intranet.format.isoWeekRange
+import org.basadrito.app.data.intranet.format.addDays
 import org.basadrito.app.data.session.AcademicSession
 import org.basadrito.app.domain.academic.*
 import org.basadrito.app.domain.auth.AccessMode
@@ -22,7 +24,102 @@ import kotlin.time.Duration.Companion.hours
 
 class AcademicRepositoryImpl(private val session: AcademicSession, private val courses: CoursesRepository,
     private val cache: AcademicCache, private val diagnostics: StorageDiagnostics = ConsoleStorageDiagnostics,
-    private val academicDiagnostics: AcademicDiagnostics = ConsoleAcademicDiagnostics) : AcademicRepository {
+    private val academicDiagnostics: AcademicDiagnostics = ConsoleAcademicDiagnostics,
+    private val files: CourseFileCache? = null) : AcademicRepository {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeNewTasks(): Flow<List<NewAcademicTask>> = session.activeConnection.flatMapLatest { connection ->
+        if (connection == null) flowOf(emptyList())
+        else cache.observeNewTasks(AccountOwner(requireNotNull(connection.account).id))
+            .map { if (session.isCurrent(connection)) it else emptyList() }
+    }
+
+    override suspend fun acknowledgeNewTask(accountId: String, taskId: Int): Result<Unit> = apiCall {
+        val connection = requireNotNull(session.authenticated())
+        require(connection.account?.id?.value == accountId) { "La cuenta cambió." }
+        val owner = AccountOwner(requireNotNull(connection.account).id)
+        cache.acknowledgeNewTask(owner, taskId) { session.isCurrent(connection) }
+        session.requireCurrent(connection)
+    }
+    override suspend fun downloadedFiles(courseId: Int): Result<List<DownloadedCourseFile>> = apiCall {
+        require(courseId > 0)
+        val connection = requireNotNull(session.authenticated())
+        val result = requireNotNull(files).list(AccountOwner(requireNotNull(connection.account).id), courseId)
+        session.requireCurrent(connection)
+        result
+    }
+    override suspend fun recordDownloadedFile(accountId: String, courseId: Int, file: DownloadedCourseFile): Result<Unit> = apiCall {
+        require(courseId > 0 && file.id.matches(Regex("[A-Za-z0-9._-]{1,180}")) && file.name.isNotBlank())
+        val connection = requireNotNull(session.authenticated())
+        require(connection.account?.id?.value == accountId) { "La cuenta cambió." }
+        requireNotNull(files).save(AccountOwner(requireNotNull(connection.account).id), courseId, file) { session.isCurrent(connection) }
+        session.requireCurrent(connection)
+    }
+    override suspend fun courseGrades(period: String): Result<List<CourseGradeDetail>> = apiCall {
+        val connection = requireNotNull(session.authenticated()) { "No hay una sesión activa." }
+        require(connection.mode != AccessMode.LOCAL_ONLY) { "Las notas necesitan conexión." }
+        val periodOption = connection.clients.intranet.getPeriods().getOrThrow()
+            .singleOrNull { it.name.trim().equals(period, ignoreCase = true) }
+            ?: error("No se pudo identificar el período del curso en Intranet.")
+        val grades = connection.clients.intranet.getGradeDetails(periodOption.id).getOrThrow()
+        session.requireCurrent(connection)
+        grades.map { row -> CourseGradeDetail(row.courseName, row.section, row.credits, row.formula,
+            row.units.map { CourseGradeUnit(it.unitName, it.unitTotal, it.ec, it.ecPercent, it.ed, it.edPercent, it.ep, it.epPercent) },
+            row.reportedFinalGrade, row.studentSectionId, row.syllabusTeacherId) }
+    }.also { result -> result.exceptionOrNull()?.let { academicDiagnostics.report(AcademicOperation.COURSE_GRADES, it) } }
+
+    override suspend fun courseContents(courseId: Int): Result<List<CourseContentSection>> = apiCall {
+        val connection = requireNotNull(session.authenticated()) { "No hay una sesión activa." }
+        require(connection.mode != AccessMode.LOCAL_ONLY) { "Los contenidos necesitan conexión." }
+        val identity = requireNotNull(connection.moodle)
+        val sections = connection.clients.moodle.getCourseContents(identity.token, courseId).getOrThrow()
+        session.requireCurrent(connection)
+        sections.map { section -> CourseContentSection(section.name, section.modules.map {
+            CourseModule(it.name, it.modplural.ifBlank { it.modname }, it.url?.takeIf { url -> url.startsWith("https://") },
+                it.contents.filter { file -> it.id > 0 && file.type == "file" && file.fileUrl.isNotBlank() && file.filename.isNotBlank() }
+                    .map { file -> CourseFile(file.filename, file.mimetype, it.id) })
+        }) }
+    }.also { result -> result.exceptionOrNull()?.let { academicDiagnostics.report(AcademicOperation.COURSE_CONTENTS, it) } }
+
+    override suspend fun streamSyllabus(studentSectionId: String, syllabusTeacherId: String, write: DownloadConsumer): Result<Unit> = apiCall {
+        val connection = requireNotNull(session.authenticated()) { "No hay una sesión activa." }
+        require(connection.mode != AccessMode.LOCAL_ONLY &&
+            studentSectionId.matches(Regex("[A-Za-z0-9_-]{1,128}")) && syllabusTeacherId.matches(Regex("[A-Za-z0-9_-]{1,128}")))
+        var prefix = ByteArray(0)
+        var valid = false
+        connection.clients.intranet.streamSyllabus(studentSectionId, syllabusTeacherId) { chunk ->
+            session.requireCurrent(connection)
+            if (!valid) {
+                prefix += chunk
+                if (prefix.size >= 5) {
+                    require(prefix.copyOfRange(0, 5).decodeToString() == "%PDF-") { "El sílabo no es un PDF válido." }
+                    valid = true
+                    write(prefix)
+                    prefix = ByteArray(0)
+                }
+            } else write(chunk)
+        }.getOrThrow()
+        session.requireCurrent(connection)
+        require(valid) { "El sílabo no es un PDF válido." }
+    }
+
+    override suspend fun streamCourseFile(courseId: Int, file: CourseFile, write: DownloadConsumer): Result<Unit> = apiCall {
+        val connection = requireNotNull(session.authenticated()) { "No hay una sesión activa." }
+        require(connection.mode != AccessMode.LOCAL_ONLY && courseId > 0 && file.moduleId > 0 && file.name.isNotBlank())
+        val token = requireNotNull(connection.moodle).token
+        val modules = connection.clients.moodle.getCourseContents(token, courseId).getOrThrow().flatMap { it.modules }
+        val module = modules.singleOrNull { it.id == file.moduleId } ?: error("No se pudo identificar el recurso.")
+        val content = module.contents.singleOrNull { it.type == "file" && it.filename == file.name }
+            ?: error("No se pudo identificar un archivo único en el recurso.")
+        session.requireCurrent(connection)
+        var size = 0L
+        connection.clients.moodle.streamFile(token, content.fileUrl) { chunk ->
+            session.requireCurrent(connection)
+            size += chunk.size
+            write(chunk)
+        }.getOrThrow()
+        session.requireCurrent(connection)
+        require(size > 0) { "El archivo descargado está vacío." }
+    }
     private class Account(val connection: AcademicSession.Connection) {
         val state = MutableStateFlow(AcademicFeed())
         val revision = MutableStateFlow(0)
@@ -45,15 +142,18 @@ class AcademicRepositoryImpl(private val session: AcademicSession, private val c
             val owner = AccountOwner(requireNotNull(connection.account).id)
             val local = state.revision.flatMapLatest {
                 cache.observe(owner).map { Result.success(it) }.catch { error ->
-                    if (error !is CourseCacheStorageException) throw error
+                    if (error !is CacheStorageException) throw error
                     diagnostics.report(StorageArea.ACADEMIC_CACHE, StorageAction.READ, error)
                     emit(Result.failure(error))
                 }
             }
             emitAll(combine(local, state.state) { saved, progress ->
                 if (!session.isCurrent(connection)) AcademicFeed()
-                else progress.copy(snapshot = newest(saved.getOrNull() ?: AcademicSnapshot(), progress.snapshot),
-                    storageFailed = progress.storageFailed || saved.isFailure)
+                else {
+                    val snapshot = newest(saved.getOrNull() ?: AcademicSnapshot(), progress.snapshot)
+                    progress.copy(snapshot = snapshot, tasksPartial = snapshot.tasksPartial,
+                        storageFailed = progress.storageFailed || saved.isFailure)
+                }
             })
         }
     }
@@ -66,7 +166,7 @@ class AcademicRepositoryImpl(private val session: AcademicSession, private val c
             state.request?.takeIf { !it.isCompleted } ?: run {
                 if (initial && state.initialized) return
                 connection.workScope.async(start = CoroutineStart.LAZY) {
-                    state.state.update { it.copy(isRefreshing = true, failedSections = emptySet(), storageFailed = false, tasksPartial = false) }
+                    state.state.update { it.copy(isRefreshing = true, failedSections = emptySet(), storageFailed = false) }
                     try { update(state) }
                     finally {
                         state.state.update { it.copy(isRefreshing = false) }
@@ -78,13 +178,15 @@ class AcademicRepositoryImpl(private val session: AcademicSession, private val c
         work.await()
     }
 
+    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
     private suspend fun update(state: Account) = coroutineScope {
+        val correlationId = kotlin.uuid.Uuid.random().toString()
         val connection = state.connection
         val identity = requireNotNull(connection.moodle)
         val owner = AccountOwner(requireNotNull(connection.account).id)
         var storageFailed = false
         val saved = try { cache.read(owner) ?: AcademicSnapshot() }
-        catch (error: CourseCacheStorageException) {
+        catch (error: CacheStorageException) {
             diagnostics.report(StorageArea.ACADEMIC_CACHE, StorageAction.READ, error)
             storageFailed = true
             state.state.value.snapshot
@@ -104,12 +206,13 @@ class AcademicRepositoryImpl(private val session: AcademicSession, private val c
         } }
         // Intranet supplies local civil dates. The institution uses UTC-05, without DST.
         val today = (Clock.System.now() - 5.hours).toString().take(10)
-        val scheduleRequest = async { connection.clients.intranet.getWeekSchedule(today).map { rows -> rows.map {
+        val (weekStart, weekEnd) = isoWeekRange(today)
+        val scheduleRequest = async { connection.clients.intranet.getSchedule(weekStart, addDays(weekEnd, 7)).map { rows -> rows.map {
             AcademicClass(it.course, it.detail, it.day, it.startTime, it.endTime, it.startIso, it.endIso) } } }
         val attendanceRequest = async { connection.clients.intranet.getAttendance().map { rows -> rows.map {
             CourseAttendance(it.course, it.attended, it.dictated) } } }
         val ids = courseRequest.await().map { it?.courses.orEmpty().map { course -> course.id } }
-        ids.exceptionOrNull()?.let { academicDiagnostics.report(AcademicOperation.COURSES, it) }
+        ids.exceptionOrNull()?.let { academicDiagnostics.report(AcademicOperation.COURSES, it, correlationId) }
         val teacherRequest = async { ids.fold(
             onSuccess = { connection.clients.moodle.getCourseTeachers(identity.token, it) },
             onFailure = { Result.failure(it) }) }
@@ -118,7 +221,7 @@ class AcademicRepositoryImpl(private val session: AcademicSession, private val c
             val batch = if (courseIds.isEmpty()) null else
                 connection.clients.moodle.getAssignments(identity.token, courseIds).getOrThrow()
             val warnings = batch?.warnings.orEmpty()
-            summarizeWarnings(warnings)?.let { academicDiagnostics.report(AcademicOperation.ASSIGNMENTS, it) }
+            summarizeWarnings(warnings)?.let { academicDiagnostics.report(AcademicOperation.ASSIGNMENTS, it, correlationId) }
             val permits = Semaphore(4)
             val results = batch?.assignments.orEmpty().map { assignment -> async { permits.withPermit {
                 val result = connection.clients.moodle.getSubmissionStatus(identity.token, assignment.id)
@@ -139,9 +242,11 @@ class AcademicRepositoryImpl(private val session: AcademicSession, private val c
                         SubmissionState.UNKNOWN, null) to error
                 })
             } } }.awaitAll()
-            results.firstNotNullOfOrNull { it.second }?.let { academicDiagnostics.report(AcademicOperation.SUBMISSION_STATUS, it) }
+            results.firstNotNullOfOrNull { it.second }?.let { academicDiagnostics.report(AcademicOperation.SUBMISSION_STATUS, it, correlationId) }
             if (results.any { it.first.submission == SubmissionState.UNKNOWN && it.second == null }) {
-                academicDiagnostics.report(AcademicDiagnostic(AcademicOperation.SUBMISSION_STATUS, "UnknownSubmissionStatus"))
+                academicDiagnostics.report(org.basadrito.app.domain.diagnostics.DiagnosticEvent(
+                    org.basadrito.app.domain.diagnostics.DiagnosticOperation.ACADEMIC, "UnknownSubmissionStatus",
+                    source = "ACADEMIC", action = AcademicOperation.SUBMISSION_STATUS.name, correlationId = correlationId))
             }
             TaskUpdate(results.map { it.first }, warnings.isNotEmpty())
         } }
@@ -151,11 +256,11 @@ class AcademicRepositoryImpl(private val session: AcademicSession, private val c
         val teachers = teacherRequest.await()
         val tasks = taskRequest.await()
         session.requireCurrent(connection)
-        credits.exceptionOrNull()?.let { academicDiagnostics.report(AcademicOperation.CREDITS, it) }
-        schedule.exceptionOrNull()?.let { academicDiagnostics.report(AcademicOperation.WEEK_SCHEDULE, it) }
-        attendance.exceptionOrNull()?.let { academicDiagnostics.report(AcademicOperation.ATTENDANCE, it) }
-        teachers.exceptionOrNull()?.let { academicDiagnostics.report(AcademicOperation.TEACHERS, it) }
-        tasks.exceptionOrNull()?.let { academicDiagnostics.report(AcademicOperation.ASSIGNMENTS, it) }
+        credits.exceptionOrNull()?.let { academicDiagnostics.report(AcademicOperation.CREDITS, it, correlationId) }
+        schedule.exceptionOrNull()?.let { academicDiagnostics.report(AcademicOperation.WEEK_SCHEDULE, it, correlationId) }
+        attendance.exceptionOrNull()?.let { academicDiagnostics.report(AcademicOperation.ATTENDANCE, it, correlationId) }
+        teachers.exceptionOrNull()?.let { academicDiagnostics.report(AcademicOperation.TEACHERS, it, correlationId) }
+        tasks.exceptionOrNull()?.let { academicDiagnostics.report(AcademicOperation.ASSIGNMENTS, it, correlationId) }
         val taskUpdate = tasks.getOrNull()
         val partial = taskUpdate?.partial == true
         val mergedTasks = taskUpdate?.let { update ->
@@ -168,17 +273,13 @@ class AcademicRepositoryImpl(private val session: AcademicSession, private val c
         val now = Clock.System.now().toEpochMilliseconds()
         val updated = saved.copy(credits = credits.getOrNull() ?: saved.credits, classes = schedule.getOrNull() ?: saved.classes,
             attendance = attendance.getOrNull() ?: saved.attendance, teachers = teachers.getOrNull() ?: saved.teachers,
-            tasks = mergedTasks ?: saved.tasks, updatedAtMillis = saved.updatedAtMillis +
+            tasks = mergedTasks ?: saved.tasks, tasksPartial = taskUpdate?.partial ?: saved.tasksPartial, updatedAtMillis = saved.updatedAtMillis +
                 results.filterValues { it }.mapValues { now })
         val failed = results.filterValues { !it }.keys +
             if (partial || taskUpdate?.tasks?.any { it.submission == SubmissionState.UNKNOWN } == true) setOf(AcademicSection.TASKS) else emptySet()
         if (results.any { it.value }) {
-            // A partial list must not overwrite the last complete offline snapshot.
-            val forStorage = if (partial) updated.copy(tasks = saved.tasks,
-                updatedAtMillis = updated.updatedAtMillis - AcademicSection.TASKS +
-                    saved.updatedAtMillis.filterKeys { it == AcademicSection.TASKS }) else updated
-            val persisted = try { cache.replace(owner, forStorage) { session.isCurrent(connection) } }
-            catch (error: CourseCacheStorageException) {
+            val persisted = try { cache.replace(owner, updated) { session.isCurrent(connection) } }
+            catch (error: CacheStorageException) {
                 diagnostics.report(StorageArea.ACADEMIC_CACHE, StorageAction.WRITE, error)
                 false
             }
@@ -186,7 +287,7 @@ class AcademicRepositoryImpl(private val session: AcademicSession, private val c
         }
         session.requireCurrent(connection)
         state.state.update { it.copy(snapshot = updated, failedSections = failed, storageFailed = storageFailed,
-            tasksPartial = partial) }
+            tasksPartial = updated.tasksPartial) }
         state.initialized = results.any { it.value }
     }
 }
@@ -244,5 +345,6 @@ private fun newest(local: AcademicSnapshot, remote: AcademicSnapshot): AcademicS
         if (use(AcademicSection.TASKS)) remote.tasks else local.tasks,
         (local.updatedAtMillis.keys + remote.updatedAtMillis.keys).associateWith { section ->
             maxOf(local.updatedAtMillis[section] ?: 0, remote.updatedAtMillis[section] ?: 0) },
+        if (use(AcademicSection.TASKS)) remote.tasksPartial else local.tasksPartial,
     )
 }

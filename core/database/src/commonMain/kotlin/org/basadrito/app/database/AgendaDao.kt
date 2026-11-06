@@ -73,6 +73,6 @@ class RoomAgendaCache(private val database: AcademicDatabase) : AgendaCache {
         .distinctUntilChanged().storageErrors()
     override suspend fun savePersonal(owner: AccountOwner, item: PersonalItem, isCurrent: () -> Boolean) = storage { dao.save(owner, item, isCurrent) }
     override suspend fun deletePersonal(owner: AccountOwner, id: String, isCurrent: () -> Boolean) = storage { dao.delete(owner, id, isCurrent) }
-    private fun <T> Flow<T>.storageErrors(): Flow<T> = catch { if (it is SQLiteException) throw CourseCacheStorageException(it); throw it }
-    private suspend fun <T> storage(block: suspend () -> T): T = try { block() } catch (error: SQLiteException) { throw CourseCacheStorageException(error) }
+    private fun <T> Flow<T>.storageErrors(): Flow<T> = catch { if (it is SQLiteException) throw CacheStorageException(it); throw it }
+    private suspend fun <T> storage(block: suspend () -> T): T = try { block() } catch (error: SQLiteException) { throw CacheStorageException(error) }
 }

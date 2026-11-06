@@ -1,21 +1,19 @@
 package org.basadrito.app.data.diagnostics
 
+import org.basadrito.app.domain.diagnostics.DiagnosticEvent
+import org.basadrito.app.domain.diagnostics.DiagnosticOperation
+import org.basadrito.app.domain.diagnostics.Diagnostics
+
 enum class StorageAction { READ, WRITE, CLEAR }
-enum class StorageArea { COURSE_CACHE, ACADEMIC_CACHE, ACCOUNT_IDENTITY, SESSION_STORE }
+enum class StorageArea { COURSE_CACHE, ACADEMIC_CACHE, AGENDA, ACCOUNT_IDENTITY, SESSION_STORE }
 
-/** Only operation and exception type are recorded: never messages, paths or account data. */
-data class StorageDiagnostic(val area: StorageArea, val action: StorageAction, val errorType: String) {
-    fun logLine() = "storage=${area.name} action=${action.name} type=$errorType"
-}
+typealias StorageDiagnostics = Diagnostics
 
-fun interface StorageDiagnostics {
-    fun report(diagnostic: StorageDiagnostic)
-}
-
-object ConsoleStorageDiagnostics : StorageDiagnostics {
-    override fun report(diagnostic: StorageDiagnostic) = println(diagnostic.logLine())
+object ConsoleStorageDiagnostics : Diagnostics {
+    override fun report(event: DiagnosticEvent) = println("operation=${event.operation.name} source=${event.source} action=${event.action} type=${event.errorType}")
 }
 
 internal fun StorageDiagnostics.report(area: StorageArea, action: StorageAction, error: Exception) =
-    report(StorageDiagnostic(area, action,
-        generateSequence(error as Throwable) { it.cause }.take(8).last()::class.simpleName ?: "Exception"))
+    report(DiagnosticEvent(DiagnosticOperation.STORAGE,
+        generateSequence(error as Throwable) { it.cause }.take(8).last()::class.simpleName ?: "Exception",
+        source = area.name, action = action.name))

@@ -25,6 +25,8 @@ data class MoodleIdentityEntity(val provider: String, val userId: Int, val accou
 abstract class AccountIdentityDao {
     @Query("SELECT * FROM accounts WHERE universityCode = :code")
     abstract suspend fun byCode(code: String): LocalAccountEntity?
+    @Query("SELECT * FROM accounts ORDER BY universityCode")
+    abstract suspend fun all(): List<LocalAccountEntity>
 
     @Query("SELECT a.* FROM accounts a INNER JOIN moodle_identities m ON m.accountId = a.id WHERE m.provider = :provider AND m.userId = :userId")
     abstract suspend fun byMoodle(provider: String, userId: Int): LocalAccountEntity?
@@ -61,6 +63,9 @@ abstract class AccountIdentityDao {
 }
 
 class RoomAccountIdentityStore(private val database: AcademicDatabase) : AccountIdentityStore {
+    override suspend fun list(): List<AccountIdentity> = storage {
+        database.accountIdentityDao().all().map { AccountIdentity(AccountId(it.id), UniversityCode(it.universityCode)) }
+    }
     override suspend fun resolve(code: UniversityCode, moodle: MoodleIdentity, isCurrent: () -> Boolean): AccountIdentity =
         storage { database.accountIdentityDao().resolve(code, moodle, isCurrent) }
 

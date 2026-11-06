@@ -11,7 +11,8 @@ import kotlin.coroutines.cancellation.CancellationException
         childColumns = ["accountKey"], onDelete = ForeignKey.CASCADE)])
 data class AcademicSnapshotEntity(@PrimaryKey val accountKey: String,
     val approvedCredits: Double?, val totalCredits: Double?, val creditsAtMillis: Long?,
-    val scheduleAtMillis: Long?, val attendanceAtMillis: Long?, val teachersAtMillis: Long?, val tasksAtMillis: Long?)
+    val scheduleAtMillis: Long?, val attendanceAtMillis: Long?, val teachersAtMillis: Long?, val tasksAtMillis: Long?,
+    @ColumnInfo(defaultValue = "0") val tasksPartial: Boolean = false)
 
 @Entity(tableName = "academic_classes", primaryKeys = ["accountKey", "position"],
     foreignKeys = [ForeignKey(entity = AcademicSnapshotEntity::class, parentColumns = ["accountKey"],
@@ -35,6 +36,18 @@ data class AcademicTeacherEntity(val accountKey: String, val courseId: Int, val 
         childColumns = ["accountKey"], onDelete = ForeignKey.CASCADE)])
 data class AcademicTaskEntity(val accountKey: String, val taskId: Int, val courseId: Int, val name: String,
     val dueAtEpochSeconds: Long?, val opensAtEpochSeconds: Long?, val submission: String, val graded: Boolean?)
+
+@Entity(tableName = "task_notification_baselines", foreignKeys = [ForeignKey(entity = LocalAccountEntity::class,
+    parentColumns = ["id"], childColumns = ["accountId"], onDelete = ForeignKey.CASCADE)])
+data class TaskBaselineEntity(@PrimaryKey val accountId: String)
+
+@Entity(tableName = "known_academic_tasks", primaryKeys = ["accountId", "taskId"], foreignKeys = [ForeignKey(entity = LocalAccountEntity::class,
+    parentColumns = ["id"], childColumns = ["accountId"], onDelete = ForeignKey.CASCADE)])
+data class KnownTaskEntity(val accountId: String, val taskId: Int)
+
+@Entity(tableName = "new_task_notices", primaryKeys = ["accountId", "taskId"], foreignKeys = [ForeignKey(entity = LocalAccountEntity::class,
+    parentColumns = ["id"], childColumns = ["accountId"], onDelete = ForeignKey.CASCADE)])
+data class NewTaskNoticeEntity(val accountId: String, val taskId: Int, val courseId: Int, val name: String)
 
 data class AcademicGraph(
     @Embedded val snapshot: AcademicSnapshotEntity,
@@ -60,6 +73,7 @@ data class AcademicGraph(
                 AcademicTask(it.taskId, it.courseId, it.name, it.dueAtEpochSeconds, it.opensAtEpochSeconds,
                     SubmissionState.valueOf(it.submission), it.graded) },
             updatedAtMillis = dates,
+            tasksPartial = snapshot.tasksPartial,
         )
     }
 }
@@ -81,15 +95,51 @@ abstract class AcademicOverviewDao {
     @Query("DELETE FROM academic_attendance WHERE accountKey = :key") abstract suspend fun clearAttendance(key: String)
     @Query("DELETE FROM academic_teachers WHERE accountKey = :key") abstract suspend fun clearTeachers(key: String)
     @Query("DELETE FROM academic_tasks WHERE accountKey = :key") abstract suspend fun clearTasks(key: String)
+    @Query("SELECT * FROM task_notification_baselines WHERE accountId = :accountId") abstract suspend fun taskBaseline(accountId: String): TaskBaselineEntity?
+    @Query("SELECT taskId FROM known_academic_tasks WHERE accountId = :accountId") abstract suspend fun knownTasks(accountId: String): List<Int>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) abstract suspend fun addBaseline(row: TaskBaselineEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) abstract suspend fun addKnownTasks(rows: List<KnownTaskEntity>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) abstract suspend fun addNewTaskNotices(rows: List<NewTaskNoticeEntity>)
+    @Query("SELECT * FROM new_task_notices WHERE accountId = :accountId ORDER BY taskId") abstract fun observeNewTaskNotices(accountId: String): Flow<List<NewTaskNoticeEntity>>
+    @Query("DELETE FROM new_task_notices WHERE accountId = :accountId AND taskId = :taskId") abstract suspend fun deleteNewTaskNotice(accountId: String, taskId: Int)
+    @Query("DELETE FROM new_task_notices WHERE accountId = :accountId") abstract suspend fun deleteAllNewTaskNotices(accountId: String)
+    @Query("DELETE FROM new_task_notices WHERE accountId = :accountId AND taskId NOT IN (:taskIds)")
+    abstract suspend fun deleteMissingNewTaskNotices(accountId: String, taskIds: List<Int>)
+
+    @Transaction
+    open suspend fun acknowledgeNewTask(accountId: String, taskId: Int, isCurrent: () -> Boolean) {
+        if (!isCurrent()) throw CancellationException("La cuenta cambió.")
+        deleteNewTaskNotice(accountId, taskId)
+        if (!isCurrent()) throw CancellationException("La cuenta cambió.")
+    }
 
     @Transaction
     open suspend fun replace(owner: AccountOwner, data: AcademicSnapshot, isCurrent: () -> Boolean): Boolean {
         if (!isCurrent()) return false
         val key = owner.academicKey()
+        val previous = read(key)?.toSnapshot()
+        val taskTimestamp = data.updatedAtMillis[AcademicSection.TASKS]
+        val incomingTasks = data.tasks
+        if (incomingTasks != null && !data.tasksPartial && taskTimestamp != null &&
+            taskTimestamp != previous?.updatedAtMillis?.get(AcademicSection.TASKS)) {
+            val existingBaseline = taskBaseline(key) != null
+            val previousTasks = previous?.tasks?.takeIf { previous.tasksPartial.not() }
+            if (!existingBaseline && previousTasks != null) {
+                addKnownTasks(previousTasks.map { KnownTaskEntity(key, it.id) })
+            }
+            val known = knownTasks(key).toSet()
+            if (incomingTasks.isEmpty()) deleteAllNewTaskNotices(key)
+            else deleteMissingNewTaskNotices(key, incomingTasks.map { it.id })
+            if (existingBaseline || previousTasks != null) {
+                addNewTaskNotices(incomingTasks.filter { it.id !in known }.map { NewTaskNoticeEntity(key, it.id, it.courseId, it.name) })
+            }
+            addKnownTasks(incomingTasks.map { KnownTaskEntity(key, it.id) })
+            addBaseline(TaskBaselineEntity(key))
+        }
         put(AcademicSnapshotEntity(key, data.credits?.approved, data.credits?.total,
             data.updatedAtMillis[AcademicSection.CREDITS], data.updatedAtMillis[AcademicSection.SCHEDULE],
             data.updatedAtMillis[AcademicSection.ATTENDANCE], data.updatedAtMillis[AcademicSection.TEACHERS],
-            data.updatedAtMillis[AcademicSection.TASKS]))
+            data.updatedAtMillis[AcademicSection.TASKS], data.tasksPartial))
         clearClasses(key); clearAttendance(key); clearTeachers(key); clearTasks(key)
         putClasses(data.classes.orEmpty().mapIndexed { index, c -> AcademicClassEntity(key, index, c.course, c.detail,
             c.day, c.startTime, c.endTime, c.startIso, c.endIso) })

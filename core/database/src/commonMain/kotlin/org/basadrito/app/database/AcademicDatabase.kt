@@ -79,14 +79,16 @@ abstract class CourseDao {
 @Database(entities = [CourseEntity::class, CourseSnapshotEntity::class, AcademicSnapshotEntity::class,
     AcademicClassEntity::class, AcademicAttendanceEntity::class, AcademicTeacherEntity::class, AcademicTaskEntity::class,
     CalendarMonthEntity::class, CalendarClassEntity::class, PersonalItemEntity::class,
-    LocalAccountEntity::class, MoodleIdentityEntity::class],
-    version = 5, autoMigrations = [AutoMigration(from = 1, to = 2)], exportSchema = true)
+    LocalAccountEntity::class, MoodleIdentityEntity::class, DownloadedCourseFileEntity::class,
+    TaskBaselineEntity::class, KnownTaskEntity::class, NewTaskNoticeEntity::class],
+    version = 8, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8)], exportSchema = true)
 @ConstructedBy(AcademicDatabaseConstructor::class)
 abstract class AcademicDatabase : RoomDatabase() {
     abstract fun courseDao(): CourseDao
     abstract fun academicOverviewDao(): AcademicOverviewDao
     abstract fun agendaDao(): AgendaDao
     abstract fun accountIdentityDao(): AccountIdentityDao
+    abstract fun courseFileDao(): CourseFileDao
 }
 
 @Suppress("KotlinNoActualForExpect")

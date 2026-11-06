@@ -52,6 +52,7 @@ object IntranetHtmlParser {
                 html.length
             }
             val section = html.substring(courseMatches[i].range.last, nextIndex)
+            val syllabus = syllabusAttributes(section)
 
             val sectionName = fieldIn(section, "Secci.n")
             val credits = fieldIn(section, "Cr.ditos")
@@ -88,17 +89,8 @@ object IntranetHtmlParser {
                 ec = ec,
                 ed = ed,
                 ep = ep,
-            )
-        }
-
-        // TODO: verificar el orden de los atributos contra el HTML real; aquí se asume
-        // que studentSectionId aparece antes que syllabusTeacherId.
-        val syllabusButtons = SYLLABUS_BUTTON.findAll(html).toList()
-        for (i in grades.indices) {
-            val match = syllabusButtons.getOrNull(i) ?: continue
-            grades[i] = grades[i].copy(
-                studentSectionId = match.groupValues[1],
-                syllabusTeacherId = match.groupValues[2],
+                studentSectionId = syllabus?.first.orEmpty(),
+                syllabusTeacherId = syllabus?.second.orEmpty(),
             )
         }
 
@@ -227,10 +219,6 @@ object IntranetHtmlParser {
 
     private val GRADE_VALUE = Regex(
         """Nota(?: No Oficial| Oficial)?\s*:\s*</th>\s*<th[^>]*>\s*<b>\s*([\d.,]+)\s*</b>""",
-    )
-
-    private val SYLLABUS_BUTTON = Regex(
-        """data-studentSectionId="([^"]*)"[^>]*data-syllabusTeacherId="([^"]*)"""",
     )
 
     private val TABLE_ROW = Regex("""<tr[^>]*>([\s\S]*?)</tr>""")

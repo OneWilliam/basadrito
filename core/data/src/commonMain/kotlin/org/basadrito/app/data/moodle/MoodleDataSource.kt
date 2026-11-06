@@ -73,7 +73,11 @@ class MoodleDataSource(
     suspend fun getCourseContents(token: String, courseId: Int): Result<List<CourseSection>> =
         api.getCourseContents(token, courseId)
 
-    suspend fun downloadFile(token: String, fileUrl: String): Result<ByteArray> = api.downloadFile(token, fileUrl)
+    suspend fun uploadDraftFile(token: String, name: String, bytes: ByteArray): Result<Long> = api.uploadDraftFile(token, name, bytes)
+    suspend fun saveFileSubmission(token: String, assignmentId: Int, draftItemId: Long): Result<Unit> =
+        api.saveFileSubmission(token, assignmentId, draftItemId)
+
+    suspend fun streamFile(token: String, fileUrl: String, write: suspend (ByteArray) -> Unit): Result<Unit> = api.streamFile(token, fileUrl, write)
 
     suspend fun getCourseTeachers(token: String, courseIds: List<Int>): Result<Map<Int, String>> =
         apiCall {

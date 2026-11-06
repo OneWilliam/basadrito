@@ -101,12 +101,8 @@ class IntranetDataSource(
         IntranetJsonParser.parseAttendance(json)
     }
 
-    suspend fun downloadSyllabus(
-        studentSectionId: String,
-        syllabusTeacherId: String,
-    ): Result<ByteArray> = api.getBytes(
-        "$PATH_GRADES/descargar-silabo?syllabusTeacherId=$syllabusTeacherId&studentSectionId=$studentSectionId"
-    )
+    suspend fun streamSyllabus(studentSectionId: String, syllabusTeacherId: String, write: suspend (ByteArray) -> Unit): Result<Unit> =
+        api.streamBytes("$PATH_GRADES/descargar-silabo?syllabusTeacherId=$syllabusTeacherId&studentSectionId=$studentSectionId", write)
 
     private companion object {
         const val PATH_PROFILE = "/perfil"

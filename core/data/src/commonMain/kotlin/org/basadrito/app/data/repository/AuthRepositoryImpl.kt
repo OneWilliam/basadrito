@@ -15,21 +15,38 @@ import org.basadrito.app.domain.auth.UniversityCode
 import org.basadrito.app.domain.auth.IntranetRequirement
 import org.basadrito.app.domain.auth.SessionRecoveryException
 import org.basadrito.app.domain.auth.SessionRecoveryFailure
+import org.basadrito.app.domain.auth.AccountDeletionPendingException
 import org.basadrito.app.data.intranet.IntranetLoginFailure
 import org.basadrito.app.data.intranet.IntranetLoginStep
 import org.basadrito.app.data.http.HttpStatusFailure
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 class AuthRepositoryImpl(
     private val session: AcademicSession,
     private val diagnostics: AuthenticationDiagnostics = ConsoleAuthenticationDiagnostics,
     private val cache: CourseCache = NoCourseCache,
     private val storageDiagnostics: StorageDiagnostics = ConsoleStorageDiagnostics,
+    private val accountFiles: AccountFileCleanup? = null,
 ) : AuthRepository {
+    override suspend fun localAccounts(): Result<List<org.basadrito.app.domain.auth.AccountIdentity>> {
+        val connection = session.authenticated() ?: return Result.failure(IllegalStateException("Inicia sesión para ver tus cuentas."))
+        return try {
+            val accounts = requireNotNull(session.identities).list()
+            session.requireCurrent(connection)
+            Result.success(accounts)
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) {
+            storageDiagnostics.report(StorageArea.ACCOUNT_IDENTITY, StorageAction.READ, error)
+            Result.failure(IllegalStateException("No se pudieron consultar las cuentas guardadas."))
+        }
+    }
     override suspend fun signIn(username: String, moodlePassword: String, intranetPassword: String): Result<PortalAccess> {
         val candidate = session.begin()
         var provider = AuthenticationProvider.MOODLE
         return try {
+            recoverPendingDeletions(candidate, accountFiles?.pending().orEmpty())
             val moodle = candidate.clients.moodle.login(username, moodlePassword).getOrThrow()
             provider = AuthenticationProvider.INTRANET
             val intranetReady = try {
@@ -76,7 +93,17 @@ class AuthRepositoryImpl(
     override suspend fun restoreSession(): Result<PortalAccess?> {
         val candidate = session.beginRestoration()
         val saved = try {
-            session.saved(candidate)
+            val pending = accountFiles?.pending().orEmpty()
+            val previous = session.saved(candidate)
+            if (pending.isNotEmpty() && previous != null &&
+                (previous.universityCode == null || pending.any { it.account.universityCode.value == previous.universityCode })) {
+                session.forgetSaved(candidate)
+                recoverPendingDeletions(candidate, pending)
+                null
+            } else {
+                recoverPendingDeletions(candidate, pending)
+                previous
+            }
         } catch (cancelled: CancellationException) {
             session.discard(candidate)
             throw cancelled
@@ -162,7 +189,7 @@ class AuthRepositoryImpl(
                     }
                     val local = try {
                         cache.read(AccountOwner(requireNotNull(candidate.account).id))
-                    } catch (storageError: CourseCacheStorageException) {
+                    } catch (storageError: CacheStorageException) {
                         storageDiagnostics.report(StorageArea.COURSE_CACHE, StorageAction.READ, storageError)
                         return Result.failure(SessionRecoveryException(SessionRecoveryFailure.STORAGE))
                     }
@@ -200,16 +227,43 @@ class AuthRepositoryImpl(
             ?: return Result.failure(IllegalStateException("No hay una cuenta local activa."))
         val identities = session.identities
             ?: return Result.failure(IllegalStateException("El almacenamiento de cuentas no está disponible."))
+        var deletionCommitted = false
         return try {
-            identities.delete(account.id) { session.isCurrent(connection) }
+            accountFiles?.markPending(account)
             session.requireCurrent(connection)
-            session.clear()
-            Result.success(Unit)
+            identities.delete(account.id) { session.isCurrent(connection) }
+            deletionCommitted = true
+            session.clearIfCurrent(connection)
+            val cleanupComplete = withContext(NonCancellable) {
+                try {
+                    accountFiles?.delete(account.id)
+                    accountFiles?.clearPending(account.id)
+                    true
+                } catch (error: Exception) {
+                    storageDiagnostics.report(StorageArea.ACCOUNT_IDENTITY, StorageAction.CLEAR, error)
+                    false
+                }
+            }
+            if (cleanupComplete) Result.success(Unit) else Result.failure(AccountDeletionPendingException())
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             storageDiagnostics.report(StorageArea.ACCOUNT_IDENTITY, StorageAction.CLEAR, error)
-            Result.failure(IllegalStateException("No se pudieron borrar los datos de la cuenta."))
+            Result.failure(if (deletionCommitted) AccountDeletionPendingException()
+                else IllegalStateException("No se pudieron borrar los datos de la cuenta."))
+        }
+    }
+
+    private suspend fun recoverPendingDeletions(candidate: AcademicSession.Connection,
+        entries: List<PendingAccountDeletion>) {
+        val files = accountFiles ?: return
+        val identities = session.identities ?: error("El almacenamiento de cuentas no está disponible.")
+        for (entry in entries) {
+            session.requireCurrent(candidate)
+            identities.delete(entry.account.id) { session.isCurrent(candidate) }
+            session.requireCurrent(candidate)
+            files.delete(entry.account.id)
+            files.clearPending(entry.account.id)
         }
     }
 

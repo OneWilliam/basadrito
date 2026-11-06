@@ -27,6 +27,7 @@ import org.basadrito.app.domain.courses.CourseSummary
 import org.basadrito.app.data.diagnostics.*
 import org.basadrito.app.data.repository.AuthenticationDiagnostics
 import org.basadrito.app.data.repository.ConsoleAuthenticationDiagnostics
+import org.basadrito.app.domain.diagnostics.DiagnosticEvent
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Job
 import kotlin.coroutines.cancellation.CancellationException
@@ -286,8 +287,8 @@ class SessionRecoveryTest {
         val store = Store()
         Fixture(store).apply { login(); endProcess() }
         val saved = store.value
-        val cache = Cache().apply { readFailure = CourseCacheStorageException(kotlinx.io.IOException("fixture-secret")) }
-        val events = mutableListOf<StorageDiagnostic>()
+        val cache = Cache().apply { readFailure = CacheStorageException(kotlinx.io.IOException("fixture-secret")) }
+        val events = mutableListOf<DiagnosticEvent>()
         val reopened = Fixture(store, Mode.NETWORK, cache, storageDiagnostics = StorageDiagnostics(events::add))
         val error = reopened.auth.restoreSession().exceptionOrNull() as SessionRecoveryException
         assertEquals(SessionRecoveryFailure.STORAGE, error.reason)
@@ -295,9 +296,9 @@ class SessionRecoveryTest {
         assertNull(reopened.session.authenticated())
         reopened.httpClients.single().coroutineContext[Job]!!.join()
         assertFalse(reopened.httpClients.single().coroutineContext[Job]!!.isActive)
-        assertEquals(StorageArea.COURSE_CACHE, events.single().area)
-        assertEquals(StorageAction.READ, events.single().action)
-        assertFalse(events.single().logLine().contains("fixture-secret"))
+        assertEquals("COURSE_CACHE", events.single().source)
+        assertEquals("READ", events.single().action)
+        assertFalse(events.single().toString().contains("fixture-secret"))
     }
 
     @Test fun offlineAccountLookupFailureIsStorageErrorAndKeepsSavedSession() = runTest {
@@ -305,14 +306,14 @@ class SessionRecoveryTest {
         Fixture(store).apply { login(); endProcess() }
         val saved = store.value
         store.identities.findFailure = AccountIdentityStorageException(kotlinx.io.IOException("fixture-secret"))
-        val events = mutableListOf<StorageDiagnostic>()
+        val events = mutableListOf<DiagnosticEvent>()
         val reopened = Fixture(store, Mode.NETWORK, storageDiagnostics = StorageDiagnostics(events::add))
         val error = reopened.auth.restoreSession().exceptionOrNull() as SessionRecoveryException
         assertEquals(SessionRecoveryFailure.STORAGE, error.reason)
         assertEquals(saved, store.value)
         assertNull(reopened.session.authenticated())
-        assertEquals(StorageArea.ACCOUNT_IDENTITY, events.single().area)
-        assertFalse(events.single().logLine().contains("fixture-secret"))
+        assertEquals("ACCOUNT_IDENTITY", events.single().source)
+        assertFalse(events.single().toString().contains("fixture-secret"))
     }
 
     @Test fun restoredSessionCannotUseAnIdentityWithAnotherUniversityCode() = runTest {

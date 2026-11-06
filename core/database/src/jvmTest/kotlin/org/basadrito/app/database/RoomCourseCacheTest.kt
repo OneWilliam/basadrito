@@ -49,7 +49,7 @@ class RoomCourseCacheTest {
             BundledSQLiteDriver().open(path).use { connection ->
                 connection.prepare("DROP TABLE courses").use { it.step() }
             }
-            assertFailsWith<CourseCacheStorageException> { cache.read(owner) }
+            assertFailsWith<CacheStorageException> { cache.read(owner) }
         } finally { cache.close() }
     }
     @Test fun accountsAndProvidersRemainSeparateAcrossReopenAndDelete() = runTest {

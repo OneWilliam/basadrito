@@ -9,14 +9,13 @@ object GradeDetailParser {
     fun parse(html: String): List<CourseGradeDetail> {
         val courses = mutableListOf<CourseGradeDetail>()
 
-        for (match in COURSE_BLOCK.findAll(html)) {
+        val matches = COURSE_BLOCK.findAll(html).toList()
+        for ((index, match) in matches.withIndex()) {
             val courseName = match.groupValues[1].cleanHtml()
-            val studentSectionId = match.groupValues[2]
-            val syllabusTeacherId = match.groupValues[3]
-
             val startIndex = match.range.last + 1
-            val nextCourse = html.indexOf("Curso:", startIndex).takeIf { it >= 0 } ?: html.length
+            val nextCourse = matches.getOrNull(index + 1)?.range?.first ?: html.length
             val section = html.substring(startIndex, nextCourse)
+            val syllabus = syllabusAttributes(section)
 
             val units = parseUnits(section)
 
@@ -27,8 +26,8 @@ object GradeDetailParser {
                 formula = fieldIn(section, "F.rmula"),
                 units = units,
                 reportedFinalGrade = fieldIn(section, "Nota(?: No Oficial| Oficial)?").takeIf { it.isNotBlank() },
-                studentSectionId = studentSectionId,
-                syllabusTeacherId = syllabusTeacherId,
+                studentSectionId = syllabus?.first.orEmpty(),
+                syllabusTeacherId = syllabus?.second.orEmpty(),
             )
         }
         return courses
@@ -84,9 +83,7 @@ object GradeDetailParser {
 
 
     private val COURSE_BLOCK = Regex(
-        "Curso:\\s*</th>\\s*<td[^>]*>\\s*<a>\\s*([\\s\\S]*?)\\s*</a>[\\s\\S]*?" +
-            "data-studentSectionId=\"([^\"]*)\"[\\s\\S]*?" +
-            "data-syllabusTeacherId=\"([^\"]*)\"",
+        "Curso:\\s*</th>\\s*<td[^>]*>\\s*<a>\\s*([\\s\\S]*?)\\s*</a>",
     )
 
     private val UNIT_SPLIT = Regex(

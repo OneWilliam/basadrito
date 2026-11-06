@@ -6,13 +6,18 @@ import org.basadrito.app.data.http.AppJson
 import org.basadrito.app.data.http.getTextFollowingRedirects
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
+import io.ktor.client.request.forms.submitFormWithBinaryData
+import io.ktor.client.request.forms.formData
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Parameters
 import io.ktor.http.Url
 import io.ktor.http.URLBuilder
 import io.ktor.http.encodedPath
 import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsBytes
+import io.ktor.client.request.prepareGet
+import org.basadrito.app.data.http.streamBoundedDownload
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.basadrito.app.data.moodle.dto.*
@@ -45,11 +50,57 @@ class MoodleClient(
     suspend fun getCourseContents(token: String, courseId: Int): Result<List<CourseSection>> = apiCall {
         request(token, MoodleFunctions.COURSE_CONTENTS, Parameters.build { append("courseid", courseId.toString()) })
     }
+    /** Uploads to Moodle's draft area only; this does not submit an assignment. */
+    suspend fun uploadDraftFile(token: String, name: String, bytes: ByteArray, draftItemId: Long = 0): Result<Long> = apiCall {
+        require(draftItemId >= 0 && bytes.isNotEmpty() && bytes.size <= 20 * 1024 * 1024)
+        val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_").trim('.', '_').takeLast(100)
+        require(safeName.isNotBlank())
+        val target = URLBuilder(endpointUrl(baseUrl, "webservice/upload.php")).apply {
+            parameters["token"] = token
+            parameters["filearea"] = "draft"
+            parameters["itemid"] = draftItemId.toString()
+        }.build()
+        val response = client.submitFormWithBinaryData(target.toString(), formData {
+            append("file_1", bytes, Headers.build {
+                append(HttpHeaders.ContentType, "application/octet-stream")
+                append(HttpHeaders.ContentDisposition, "filename=\"$safeName\"")
+            })
+        })
+        val uploaded = AppJson.decodeFromString<List<DraftUploadFile>>(response.bodyAsText()).singleOrNull()
+        val id = requireNotNull(uploaded?.itemId?.takeIf { it > 0 }) { "Moodle no confirmó el archivo." }
+        require(draftItemId == 0L || id == draftItemId) { "Moodle devolvió otro borrador." }
+        id
+    }
+
+    /** Saves plugin data; callers must preserve existing submission data before invoking this. */
+    suspend fun saveFileSubmission(token: String, assignmentId: Int, draftItemId: Long): Result<Unit> = apiCall {
+        require(assignmentId > 0 && draftItemId > 0)
+        val warnings: List<MoodleWarning> = request(token, MoodleFunctions.SAVE_SUBMISSION, Parameters.build {
+            append("assignmentid", assignmentId.toString())
+            append("plugindata[files_filemanager]", draftItemId.toString())
+        })
+        require(warnings.isEmpty()) { "Moodle devolvió advertencias al guardar la entrega." }
+    }
+
+    suspend fun submitForGrading(token: String, assignmentId: Int, acceptedStatement: Boolean): Result<Unit> = apiCall {
+        require(assignmentId > 0)
+        val warnings: List<MoodleWarning> = request(token, MoodleFunctions.SUBMIT_FOR_GRADING, Parameters.build {
+            append("assignmentid", assignmentId.toString())
+            append("acceptsubmissionstatement", if (acceptedStatement) "1" else "0")
+        })
+        require(warnings.isEmpty()) { "Moodle devolvió advertencias al confirmar la entrega." }
+    }
     suspend fun getEnrolledUsers(token: String, courseId: Int): Result<List<EnrolledUser>> = apiCall {
         request(token, MoodleFunctions.ENROLLED_USERS, Parameters.build { append("courseid", courseId.toString()) })
     }
     /** The token stays in the data adapter and is never attached to an arbitrary supplied origin. */
-    suspend fun downloadFile(token: String, fileUrl: String): Result<ByteArray> = apiCall {
+    suspend fun streamFile(token: String, fileUrl: String, write: suspend (ByteArray) -> Unit): Result<Unit> = apiCall {
+        client.prepareGet(fileTarget(token, fileUrl)).execute { response ->
+            check(response.status.value in 200..299) { "No se pudo descargar el archivo Moodle." }
+            response.streamBoundedDownload(write)
+        }
+    }
+    private fun fileTarget(token: String, fileUrl: String): Url {
         val base = Url(baseUrl)
         val source = Url(fileUrl)
         require(source.protocol == base.protocol && source.host == base.host && source.port == base.port &&
@@ -57,15 +108,12 @@ class MoodleClient(
             (source.encodedPath.startsWith("/webservice/pluginfile.php/") || source.encodedPath.startsWith("/pluginfile.php/"))) {
             "Origen de archivo Moodle no permitido."
         }
-        val target = URLBuilder(source).apply {
+        return URLBuilder(source).apply {
             if (encodedPath.startsWith("/pluginfile.php/")) encodedPath = "/webservice$encodedPath"
             parameters.remove("wstoken")
             parameters["token"] = token
             fragment = ""
         }.build()
-        val response = client.get(target)
-        check(response.status.value in 200..299) { "No se pudo descargar el archivo Moodle." }
-        response.bodyAsBytes()
     }
     private suspend inline fun <reified T> request(token: String, function: String, args: Parameters = Parameters.Empty): T {
         val response = client.submitForm(endpointUrl(baseUrl, "webservice/rest/server.php"), Parameters.build {

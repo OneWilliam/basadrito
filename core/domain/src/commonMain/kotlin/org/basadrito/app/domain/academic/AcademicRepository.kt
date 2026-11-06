@@ -37,15 +37,43 @@ data class AcademicSnapshot(
     val teachers: Map<Int, String>? = null,
     val tasks: List<AcademicTask>? = null,
     val updatedAtMillis: Map<AcademicSection, Long> = emptyMap(),
+    val tasksPartial: Boolean = false,
 )
 
 data class AcademicFeed(val snapshot: AcademicSnapshot = AcademicSnapshot(), val isRefreshing: Boolean = false,
     val failedSections: Set<AcademicSection> = emptySet(), val storageFailed: Boolean = false,
-    val tasksPartial: Boolean = false)
+    val tasksPartial: Boolean = false) {
+    val hasUnknownTaskStatus: Boolean get() = snapshot.tasks?.any { it.pending == null } == true
+}
+
+data class CourseGradeUnit(val name: String, val total: String, val ec: String, val ecPercent: Int,
+    val ed: String, val edPercent: Int, val ep: String, val epPercent: Int)
+data class CourseGradeDetail(val courseName: String, val section: String, val credits: String,
+    val formula: String, val units: List<CourseGradeUnit>, val finalGrade: String?,
+    val studentSectionId: String = "", val syllabusTeacherId: String = "")
+data class CourseFile(val name: String, val mimeType: String, val moduleId: Int)
+data class CourseModule(val name: String, val type: String, val url: String?, val files: List<CourseFile> = emptyList())
+data class CourseContentSection(val name: String, val modules: List<CourseModule>)
+data class DownloadedCourseFile(val id: String, val name: String, val mimeType: String)
+data class NewAcademicTask(val id: Int, val courseId: Int, val name: String)
+
+class DownloadLimitExceededException : IllegalStateException("El archivo supera el límite de descarga de 50 MB.")
+
+typealias DownloadConsumer = suspend (ByteArray) -> Unit
+typealias DownloadSource = suspend (DownloadConsumer) -> Result<Unit>
+typealias CourseFileSaver = suspend (String, Int, String, String, DownloadSource) -> DownloadedCourseFile
 
 interface AcademicRepository {
     fun observe(): Flow<AcademicFeed>
+    fun observeNewTasks(): Flow<List<NewAcademicTask>> = kotlinx.coroutines.flow.flowOf(emptyList())
+    suspend fun acknowledgeNewTask(accountId: String, taskId: Int): Result<Unit> = Result.failure(UnsupportedOperationException())
     suspend fun refresh(initial: Boolean = false)
+    suspend fun courseGrades(period: String): Result<List<CourseGradeDetail>> = Result.failure(UnsupportedOperationException())
+    suspend fun courseContents(courseId: Int): Result<List<CourseContentSection>> = Result.failure(UnsupportedOperationException())
+    suspend fun streamSyllabus(studentSectionId: String, syllabusTeacherId: String, write: DownloadConsumer): Result<Unit> = Result.failure(UnsupportedOperationException())
+    suspend fun streamCourseFile(courseId: Int, file: CourseFile, write: DownloadConsumer): Result<Unit> = Result.failure(UnsupportedOperationException())
+    suspend fun downloadedFiles(courseId: Int): Result<List<DownloadedCourseFile>> = Result.failure(UnsupportedOperationException())
+    suspend fun recordDownloadedFile(accountId: String, courseId: Int, file: DownloadedCourseFile): Result<Unit> = Result.failure(UnsupportedOperationException())
 }
 
 /** Optional for hosts that intentionally expose only the basic course integration. */

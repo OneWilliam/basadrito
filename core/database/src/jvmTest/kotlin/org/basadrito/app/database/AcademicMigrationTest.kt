@@ -7,8 +7,62 @@ import org.basadrito.app.domain.academic.*
 import org.basadrito.app.domain.calendar.*
 import java.nio.file.Files
 import kotlin.test.*
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import org.basadrito.app.domain.auth.AccountId
 
 class AcademicMigrationTest {
+    @Test fun academicSectionsAndMonthlyClassesRoundTrip() = runTest {
+        val database = openAcademicDatabase(Files.createTempDirectory("basadrito-sections").resolve("db").toString())
+        val owner = AccountOwner(RoomAccountIdentityStore(database).resolve(org.basadrito.app.domain.auth.UniversityCode("fixture-12"), MoodleIdentity(UNJBG_MOODLE_PROVIDER, 12)) { true }.id)
+        try {
+            val lesson = AcademicClass("Curso", "Aula", "Lunes", "08:00", "10:00", "2026-10-19T08:00:00", "2026-10-19T10:00:00")
+            val snapshot = AcademicSnapshot(credits = CreditProgress(3.0, 10.0), classes = listOf(lesson),
+                attendance = listOf(CourseAttendance("Curso", 4, 5)), teachers = mapOf(1 to "Docente"),
+                tasks = listOf(AcademicTask(9, 1, "Entrega", null, null, SubmissionState.NEW, false)),
+                updatedAtMillis = AcademicSection.entries.associateWith { 100L }, tasksPartial = true)
+            val academic = RoomAcademicCache(database)
+            assertTrue(academic.replace(owner, snapshot) { true })
+            assertEquals(snapshot, academic.read(owner))
+            val agenda = RoomAgendaCache(database)
+            val month = CalendarMonth(2026, 10)
+            val monthly = CalendarMonthData(listOf(lesson), 101L)
+            assertTrue(agenda.replaceMonth(owner, month, monthly) { true })
+            assertEquals(monthly, agenda.observeMonth(owner, month).first())
+        } finally { database.close() }
+    }
+    @Test fun versionFiveMigratesWithoutDeletingExistingTasks() = runTest {
+        val path = Files.createTempDirectory("basadrito-migrate-v5").resolve("db").toString()
+        val schema = requireNotNull(javaClass.getResourceAsStream("/academic-v5.sql")).bufferedReader().use { it.readLines() }
+        BundledSQLiteDriver().open(path).use { connection ->
+            fun execute(sql: String) = connection.prepare(sql).use { it.step() }
+            schema.filter { it.isNotBlank() }.forEach(::execute)
+            execute("INSERT INTO accounts(id, universityCode) VALUES('fixture-account', 'fixture-code')")
+            execute("INSERT INTO academic_snapshots(accountKey, tasksAtMillis) VALUES('fixture-account', 100)")
+            execute("INSERT INTO academic_tasks(accountKey, taskId, courseId, name, submission) VALUES('fixture-account', 9, 1, 'Entrega', 'NEW')")
+        }
+        val database = openAcademicDatabase(path)
+        try {
+            val restored = assertNotNull(RoomAcademicCache(database).read(AccountOwner(AccountId("fixture-account"))))
+            assertEquals("Entrega", restored.tasks!!.single().name)
+            assertFalse(restored.tasksPartial)
+        } finally { database.close() }
+    }
+    @Test fun partialTasksSurviveReopenAndRemainScopedToTheirAccount() = runTest {
+        val path = Files.createTempDirectory("basadrito-partial").resolve("db").toString()
+        var database = openAcademicDatabase(path)
+        val owner = AccountOwner(RoomAccountIdentityStore(database).resolve(org.basadrito.app.domain.auth.UniversityCode("fixture-12"), MoodleIdentity(UNJBG_MOODLE_PROVIDER, 12)) { true }.id)
+        val task = AcademicTask(9, 1, "Entrega", null, null, SubmissionState.NEW, false)
+        RoomAcademicCache(database).replace(owner, AcademicSnapshot(tasks = listOf(task), tasksPartial = true,
+            updatedAtMillis = mapOf(AcademicSection.TASKS to 100L))) { true }
+        database.close()
+        database = openAcademicDatabase(path)
+        try {
+            val restored = assertNotNull(RoomAcademicCache(database).read(owner))
+            assertEquals(listOf(task), restored.tasks)
+            assertTrue(restored.tasksPartial)
+            assertEquals(100L, restored.updatedAtMillis[AcademicSection.TASKS])
+        } finally { database.close() }
+    }
     @Test fun newSchemaScopesAgendaToAccounts() = runTest {
         val database = openAcademicDatabase(Files.createTempDirectory("basadrito-accounts").resolve("db").toString())
         val identities = RoomAccountIdentityStore(database)
@@ -27,6 +81,16 @@ class AcademicMigrationTest {
             val academic = RoomAcademicCache(database)
             academic.replace(first, AcademicSnapshot(credits = CreditProgress(3.0, 10.0),
                 updatedAtMillis = mapOf(AcademicSection.CREDITS to 100L))) { true }
+            val files = RoomCourseFileCache(database)
+            val file = DownloadedCourseFile("archivo.pdf", "Sílabo", "application/pdf")
+            files.save(first, 1, file) { true }
+            assertEquals(listOf(file), files.list(first, 1))
+            assertTrue(files.list(second, 1).isEmpty())
+            var fileChecks = 0
+            assertFailsWith<kotlin.coroutines.cancellation.CancellationException> {
+                files.save(second, 1, file) { ++fileChecks == 1 }
+            }
+            assertTrue(files.list(second, 1).isEmpty())
             val month = CalendarMonth(2026, 10)
             agenda.replaceMonth(first, month, CalendarMonthData(emptyList(), 100)) { true }
             var checks = 0
@@ -40,6 +104,7 @@ class AcademicMigrationTest {
             assertNull(agenda.observeMonth(first, month).first())
             assertNull(courses.read(first))
             assertNull(academic.read(first))
+            assertTrue(files.list(first, 1).isEmpty())
             assertEquals("Segunda cuenta", agenda.observePersonal(second).first().single().title)
             assertEquals("B", courses.read(second)!!.courses.single().name)
         } finally { database.close() }

@@ -14,9 +14,14 @@ object MoodleFunctions {
     const val COURSE_GRADES = "gradereport_overview_get_course_grades"
     const val ASSIGNMENTS = "mod_assign_get_assignments"
     const val SUBMISSION_STATUS = "mod_assign_get_submission_status"
+    const val SAVE_SUBMISSION = "mod_assign_save_submission"
+    const val SUBMIT_FOR_GRADING = "mod_assign_submit_for_grading"
     const val COURSE_CONTENTS = "core_course_get_contents"
     const val ENROLLED_USERS = "core_enrol_get_enrolled_users"
 }
+
+@Serializable
+data class DraftUploadFile(@SerialName("itemid") val itemId: Long = 0)
 
 
 @Serializable
@@ -138,10 +143,16 @@ data class Assignment(
     @SerialName("cutoffdate") val cutOffDate: Long = 0,
     val grade: Int = 0,
     val intro: String = "",
+    @SerialName("submissiondrafts") val submissionDrafts: Int? = null,
+    @SerialName("teamsubmission") val teamSubmission: Int? = null,
+    val configs: List<AssignmentPluginConfig>? = null,
     @SerialName("introattachments") val introAttachments: List<MoodleFile> = emptyList(),
 ) {
     val hasDueDate: Boolean get() = dueDate > 0
 }
+
+@Serializable
+data class AssignmentPluginConfig(val plugin: String = "", val subtype: String = "", val name: String = "", val value: String = "")
 
 
 @Serializable
@@ -165,6 +176,8 @@ data class SubmissionStatus(
 data class LastAttempt(
     val submission: Submission? = null,
     val graded: Boolean = false,
+    @SerialName("canedit") val canEdit: Boolean? = null,
+    @SerialName("cansubmit") val canSubmit: Boolean? = null,
     @SerialName("gradingstatus") val gradingStatus: String = "",
     val feedback: Feedback? = null,
 )

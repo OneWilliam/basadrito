@@ -7,9 +7,9 @@ import kotlinx.coroutines.flow.flow
 data class CachedCourses(val courses: List<CourseSummary>, val updatedAtMillis: Long)
 
 /** Recoverable storage failure. A null read means absence, never an unsuccessful query. */
-class CourseCacheStorageException(cause: Exception) : Exception("No se pudo acceder a la caché de cursos.", cause)
+class CacheStorageException(cause: Exception) : Exception("No se pudo acceder al almacenamiento local.", cause)
 
-/** Storage failures use CourseCacheStorageException; cancellation and programming errors propagate. */
+/** Storage failures use CacheStorageException; cancellation and programming errors propagate. */
 interface CourseCache {
     fun observe(owner: AccountOwner): Flow<CachedCourses?> = flow { emit(read(owner)) }
     suspend fun read(owner: AccountOwner): CachedCourses?
