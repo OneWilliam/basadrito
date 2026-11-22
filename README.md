@@ -23,12 +23,12 @@ El proyecto está en desarrollo. La base de autenticación Moodle/Intranet, la s
 |---|---|
 | Autenticación y comprobación de perfil | Implementadas y probadas en JVM. |
 | Herramienta de integración por consola | Disponible para acceso, perfil y consulta de cursos. |
-| Navegación compartida | Navigation 3, barra inferior nativa e Inicio, Cursos y Ajustes; otras secciones pendientes. |
+| Navegación compartida | Navigation 3, barra inferior nativa en compacto y rieles de escritorio; Inicio, Cursos, Herramientas, Calendario y Ajustes, con detalle de curso, promedios, mapa y consultor. |
 | Recuperación protegida de sesión | Implementada en Android con token/cookies cifrados y validación al abrir. |
 | Caché académica local | Cursos persistidos con Room por cuenta; lectura local y actualización. |
 | Apariencia | Claro, oscuro y sistema, con preferencia persistente. |
-| Escritorio e iOS | Entradas con composición de dependencias; sesión en memoria. Escritorio compilado; iOS pendiente de validar en macOS. |
-| Web/BFF y navegación lateral | Implementación posterior. |
+| Escritorio e iOS | Entradas con composición de dependencias; sesión en memoria. Escritorio compilado con los destinos de 1440 × 1024; iOS pendiente de validar en macOS. |
+| Web/BFF | Implementación posterior. |
 
 ## Arquitectura
 
@@ -118,7 +118,7 @@ Consulta [datos y persistencia](docs/diseno/datos-y-persistencia.md) para esquem
 | Integration probe + dotenv | Comprobar los proveedores desde consola | Disponible. |
 | DevTools / Network | Analizar formularios, solicitudes y redirecciones | Herramienta de investigación. |
 | ADB y emulador/dispositivo | Instalar y observar Android | Necesarios al ejecutar la app. |
-| Figma | Diseñar flujos, componentes y pantallas | Referencia de diseño del producto. |
+| Diseño visual | Flujos, componentes y pantallas | Referencia del producto. |
 | Room / SQLite | Caché y consultas por cuenta | Cursos persistidos en Android/JVM; esquema inicial versionado. |
 | GitHub Actions | Repetir comprobaciones de build y pruebas | Planificado. |
 | WorkManager | Sincronización Android que deba sobrevivir al cierre | Previsto si el requisito lo necesita. |

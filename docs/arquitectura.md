@@ -81,7 +81,7 @@ La navegación se centraliza en `app/shared/commonMain/navigation` y utiliza [Na
 | [AppDestination](../app/shared/src/commonMain/kotlin/org/basadrito/app/navigation/AppDestination.kt) | Rutas tipadas serializables de Inicio, Cursos, Calendario y Ajustes; catálogo de secciones independiente de su presentación. |
 | [AppNavigator](../app/shared/src/commonMain/kotlin/org/basadrito/app/navigation/AppNavigator.kt) | Reglas de selección, retorno entre destinos, prevención de duplicados y reinicio del historial al cerrar sesión. |
 | [AppNavigation](../app/shared/src/commonMain/kotlin/org/basadrito/app/navigation/AppNavigation.kt) | Barrera de autenticación, pila guardable por cuenta, `NavDisplay` y asociación entre rutas y pantallas. |
-| [MainNavigationScaffold](../app/shared/src/commonMain/kotlin/org/basadrito/app/navigation/MainNavigationScaffold.kt) | Barra inferior nativa e insets del sistema. No administra sesión ni crea repositorios. |
+| [MainNavigationScaffold](../app/shared/src/commonMain/kotlin/org/basadrito/app/navigation/MainNavigationScaffold.kt) | Barra inferior nativa en compacto, rieles flotantes en escritorio e insets del sistema. No administra sesión ni crea repositorios. |
 | [DashboardRoute](../app/shared/src/commonMain/kotlin/org/basadrito/app/feature/dashboard/DashboardRoute.kt) | Obtiene el ViewModel del destino y observa los cursos. Navigation 3 conserva su estado mientras exista la entrada. |
 | [SettingsScreen](../app/shared/src/commonMain/kotlin/org/basadrito/app/feature/settings/SettingsScreen.kt) | Identidad de la cuenta, estado de acceso recordado y cierre de sesión. Incluye apariencia y reintento de conexión; los demás ajustes del diseño siguen pendientes. |
 
@@ -89,9 +89,11 @@ Inicio es la raíz autenticada. Seleccionar Cursos o Ajustes añade su entrada; 
 
 La recuperación inicial y la evaluación docente se resuelven en `App` antes de construir la navegación privada. Una pila restaurada no concede autenticación: se comprueba el acceso vigente. La composición de navegación está asociada a la cuenta para evitar reutilizar el estado de otra identidad.
 
-La barra inferior procede del nodo Figma `445:1182`: Inicio, Cursos, Herramientas, Calendario y Ajustes. Inicio, Cursos, Calendario y Ajustes tienen destinos operativos. Herramientas está deshabilitado y se anuncia como próximo en accesibilidad. El botón central se dibuja con formas Compose y los iconos son vectores locales, sin URLs de assets en ejecución. Se usan los insets reales del dispositivo, no la barra de estado ni el indicador de inicio dibujados en el mockup.
+La barra inferior procede del diseño del producto: Inicio, Cursos, Herramientas, Calendario y Ajustes. Todos tienen destinos operativos: Herramientas abre Más herramientas y desde ahí Promedios, Mapa AR y Consultor. El botón central se dibuja con formas Compose y los iconos son vectores locales, sin URLs de assets en ejecución. Se usan los insets reales del dispositivo, no la barra de estado ni el indicador de inicio dibujados en el mockup.
 
-La navegación lateral se pospone. La separación entre catálogo de secciones, política de pila y contenedor visual permite incorporarla después sin trasladar sesión a la UI ni cambiar las rutas. Tampoco se ha implementado integración con el historial/URLs del navegador web.
+En escritorio, las pantallas se materializan con rieles flotantes, cabecera propia y composiciones densas: Inicio v2, Cursos en cuadrícula y lista, detalle de curso con Notas/Asistencia/Aula virtual, Más herramientas, Promedios y meta por curso, Calendario con fuentes y agenda, y Ajustes. Las calificaciones se consultan por período y se comparten entre esos destinos; cuando faltan, la UI muestra `—` y estados vacíos. Mapa AR y la realidad aumentada son una vista de escritorio con ubicaciones reales del horario; el botón de cómo llegar y las comunidades permanecen deshabilitados porque dependen de servicios móviles o fuentes que aún no existen. El Consultor responde solo con datos locales de la app y lo indica en cada respuesta.
+
+La navegación lateral ya se usa en escritorio. La separación entre catálogo de secciones, política de pila y contenedor visual permite incorporarla a web sin trasladar sesión a la UI ni cambiar las rutas. Tampoco se ha implementado integración con el historial/URLs del navegador web.
 
 Android ensambla su `AppContainer` en `BasadritoApplication` con almacenamiento protegido. Escritorio lo ensambla en [DesktopAppDependencies](../app/desktopApp/src/main/kotlin/org/basadrito/app/DesktopAppDependencies.kt), compartiendo una sesión entre ambos repositorios y cerrándola al terminar la aplicación. Windows conserva la sesión protegida mediante CNG; los demás sistemas de escritorio mantienen la sesión en memoria. La entrada [MainViewController](../app/shared/src/iosMain/kotlin/org/basadrito/app/MainViewController.kt) ensambla la composición iOS. iOS tiene composición de DB y preferencias preparada; Keychain y validación de plataforma siguen pendientes. La dependencia de datos para esa entrada iOS se limita a `iosMain`, sin introducirla en la presentación común. La entrada web y su composición mediante BFF quedan para otra entrega.
 
@@ -99,12 +101,12 @@ Android ensambla su `AppContainer` en `BasadritoApplication` con almacenamiento 
 
 | Comprobación | Resultado | Alcance |
 |---|---|---|
-| Pruebas JVM | 73 aprobadas, 0 omitidas | Repositorios, sesión, Room, agenda personal, agregación académica, descarga autenticada, fallos de almacenamiento, estado de UI, rutas y contraste. |
+| Pruebas JVM | 138 aprobadas, 0 omitidas | Repositorios, sesión, Room, agenda personal, agregación académica, descarga autenticada, fallos de almacenamiento, estado de UI, rutas, contraste y planificación de metas. |
 | Pruebas instrumentadas Android 16 | 14 aprobadas, 0 omitidas | Sesión cifrada, Room, apariencia, navegación, controles fijos, días de clase, dashboard expandible, avisos y agenda personal. |
 | Compilación | Correcta | Escritorio, APK y fuentes compartidos JS/Wasm. |
 | iOS | Pendiente | Compilación y ejecución. |
 
-El grafo OOHDM describe nodos, contextos y navegación por perfil. El grafo de la aplicación implementa rutas y estado. Se trazan entre sí, pero no son el mismo artefacto. Un estado temporal de error no obliga a inventar una nueva pantalla en Figma.
+El grafo OOHDM describe nodos, contextos y navegación por perfil. El grafo de la aplicación implementa rutas y estado. Se trazan entre sí, pero no son el mismo artefacto. Un estado temporal de error no obliga a inventar una nueva pantalla en el diseño.
 
 ## Referencias de aprendizaje
 

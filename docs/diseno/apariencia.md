@@ -4,7 +4,7 @@ La app ofrece Claro, Oscuro y Usar el sistema. La elección es una preferencia d
 
 ## Referencia de diseño
 
-Se usan los modos Light/Dark de la colección `Colores` y los mockups móviles del [diseño del producto](https://www.figma.com/design/uzCS9MW44k7UIfwlkIIhI9/Basadrito---Dise%C3%B1o-del-producto?node-id=4-5). Las variantes Neutra/Cálida/Fría de la colección de paletas son una selección diferente y todavía no tienen un control en la app.
+Se usan los modos Light/Dark de la colección `Colores` y los mockups móviles del diseño del producto. Las variantes Neutra/Cálida/Fría de la colección de paletas son una selección diferente y todavía no tienen un control en la app.
 
 | Rol | Claro | Oscuro |
 |---|---|---|
@@ -40,9 +40,9 @@ La ejecución y los paquetes de escritorio usan JetBrains Runtime 25 mediante el
 
 Inicio presenta identidad, progreso académico, cursos y tareas. Cursos añade búsqueda por nombre, nombre corto o docente y tarjetas reutilizables. La actualización se solicita desde Inicio; ambos destinos conservan la última instantánea ante un fallo. Ajustes permite volver a comprobar la conexión cuando el acceso es exclusivamente local.
 
-La cabecera se comparte entre Inicio, Cursos, Calendario y Ajustes. En Inicio, la campana abre el centro de avisos; Herramientas permanece deshabilitado. Créditos, horarios, docentes, asistencia y pendientes consumen los contratos de datos disponibles; un dato desconocido se representa como tal.
+La cabecera se comparte entre los destinos de escritorio. En Inicio, la campana abre el centro de avisos; Herramientas abre Más herramientas. Créditos, horarios, docentes, asistencia y pendientes consumen los contratos de datos disponibles; un dato desconocido se representa como tal.
 
-La composición se contrasta con Inicio `386:554` / `565:2405`, Cursos `475:2082` / `566:1815` y Ajustes `488:2405` / `566:2636`. Inicio sitúa el resumen dentro del bloque decorado y ofrece una fila horizontal de cursos; Cursos integra el buscador en la cabecera desplazable; Ajustes superpone el perfil al fondo y agrupa apariencia y cuentas vinculadas. El degradado oscuro tiene los tonos propios de esos mockups.
+La composición se contrasta con Inicio, Cursos y Ajustes. Inicio sitúa el resumen dentro del bloque decorado y ofrece una fila horizontal de cursos; Cursos integra el buscador en la cabecera desplazable; Ajustes superpone el perfil al fondo y agrupa apariencia y cuentas vinculadas. El degradado oscuro tiene los tonos propios de esos mockups.
 
 La flecha, el título y notificaciones permanecen fijos al hacer scroll. El fondo de color, buscador y tarjetas se desplazan. Al desplazarse, una superficie opaca mantiene legibles los controles. La barra inferior permanece en el contenedor de navegación. Las opciones Claro/Oscuro/Sistema se abren desde la fila Modo oscuro para conservar las tres posibilidades.
 
@@ -56,7 +56,30 @@ Los recordatorios de tareas y clases también pueden solicitar una notificación
 
 Cursos añade filtros Todos/Hoy/Con pendientes y búsqueda por docente. Sus tarjetas muestran aula, marcadores L/M/X/J/V/S, pendientes, entregas vencidas y asistencia. Los marcadores se activan con el horario semanal de Intranet y la unión inequívoca con el curso Moodle; se normalizan el código, los prefijos institucionales y las secciones entre paréntesis o al final del nombre. El nombre corto Moodle `año.semestre.código+sección` se descompone antes de comparar códigos: la letra de sección no forma parte del código curricular. Los marcadores usan una altura de línea propia para centrar la letra dentro del círculo. Calendario incluye mes compacto con puntos por origen, selección de día, tarjetas de actividad y filtros Todo/Académico/Universidad/Mis eventos. Universidad permanece deshabilitado hasta integrar su fuente. El botón Agregar evento queda fijo; la actualización se abre desde los controles de filtros. La agenda permite administrar tareas, eventos y exámenes personales. Las tareas propias también se administran desde Inicio. Los ajustes de paleta, preferencias de notificación e idioma siguen pendientes. Las fuentes institucionales de eventos y los recordatorios necesitan su definición de datos y reglas.
 
-La barra lateral y la versión web se posponen. Los contenedores y anchos máximos actuales permiten organizar los destinos sin acoplarlos a una futura presentación lateral.
+La versión web y el BFF se posponen. La separación entre secciones, pila y contenedor visual permite reutilizar los destinos en una presentación web.
+
+## Escritorio
+
+Las pantallas de escritorio se implementan con un ancho de referencia de 1440 × 1024 y se adaptan desde 840 dp: cabecera con marca, buscador y perfil; rieles de tema, navegación y sesión; y contenido con scroll propio.
+
+| Pantalla | Código |
+|---|---|
+| Inicio v2 | `feature/dashboard/HomeDesktop.kt` |
+| Notificaciones | `feature/dashboard/HomeNotifications.kt` |
+| Cursos · cuadrícula / lista | `feature/dashboard/DashboardScreen.kt` |
+| Curso · Notas / Asistencia / Aula virtual | `feature/dashboard/CourseDetailDesktop.kt` |
+| Más herramientas | `feature/tools/ToolsScreens.kt` |
+| Promedios | `feature/averages/AveragesScreen.kt` |
+| Promedios · Curso · Meta automática | `feature/averages/AveragesScreen.kt` y `TargetPlanning.kt` |
+| Mapa AR | `feature/tools/CampusMapScreen.kt` |
+| Consultor | `feature/tools/ConsultantScreen.kt` |
+| Calendario | `feature/calendar/CalendarRoute.kt` |
+| Agregar evento | `feature/agenda/PersonalItemEditor.kt` |
+| Ajustes | `feature/settings/SettingsScreen.kt` |
+
+Las primitivas compartidas viven en `designsystem/DesktopUi.kt` y `DeskIcons.kt`; las pantallas consumen roles de `LocalGlassPalette` y no redefinen radios ni tipografía. El swatch de color seleccionado de la colección de paletas no es una pantalla: se representa en Ajustes como selector de paleta, todavía sin temas alternativos aplicables.
+
+Los límites de datos se muestran explícitamente y no se rellenan con valores simulados: el desglose Teoría/Laboratorio de asistencia no existe en el dominio; Intranet no publica el historial semanal ni permite marcar asistencia; las evaluaciones se aproximan con la primera tarea pendiente; el recordatorio del editor de agenda no se persiste; y las fuentes Universidad, Comunidades, idioma y paletas alternativas permanecen deshabilitadas con su estado visible. La meta por curso se calcula y se conserva solo durante la sesión.
 
 ## Comprobaciones
 
