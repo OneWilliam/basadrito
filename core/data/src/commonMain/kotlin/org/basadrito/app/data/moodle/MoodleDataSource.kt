@@ -23,8 +23,9 @@ class MoodleDataSource(
 
     suspend fun login(username: String, password: String): Result<MoodleSession> = apiCall {
         val token = atStep(MoodleLoginStep.TOKEN) {
-            api.getToken(username, password).getOrThrow().token?.takeIf { it.isNotBlank() }
-                ?: error("Moodle rechazó las credenciales.")
+            val response = api.getToken(username, password).getOrThrow()
+            response.token?.takeIf { it.isNotBlank() }
+                ?: throw MoodleTokenRejected(response.errorCode, response.error != null)
         }
         val site = atStep(MoodleLoginStep.SITE_INFO) {
             api.getSiteInfo(token).getOrThrow().also {
