@@ -15,15 +15,21 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.jetbrains.JBR
 import com.jetbrains.WindowDecorations
+import java.awt.AWTEvent
 import java.awt.Color
 import java.awt.Dimension
+import java.awt.Toolkit
+import java.awt.event.AWTEventListener
+import java.awt.event.MouseEvent
+import javax.swing.SwingUtilities
 import org.basadrito.app.designsystem.LocalWindowControlsInset
+import org.basadrito.app.designsystem.LocalWindowCaptionHeight
 
 fun main() = application {
     val dependencies = remember { DesktopAppDependencies() }
     val notifications = remember { DesktopSystemNotifications() }
     var windowVisible by remember { mutableStateOf(true) }
-    val windowState = rememberWindowState(width = 1200.dp, height = 675.dp)
+    val windowState = rememberWindowState(width = 1360.dp, height = 900.dp)
     val icon = remember { BitmapPainter(loadImageBitmap(requireNotNull(object {}.javaClass.getResourceAsStream("/basadrito.png")))) }
     val trayAvailable = remember { notifications.start({ windowVisible = true }, { exitApplication() }) }
     val decorations = remember {
@@ -36,6 +42,7 @@ fun main() = application {
     val titleBar = remember(decorations) { decorations?.let(::createDesktopTitleBar) }
     var darkAppearance by remember { mutableStateOf(false) }
     var windowControlsInset by remember { mutableStateOf(0.dp) }
+    var windowCaptionHeight by remember { mutableStateOf(0.dp) }
     SideEffect { titleBar?.putProperty("controls.dark", darkAppearance) }
     DisposableEffect(dependencies) { onDispose { notifications.close(); dependencies.close() } }
     Window(
@@ -51,10 +58,30 @@ fun main() = application {
             if (decorations != null && titleBar != null) {
                 decorations.setCustomTitleBar(window, titleBar)
                 windowControlsInset = titleBar.rightInset.dp
+                windowCaptionHeight = titleBar.height.dp
             }
             onDispose { if (decorations != null) decorations.setCustomTitleBar(window, null) }
         }
-        CompositionLocalProvider(LocalWindowControlsInset provides windowControlsInset) {
+        // Compose dibuja también sobre la franja de botones nativos; hay que devolverle
+        // el hit-test de arrastre a JBR mientras el puntero está en esa franja.
+        DisposableEffect(window, titleBar) {
+            val bar = titleBar ?: return@DisposableEffect onDispose { }
+            val toolkit = Toolkit.getDefaultToolkit()
+            val listener = AWTEventListener { event ->
+                if (event is MouseEvent && event.id != MouseEvent.MOUSE_EXITED && event.id != MouseEvent.MOUSE_WHEEL) {
+                    val source = event.component
+                    if (source != null && SwingUtilities.isDescendingFrom(source, window)) {
+                        val point = SwingUtilities.convertPoint(source, event.point, window)
+                        bar.forceHitTest(point.y > bar.height)
+                    }
+                }
+            }
+            toolkit.addAWTEventListener(listener,
+                AWTEvent.MOUSE_EVENT_MASK or AWTEvent.MOUSE_MOTION_EVENT_MASK)
+            onDispose { toolkit.removeAWTEventListener(listener) }
+        }
+        CompositionLocalProvider(LocalWindowControlsInset provides windowControlsInset,
+            LocalWindowCaptionHeight provides windowCaptionHeight) {
             App(dependencies.container, onDarkChanged = { darkAppearance = it },
                 saveCourseFile = dependencies.courseFiles::save,
                 openCourseFile = dependencies.courseFiles::open,

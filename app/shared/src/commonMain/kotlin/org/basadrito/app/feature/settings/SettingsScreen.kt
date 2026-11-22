@@ -1,7 +1,13 @@
 package org.basadrito.app.feature.settings
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -13,13 +19,44 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import org.basadrito.app.designsystem.*
 import org.basadrito.app.domain.auth.AccessMode
-import org.basadrito.app.domain.auth.PortalAccess
 import org.basadrito.app.domain.auth.AccountIdentity
+import org.basadrito.app.domain.auth.PortalAccess
+
+/** Secciones del menú de ajustes; las no disponibles solo anuncian su estado. */
+private enum class SettingsSection(val label: String, val available: Boolean) {
+    APPEARANCE("Apariencia", true),
+    NOTIFICATIONS("Notificaciones", true),
+    ACCOUNTS("Cuentas vinculadas", true),
+    DATA("Datos y caché", true),
+    PRIVACY("Privacidad y seguridad", false),
+    ABOUT("Acerca de Basadrito", false),
+}
+
+private const val AppearanceSubtitle = "Tema, color de acento e idioma"
+private const val PalettePending = "La paleta de acento estará disponible más adelante."
+private const val LanguagePending = "Por ahora la aplicación solo está disponible en español."
+private const val SilentHoursPending = "El horario silencioso se aplicará cuando el sistema de notificaciones lo admita."
 
 @Composable
 fun SettingsScreen(access: PortalAccess, onBack: () -> Unit, themeMode: ThemeMode,
@@ -32,33 +69,25 @@ fun SettingsScreen(access: PortalAccess, onBack: () -> Unit, themeMode: ThemeMod
     var showAccounts by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(access.accountId) { onLoadAccounts() }
-    if (showAccounts) AlertDialog(onDismissRequest = { showAccounts = false }, title = { Text("Cambiar de cuenta") },
-        text = { Column {
-            Text("Para abrir otra cuenta tendrás que volver a iniciar sesión.")
-            accounts.filter { it.id != access.accountId }.forEach { account ->
-                TextButton(onClick = { showAccounts = false; onSwitchAccount(account.universityCode.value) }) { Text(account.universityCode.value) }
-            }
-            TextButton(onClick = { showAccounts = false; onSwitchAccount("") }) { Text("Usar otra cuenta") }
-        } }, confirmButton = { TextButton({ showAccounts = false }) { Text("Cancelar") } })
-    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Borrar datos de esta cuenta") },
-        text = { Text("Se eliminarán los cursos, la agenda y los archivos descargados de esta cuenta en el dispositivo.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; onDeleteAccount() }, enabled = !accountOperationInProgress) { Text("Borrar datos") } },
-        dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancelar") } })
-    if (showAppearance) AlertDialog(onDismissRequest = { showAppearance = false },
-        title = { Text("Apariencia") }, confirmButton = { TextButton({ showAppearance = false }) { Text("Listo") } },
-        text = {
-            Column(Modifier.selectableGroup()) {
-                ThemeMode.entries.forEach { mode ->
-                    Row(Modifier.fillMaxWidth().selectable(themeMode == mode, role = Role.RadioButton,
-                        onClick = { onThemeChange(mode); showAppearance = false }).padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = themeMode == mode, onClick = null)
-                        Text(mode.label, Modifier.padding(start = 12.dp))
-                    }
-                }
-            }
-        })
+    if (showAccounts) AccountSwitchDialog(access, accounts, { showAccounts = false }, onSwitchAccount)
+    if (confirmDelete) DeleteDataDialog(accountOperationInProgress, onDeleteAccount) { confirmDelete = false }
+    if (showAppearance) AppearanceDialog(themeMode, onThemeChange) { showAppearance = false }
     val scroll = rememberScrollState()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    if (maxWidth >= 840.dp) {
+        SettingsDesktop(
+            access = access,
+            accounts = accounts,
+            themeMode = themeMode,
+            onThemeChange = onThemeChange,
+            onAccounts = { showAccounts = true },
+            onDelete = { confirmDelete = true },
+            onReconnect = onReconnect,
+            onSignOut = onSignOut,
+            accountsError = accountsError,
+            accountOperationInProgress = accountOperationInProgress,
+        )
+    } else {
     FeatureScreen("Ajustes", onBack, scrolled = scroll.value > 0) {
       Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
         Box(Modifier.fillMaxWidth().heightIn(min = 208.dp)) {
@@ -110,7 +139,717 @@ fun SettingsScreen(access: PortalAccess, onBack: () -> Unit, themeMode: ThemeMod
         }
       }
     }
+    }
+    }
 }
+
+/* ------------------------------- Diálogos ------------------------------- */
+
+@Composable
+private fun AccountSwitchDialog(
+    access: PortalAccess,
+    accounts: List<AccountIdentity>,
+    onDismiss: () -> Unit,
+    onSwitchAccount: (String) -> Unit,
+) {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Cambiar de cuenta") },
+        text = { Column {
+            Text("Para abrir otra cuenta tendrás que volver a iniciar sesión.")
+            accounts.filter { it.id != access.accountId }.forEach { account ->
+                TextButton(onClick = { onDismiss(); onSwitchAccount(account.universityCode.value) }) { Text(account.universityCode.value) }
+            }
+            TextButton(onClick = { onDismiss(); onSwitchAccount("") }) { Text("Usar otra cuenta") }
+        } }, confirmButton = { TextButton(onDismiss) { Text("Cancelar") } })
+}
+
+@Composable
+private fun DeleteDataDialog(enabled: Boolean, onDeleteAccount: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Borrar datos de esta cuenta") },
+        text = { Text("Se eliminarán los cursos, la agenda y los archivos descargados de esta cuenta en el dispositivo.") },
+        confirmButton = { TextButton(onClick = { onDismiss(); onDeleteAccount() }, enabled = enabled) { Text("Borrar datos") } },
+        dismissButton = { TextButton(onDismiss) { Text("Cancelar") } })
+}
+
+@Composable
+private fun AppearanceDialog(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss,
+        title = { Text("Apariencia") }, confirmButton = { TextButton(onDismiss) { Text("Listo") } },
+        text = {
+            Column(Modifier.selectableGroup()) {
+                ThemeMode.entries.forEach { mode ->
+                    Row(Modifier.fillMaxWidth().selectable(themeMode == mode, role = Role.RadioButton,
+                        onClick = { onThemeChange(mode); onDismiss() }).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = themeMode == mode, onClick = null)
+                        Text(mode.label, Modifier.padding(start = 12.dp))
+                    }
+                }
+            }
+        })
+}
+
+/* ------------------------------ Escritorio ------------------------------ */
+
+@Composable
+private fun SettingsDesktop(
+    access: PortalAccess,
+    accounts: List<AccountIdentity>,
+    themeMode: ThemeMode,
+    onThemeChange: (ThemeMode) -> Unit,
+    onAccounts: () -> Unit,
+    onDelete: () -> Unit,
+    onReconnect: () -> Unit,
+    onSignOut: () -> Unit,
+    accountsError: String?,
+    accountOperationInProgress: Boolean,
+) {
+    val scope = rememberCoroutineScope()
+    var selected by remember { mutableStateOf(SettingsSection.APPEARANCE) }
+    var unavailable by remember { mutableStateOf<SettingsSection?>(null) }
+    val appearanceCard = remember { BringIntoViewRequester() }
+    val notificationsCard = remember { BringIntoViewRequester() }
+    val accountsCard = remember { BringIntoViewRequester() }
+    val dataCard = remember { BringIntoViewRequester() }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val panelWidth = if (maxWidth < 1080.dp) 264.dp else 296.dp
+        Column(Modifier.fillMaxSize()) {
+            DesktopPageHeader(
+                title = "Ajustes",
+                subtitle = "Personaliza tu experiencia en Basadrito",
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                ProfilePanel(
+                    access = access,
+                    accounts = accounts,
+                    selected = selected,
+                    unavailable = unavailable,
+                    onSection = { section ->
+                        if (section.available) {
+                            selected = section
+                            unavailable = null
+                            scope.launch {
+                                val target = when (section) {
+                                    SettingsSection.APPEARANCE -> appearanceCard
+                                    SettingsSection.NOTIFICATIONS -> notificationsCard
+                                    SettingsSection.ACCOUNTS -> accountsCard
+                                    SettingsSection.DATA -> dataCard
+                                    else -> null
+                                }
+                                target?.bringIntoView()
+                            }
+                        } else {
+                            unavailable = section
+                        }
+                    },
+                    onSignOut = onSignOut,
+                    modifier = Modifier.width(panelWidth).fillMaxHeight(),
+                )
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Box(Modifier.fillMaxWidth().bringIntoViewRequester(appearanceCard)) {
+                        AppearanceCard(themeMode, onThemeChange)
+                    }
+                    Box(Modifier.fillMaxWidth().bringIntoViewRequester(notificationsCard)) {
+                        NotificationsCard()
+                    }
+                    Box(Modifier.fillMaxWidth().bringIntoViewRequester(accountsCard)) {
+                        LinkedAccountsCard(access, accountOperationInProgress, onReconnect, onAccounts)
+                    }
+                    Box(Modifier.fillMaxWidth().bringIntoViewRequester(dataCard)) {
+                        DataCard(access, accountsError, accountOperationInProgress, onReconnect, onDelete)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfilePanel(
+    access: PortalAccess,
+    accounts: List<AccountIdentity>,
+    selected: SettingsSection,
+    unavailable: SettingsSection?,
+    onSection: (SettingsSection) -> Unit,
+    onSignOut: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalGlassPalette.current
+    val initials = remember(access.student.fullName) {
+        access.student.fullName.trim().split(Regex("\\s+")).filter(String::isNotBlank)
+            .take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString("")
+    }
+    val universityCode = remember(accounts, access.accountId) {
+        accounts.firstOrNull { it.id == access.accountId }?.universityCode?.value
+    }
+    GlassPanel(modifier, radius = 28.dp) {
+        Column(Modifier.fillMaxSize().padding(22.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(
+                    Modifier.size(56.dp).clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(palette.indigo, palette.accent))),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(initials.ifBlank { "B" }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(access.student.fullName, color = palette.strong, fontSize = 15.sp, lineHeight = 20.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(access.student.username, color = palette.muted, fontSize = 11.sp, lineHeight = 15.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier.clip(RoundedCornerShape(50)).background(palette.card)
+                    .border(BorderStroke(1.dp, palette.cardBorder), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text("UNJBG", color = palette.faint, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium)
+            }
+            if (universityCode != null) {
+                Spacer(Modifier.height(6.dp))
+                Text("Código universitario $universityCode", color = palette.faint, fontSize = 10.sp, lineHeight = 14.sp)
+            }
+            Spacer(Modifier.height(14.dp))
+            DesktopDivider()
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Spacer(Modifier.height(8.dp))
+                SettingsSection.entries.forEach { section ->
+                    SettingsMenuOption(
+                        section = section,
+                        selected = selected == section,
+                        onClick = { onSection(section) },
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (unavailable != null) {
+                Text("${unavailable.label} · En preparación", color = palette.faint, fontSize = 10.sp, lineHeight = 14.sp)
+                Spacer(Modifier.height(8.dp))
+            }
+            DesktopDivider()
+            Spacer(Modifier.height(12.dp))
+            GlassPill(
+                Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onSignOut),
+                height = 42.dp,
+                color = palette.accentSoft,
+                borderColor = Color.Transparent,
+            ) {
+                Spacer(Modifier.weight(1f))
+                LogoutIcon(Modifier.size(17.dp), palette.accent)
+                Spacer(Modifier.width(8.dp))
+                Text("Cerrar sesión", color = palette.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("Basadrito v1.0 · Producto I", Modifier.fillMaxWidth(), color = palette.faint,
+                fontSize = 10.sp, lineHeight = 13.sp, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun SettingsMenuOption(section: SettingsSection, selected: Boolean, onClick: () -> Unit) {
+    val palette = LocalGlassPalette.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(13.dp))
+            .background(if (selected) palette.accentSoft else Color.Transparent)
+            .selectable(selected = selected, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SettingsMenuIcon(section, if (selected) palette.accent else palette.muted)
+        Text(section.label, color = if (selected) palette.accent else palette.strong, fontSize = 13.sp,
+            lineHeight = 17.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun SettingsMenuIcon(section: SettingsSection, tint: Color) {
+    when (section) {
+        SettingsSection.APPEARANCE -> PaletteIcon(Modifier.size(18.dp), tint)
+        SettingsSection.NOTIFICATIONS -> DeskIcon(DeskIconKind.BELL, Modifier.size(18.dp), tint)
+        SettingsSection.ACCOUNTS -> LinkIcon(Modifier.size(18.dp), tint)
+        SettingsSection.DATA -> DeskIcon(DeskIconKind.LAYERS, Modifier.size(18.dp), tint)
+        SettingsSection.PRIVACY -> DeskIcon(DeskIconKind.LOCK, Modifier.size(18.dp), tint)
+        SettingsSection.ABOUT -> DeskIcon(DeskIconKind.HELP, Modifier.size(18.dp), tint)
+    }
+}
+
+/* ------------------------------- Tarjetas ------------------------------- */
+
+@Composable
+private fun AppearanceCard(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
+    val palette = LocalGlassPalette.current
+    var palettePending by rememberSaveable { mutableStateOf(false) }
+    var languagePending by rememberSaveable { mutableStateOf(false) }
+    DesktopCard(Modifier.fillMaxWidth(), radius = 24.dp, padding = 22.dp,
+        color = palette.panel, borderColor = palette.panelBorder) {
+        SettingsCardHeader("Apariencia", AppearanceSubtitle) { tint -> SunIcon(Modifier.size(19.dp), tint) }
+        Spacer(Modifier.height(14.dp))
+        DesktopDivider()
+        SettingsRowLayout("Tema", "Claro, oscuro o según el sistema") {
+            ThemeSegmented(themeMode, onThemeChange)
+        }
+        DesktopDivider()
+        SettingsRowLayout("Paleta de colores", "Elige el color de acento de la app") {
+            PalettePicker { palettePending = true; languagePending = false }
+        }
+        if (palettePending) SettingsNote(PalettePending)
+        DesktopDivider()
+        SettingsRowLayout("Idioma", "Idioma de la aplicación") {
+            LanguageChip { languagePending = true; palettePending = false }
+        }
+        if (languagePending) SettingsNote(LanguagePending)
+    }
+}
+
+@Composable
+private fun NotificationsCard() {
+    val palette = LocalGlassPalette.current
+    var pushAlerts by rememberSaveable { mutableStateOf(true) }
+    val silentHours by rememberSaveable { mutableStateOf("22:00 – 07:00") }
+    var attendanceReminder by rememberSaveable { mutableStateOf(true) }
+    var schedulePending by rememberSaveable { mutableStateOf(false) }
+    DesktopCard(Modifier.fillMaxWidth(), radius = 24.dp, padding = 22.dp,
+        color = palette.panel, borderColor = palette.panelBorder) {
+        SettingsCardHeader("Notificaciones", "Alertas push programables") { tint -> DeskIcon(DeskIconKind.BELL, Modifier.size(19.dp), tint) }
+        Spacer(Modifier.height(14.dp))
+        DesktopDivider()
+        SettingsRowLayout("Alertas push", "Tareas, asistencia y calendario") {
+            GlassSwitch(pushAlerts, onCheckedChange = { pushAlerts = it })
+        }
+        DesktopDivider()
+        SettingsRowLayout("Horario silencioso", "Cuándo no recibir alertas") {
+            val shape = RoundedCornerShape(50)
+            Row(
+                Modifier.height(34.dp).clip(shape).background(palette.card)
+                    .border(BorderStroke(1.dp, palette.cardBorder), shape)
+                    .clickable(role = Role.Button, onClick = { schedulePending = true })
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                ClockIcon(Modifier.size(15.dp), palette.muted)
+                Text(silentHours, color = palette.muted, fontSize = 12.sp, lineHeight = 16.sp)
+                DeskIcon(DeskIconKind.CHEVRON_RIGHT, Modifier.size(12.dp), palette.faint)
+            }
+        }
+        SettingsNote(SilentHoursPending, muted = !schedulePending)
+        DesktopDivider()
+        SettingsRowLayout("Recordatorio de asistencia", "Pregunta «¿Asististe hoy?» al terminar tu clase") {
+            GlassSwitch(attendanceReminder, onCheckedChange = { attendanceReminder = it })
+        }
+        Spacer(Modifier.height(10.dp))
+        SettingsNote("Las alertas solo se envían mientras la sesión está activa en este dispositivo. " +
+            "Estas preferencias aún no se guardan entre sesiones.", muted = true)
+    }
+}
+
+@Composable
+private fun LinkedAccountsCard(
+    access: PortalAccess,
+    accountOperationInProgress: Boolean,
+    onReconnect: () -> Unit,
+    onAccounts: () -> Unit,
+) {
+    val palette = LocalGlassPalette.current
+    val online = access.mode != AccessMode.LOCAL_ONLY
+    val moodleConnected = online
+    val intranetConnected = online && access.intranetAvailable
+    val canSync = online && !accountOperationInProgress
+    DesktopCard(Modifier.fillMaxWidth(), radius = 24.dp, padding = 22.dp,
+        color = palette.panel, borderColor = palette.panelBorder) {
+        SettingsCardHeader("Cuentas vinculadas", "Moodle e Intranet se sincronizan por separado") { tint ->
+            LinkIcon(Modifier.size(19.dp), tint)
+        }
+        Spacer(Modifier.height(14.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth < 720.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AccountTile("Moodle (Aula Virtual)", DeskIconKind.BOOK, moodleConnected, canSync, onReconnect)
+                    AccountTile("Intranet UNJBG", DeskIconKind.USER, intranetConnected, canSync, onReconnect)
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AccountTile("Moodle (Aula Virtual)", DeskIconKind.BOOK, moodleConnected, canSync, onReconnect,
+                        Modifier.weight(1f))
+                    AccountTile("Intranet UNJBG", DeskIconKind.USER, intranetConnected, canSync, onReconnect,
+                        Modifier.weight(1f))
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        DesktopDivider()
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Cuentas en este dispositivo", color = palette.strong, fontSize = 12.sp, lineHeight = 16.sp,
+                    fontWeight = FontWeight.Medium)
+                Text(access.student.username, color = palette.faint, fontSize = 10.sp, lineHeight = 14.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            DesktopOutlinePill(
+                label = "Cambiar de cuenta",
+                onClick = onAccounts,
+                enabled = !accountOperationInProgress,
+                leading = { DeskIcon(DeskIconKind.USERS, Modifier.size(14.dp), palette.muted) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AccountTile(
+    title: String,
+    icon: DeskIconKind,
+    connected: Boolean,
+    canSync: Boolean,
+    onSync: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalGlassPalette.current
+    GlassCard(modifier, radius = 18.dp, color = palette.card, borderColor = palette.cardBorder) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(palette.accentSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                DeskIcon(icon, Modifier.size(20.dp), palette.accent)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, color = palette.strong, fontSize = 12.sp, lineHeight = 16.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(if (connected) palette.info else palette.warning))
+                    Text(if (connected) "Conectado" else "Sin conexión",
+                        color = palette.muted, fontSize = 10.sp, lineHeight = 13.sp)
+                }
+            }
+            DesktopOutlinePill(
+                label = "Sincronizar",
+                onClick = onSync,
+                enabled = canSync,
+                leading = { RefreshIcon(Modifier.size(14.dp), if (canSync) palette.muted else palette.faint) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DataCard(
+    access: PortalAccess,
+    accountsError: String?,
+    accountOperationInProgress: Boolean,
+    onReconnect: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val palette = LocalGlassPalette.current
+    DesktopCard(Modifier.fillMaxWidth(), radius = 24.dp, padding = 22.dp,
+        color = palette.panel, borderColor = palette.panelBorder) {
+        SettingsCardHeader("Datos y caché", "Almacenamiento local de esta cuenta") { tint ->
+            DeskIcon(DeskIconKind.LAYERS, Modifier.size(19.dp), tint)
+        }
+        Spacer(Modifier.height(14.dp))
+        DesktopDivider()
+        Spacer(Modifier.height(12.dp))
+        Text(
+            if (access.mode == AccessMode.LOCAL_ONLY) "Lectura local sin conexión. El acceso a los portales aún no se ha comprobado."
+            else if (access.sessionRemembered) "Tu acceso está guardado en este dispositivo."
+            else "No se pudo guardar el acceso. Tendrás que iniciar sesión al volver a abrir la app.",
+            color = palette.strong, fontSize = 13.sp, lineHeight = 19.sp,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text("Al cerrar sesión se conserva lo descargado de esta cuenta, bloqueado hasta que vuelvas a identificarte.",
+            color = palette.faint, fontSize = 11.sp, lineHeight = 16.sp)
+        accountsError?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = palette.warning, fontSize = 11.sp, lineHeight = 16.sp)
+        }
+        Spacer(Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (access.mode == AccessMode.LOCAL_ONLY) {
+                DesktopOutlinePill(
+                    label = "Comprobar conexión",
+                    onClick = onReconnect,
+                    leading = { RefreshIcon(Modifier.size(14.dp), palette.muted) },
+                )
+            }
+            GlassPill(
+                Modifier.clickable(enabled = !accountOperationInProgress, role = Role.Button, onClick = onDelete),
+                height = 38.dp,
+                color = palette.warningSoft,
+                borderColor = Color.Transparent,
+            ) {
+                DeskIcon(DeskIconKind.ALERT, Modifier.size(14.dp), palette.warning)
+                Spacer(Modifier.width(7.dp))
+                Text("Borrar datos de esta cuenta", color = palette.warning, fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
+/* ---------------------------- Piezas internas ---------------------------- */
+
+@Composable
+private fun SettingsCardHeader(
+    title: String,
+    subtitle: String,
+    icon: @Composable (Color) -> Unit,
+) {
+    val palette = LocalGlassPalette.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(
+            Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(palette.accentSoft),
+            contentAlignment = Alignment.Center,
+        ) { icon(palette.accent) }
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(title, color = palette.strong, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = palette.faint, fontSize = 11.sp, lineHeight = 15.sp)
+        }
+    }
+}
+
+@Composable
+private fun SettingsRowLayout(
+    title: String,
+    subtitle: String,
+    control: @Composable () -> Unit,
+) {
+    val palette = LocalGlassPalette.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = palette.strong, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = palette.faint, fontSize = 11.sp, lineHeight = 15.sp)
+        }
+        control()
+    }
+}
+
+@Composable
+private fun ThemeSegmented(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
+    val palette = LocalGlassPalette.current
+    val shape = RoundedCornerShape(50)
+    val options = listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)
+    Row(
+        Modifier.height(38.dp).clip(shape).background(palette.card)
+            .border(BorderStroke(1.dp, palette.cardBorder), shape)
+            .padding(4.dp).selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        options.forEach { mode ->
+            val selected = themeMode == mode
+            Row(
+                Modifier.height(30.dp).clip(shape)
+                    .background(if (selected) palette.panel else Color.Transparent)
+                    .border(BorderStroke(1.dp, if (selected) palette.cardBorder else Color.Transparent), shape)
+                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onThemeChange(mode) })
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                when (mode) {
+                    ThemeMode.LIGHT -> SunIcon(Modifier.size(14.dp), if (selected) palette.strong else palette.muted)
+                    ThemeMode.DARK -> MoonIcon(Modifier.size(14.dp), if (selected) palette.strong else palette.muted)
+                    ThemeMode.SYSTEM -> MonitorIcon(Modifier.size(14.dp), if (selected) palette.strong else palette.muted)
+                }
+                Text(themeLabel(mode), color = if (selected) palette.strong else palette.muted, fontSize = 12.sp,
+                    lineHeight = 16.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+            }
+        }
+    }
+}
+
+private fun themeLabel(mode: ThemeMode): String = when (mode) {
+    ThemeMode.LIGHT -> "Claro"
+    ThemeMode.DARK -> "Oscuro"
+    ThemeMode.SYSTEM -> "Sistema"
+}
+
+@Composable
+private fun PalettePicker(onUnavailable: () -> Unit) {
+    val active = LocalGlassPalette.current.accent
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PaletteSwatch(active, selected = true, description = "Paleta de color actual", onClick = {})
+        PaletteAlternatives.forEach { color ->
+            PaletteSwatch(color, selected = false, description = "Paleta adicional no disponible", onClick = onUnavailable)
+        }
+    }
+}
+
+private val PaletteAlternatives = listOf(
+    Color(0xFF6C4BE0),
+    Color(0xFF3D6BE5),
+    Color(0xFF22B573),
+    Color(0xFFE9B21C),
+)
+
+@Composable
+private fun PaletteSwatch(color: Color, selected: Boolean, description: String, onClick: () -> Unit) {
+    val palette = LocalGlassPalette.current
+    Box(
+        Modifier.size(32.dp).clip(CircleShape)
+            .border(BorderStroke(2.dp, if (selected) palette.strong else Color.Transparent), CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(24.dp).clip(CircleShape).background(color))
+    }
+}
+
+@Composable
+private fun LanguageChip(onClick: () -> Unit) {
+    val palette = LocalGlassPalette.current
+    val shape = RoundedCornerShape(50)
+    Row(
+        Modifier.height(34.dp).clip(shape).background(palette.card)
+            .border(BorderStroke(1.dp, palette.cardBorder), shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "Idioma: Español" }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        GlobeIcon(Modifier.size(15.dp), palette.faint)
+        Text("Español", color = palette.faint, fontSize = 12.sp, lineHeight = 16.sp)
+        ChevronGlyph(Modifier.size(12.dp), palette.faint)
+    }
+}
+
+@Composable
+private fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val palette = LocalGlassPalette.current
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = palette.accent,
+            checkedBorderColor = Color.Transparent,
+            uncheckedThumbColor = palette.muted,
+            uncheckedTrackColor = palette.track,
+            uncheckedBorderColor = palette.cardBorder,
+        ),
+    )
+}
+
+@Composable
+private fun SettingsNote(text: String, muted: Boolean = false) {
+    val palette = LocalGlassPalette.current
+    Text(text, Modifier.fillMaxWidth().padding(top = 4.dp),
+        color = if (muted) palette.faint else palette.accent, fontSize = 11.sp, lineHeight = 15.sp)
+}
+
+/* ------------------------------ Iconos propios ------------------------------ */
+
+@Composable
+private fun PaletteIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.current.strong) {
+    Canvas(modifier) {
+        val stroke = 1.5.dp.toPx()
+        drawCircle(color, size.minDimension * 0.38f, style = Stroke(stroke))
+        val dot = size.minDimension * 0.055f
+        drawCircle(color, dot, Offset(size.width * 0.36f, size.height * 0.36f))
+        drawCircle(color, dot, Offset(size.width * 0.61f, size.height * 0.34f))
+        drawCircle(color, dot, Offset(size.width * 0.58f, size.height * 0.60f))
+        drawCircle(color, dot, Offset(size.width * 0.36f, size.height * 0.60f))
+    }
+}
+
+@Composable
+private fun LinkIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.current.strong) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round)
+        rotate(degrees = -40f) {
+            drawRoundRect(color, Offset(w * 0.10f, h * 0.42f), Size(w * 0.34f, h * 0.17f),
+                CornerRadius(w * 0.085f), style = stroke)
+            drawRoundRect(color, Offset(w * 0.56f, h * 0.42f), Size(w * 0.34f, h * 0.17f),
+                CornerRadius(w * 0.085f), style = stroke)
+        }
+    }
+}
+
+@Composable
+private fun MonitorIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.current.strong) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round)
+        drawRoundRect(color, Offset(w * 0.15f, h * 0.22f), Size(w * 0.70f, h * 0.48f),
+            CornerRadius(w * 0.08f), style = stroke)
+        drawLine(color, Offset(w * 0.50f, h * 0.70f), Offset(w * 0.50f, h * 0.82f), 1.5.dp.toPx(),
+            cap = StrokeCap.Round)
+        drawLine(color, Offset(w * 0.34f, h * 0.84f), Offset(w * 0.66f, h * 0.84f), 1.5.dp.toPx(),
+            cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun GlobeIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.current.strong) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round)
+        drawCircle(color, size.minDimension * 0.36f, style = stroke)
+        drawLine(color, Offset(w * 0.14f, h * 0.50f), Offset(w * 0.86f, h * 0.50f), 1.5.dp.toPx(),
+            cap = StrokeCap.Round)
+        drawOval(color, topLeft = Offset(w * 0.31f, h * 0.14f), size = Size(w * 0.38f, h * 0.72f), style = stroke)
+    }
+}
+
+@Composable
+private fun RefreshIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.current.strong) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = 1.5.dp.toPx()
+        drawArc(color, startAngle = -60f, sweepAngle = 280f, useCenter = false,
+            style = Stroke(stroke, cap = StrokeCap.Round))
+        drawPath(Path().apply {
+            moveTo(w * 0.58f, h * 0.10f)
+            lineTo(w * 0.84f, h * 0.22f)
+            lineTo(w * 0.68f, h * 0.40f)
+        }, color, style = Stroke(stroke, cap = StrokeCap.Round))
+    }
+}
+
+@Composable
+private fun ChevronGlyph(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.current.faint) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.24f, h * 0.38f)
+                lineTo(w * 0.50f, h * 0.64f)
+                lineTo(w * 0.76f, h * 0.38f)
+            },
+            color,
+            style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round),
+        )
+    }
+}
+
+/* -------------------------------- Móvil -------------------------------- */
 
 @Composable
 private fun LinkedAccount(title: String, connected: Boolean) {

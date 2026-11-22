@@ -27,6 +27,7 @@ import org.basadrito.app.feature.dashboard.DashboardViewModel
 import org.basadrito.app.feature.dashboard.CourseDetailRoute
 import org.basadrito.app.designsystem.NotificationCenter
 import org.basadrito.app.designsystem.LocalNotificationCenter
+import org.basadrito.app.designsystem.LocalDarkAppearance
 import org.basadrito.app.designsystem.HomeNotice
 import org.basadrito.app.feature.dashboard.HomeNotifications
 import org.basadrito.app.feature.dashboard.homeNotices
@@ -35,10 +36,15 @@ import org.basadrito.app.designsystem.ThemeMode
 import org.basadrito.app.feature.dashboard.HomeRoute
 import org.basadrito.app.feature.calendar.CalendarRoute
 import org.basadrito.app.feature.calendar.CalendarViewModel
+import org.basadrito.app.feature.averages.AveragesScreen
+import org.basadrito.app.feature.averages.CourseTargetScreen
+import org.basadrito.app.feature.tools.CampusMapScreen
+import org.basadrito.app.feature.tools.ConsultantScreen
+import org.basadrito.app.feature.tools.ToolsScreen
 import org.basadrito.app.notifications.SystemNotifications
 import org.basadrito.app.notifications.ReminderDelivery
 
-// Explicit serializers also work on non-JVM targets, where route reflection is unavailable.
+// Los serializadores explícitos también funcionan en destinos que no son JVM, sin reflexión de rutas.
 private val routeConfiguration = SavedStateConfiguration {
     serializersModule = SerializersModule {
         polymorphic(NavKey::class) {
@@ -47,6 +53,11 @@ private val routeConfiguration = SavedStateConfiguration {
             subclass(AppDestination.CourseDetail::class, AppDestination.CourseDetail.serializer())
             subclass(AppDestination.Settings::class, AppDestination.Settings.serializer())
             subclass(AppDestination.Calendar::class, AppDestination.Calendar.serializer())
+            subclass(AppDestination.Tools::class, AppDestination.Tools.serializer())
+            subclass(AppDestination.Averages::class, AppDestination.Averages.serializer())
+            subclass(AppDestination.CourseTarget::class, AppDestination.CourseTarget.serializer())
+            subclass(AppDestination.CampusMap::class, AppDestination.CampusMap.serializer())
+            subclass(AppDestination.Consultant::class, AppDestination.Consultant.serializer())
         }
     }
 }
@@ -130,9 +141,22 @@ private fun AcademicNavigation(access: PortalAccess, authState: AuthUiState, cre
         }
     }
     CompositionLocalProvider(LocalNotificationCenter provides notifications) {
+    val darkAppearance = LocalDarkAppearance.current
     if (notifications.open) HomeNotifications(notifications.notices, notifications.read,
         { notifications.read = it }, { notifications.open = false })
-    MainNavigationScaffold(navigator.current, navigator::select) {
+    MainNavigationScaffold(navigator.current, navigator::select,
+        onProfile = { navigator.select(MainSection.SETTINGS) },
+        onSearch = { navigator.select(MainSection.COURSES) },
+        onThemeToggle = { onThemeChange(if (darkAppearance) ThemeMode.LIGHT else ThemeMode.DARK) },
+        onThemeSelected = { dark -> onThemeChange(if (dark) ThemeMode.DARK else ThemeMode.LIGHT) },
+        onSignOut = {
+            navigator.reset()
+            onSignOut()
+        },
+        profileName = access.student.fullName.trim(),
+        profileInitials = access.student.fullName.trim().split(Regex("\\s+")).filter(String::isNotBlank)
+            .take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString(""),
+    ) {
         NavDisplay(
             backStack = backStack,
             onBack = navigator::back,
@@ -145,9 +169,50 @@ private fun AcademicNavigation(access: PortalAccess, authState: AuthUiState, cre
                     onCourses = { navigator.select(MainSection.COURSES) }, onCalendar = { navigator.select(MainSection.CALENDAR) }) }
                 entry<AppDestination.Courses> { DashboardRoute(access, createDashboardViewModel, navigator::back, navigator::openCourse) }
                 entry<AppDestination.CourseDetail> { destination ->
-                    CourseDetailRoute(destination.courseId, createDashboardViewModel, navigator::back, access.accountId.value, saveCourseFile, openCourseFile, discardCourseFile, selectAssignmentFile)
+                    CourseDetailRoute(destination.courseId, createDashboardViewModel, navigator::back, access.accountId.value,
+                        saveCourseFile, openCourseFile, discardCourseFile, selectAssignmentFile,
+                        onSimulate = { courseId -> navigator.open(AppDestination.CourseTarget(courseId)) })
                 }
                 entry<AppDestination.Calendar> { CalendarRoute(createCalendarViewModel, navigator::back) }
+                entry<AppDestination.Tools> {
+                    val grades by notificationModel.grades.collectAsStateWithLifecycle()
+                    LaunchedEffect(courseState.courses, courseState.updatedAtMillis) {
+                        if (courseState.courses.isNotEmpty()) notificationModel.loadGrades(courseState.courses)
+                    }
+                    ToolsScreen(courseState.courses, academic, grades, now,
+                        onAverages = { navigator.open(AppDestination.Averages) },
+                        onMap = { navigator.open(AppDestination.CampusMap) },
+                        onConsultant = { navigator.open(AppDestination.Consultant) },
+                        onCourses = { navigator.select(MainSection.COURSES) },
+                        onCalendar = { navigator.select(MainSection.CALENDAR) },
+                        onCourse = navigator::openCourse)
+                }
+                entry<AppDestination.Averages> {
+                    val grades by notificationModel.grades.collectAsStateWithLifecycle()
+                    LaunchedEffect(courseState.courses, courseState.updatedAtMillis) {
+                        if (courseState.courses.isNotEmpty()) notificationModel.loadGrades(courseState.courses)
+                    }
+                    AveragesScreen(courseState.courses, grades, navigator::back,
+                        onCourseTarget = { courseId -> navigator.open(AppDestination.CourseTarget(courseId)) })
+                }
+                entry<AppDestination.CourseTarget> { destination ->
+                    val grades by notificationModel.grades.collectAsStateWithLifecycle()
+                    LaunchedEffect(courseState.courses, courseState.updatedAtMillis) {
+                        if (courseState.courses.isNotEmpty()) notificationModel.loadGrades(courseState.courses)
+                    }
+                    CourseTargetScreen(destination.courseId, courseState.courses, grades, navigator::back,
+                        onOpenCourse = navigator::openCourse)
+                }
+                entry<AppDestination.CampusMap> {
+                    CampusMapScreen(courseState.courses, academic, now, navigator::back)
+                }
+                entry<AppDestination.Consultant> {
+                    val grades by notificationModel.grades.collectAsStateWithLifecycle()
+                    LaunchedEffect(courseState.courses, courseState.updatedAtMillis) {
+                        if (courseState.courses.isNotEmpty()) notificationModel.loadGrades(courseState.courses)
+                    }
+                    ConsultantScreen(courseState.courses, academic, grades, now, navigator::back)
+                }
                 entry<AppDestination.Settings> {
                     SettingsScreen(access, navigator::back, themeMode, onThemeChange, onReconnect,
                         accounts = authState.localAccounts, accountsError = authState.accountsError,

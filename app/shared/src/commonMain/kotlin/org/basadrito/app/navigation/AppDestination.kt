@@ -11,13 +11,18 @@ sealed interface AppDestination : NavKey {
     @Serializable data class CourseDetail(val courseId: Int) : AppDestination
     @Serializable data object Settings : AppDestination
     @Serializable data object Calendar : AppDestination
+    @Serializable data object Tools : AppDestination
+    @Serializable data object Averages : AppDestination
+    @Serializable data class CourseTarget(val courseId: Int) : AppDestination
+    @Serializable data object CampusMap : AppDestination
+    @Serializable data object Consultant : AppDestination
 }
 
 /** A future sidebar can consume these same sections without changing the stack. */
 internal enum class MainSection(val label: String, val destination: AppDestination?) {
     HOME("Inicio", AppDestination.Home),
     COURSES("Cursos", AppDestination.Courses),
-    TOOLS("Herramientas", null),
+    TOOLS("Herramientas", AppDestination.Tools),
     CALENDAR("Calendario", AppDestination.Calendar),
     SETTINGS("Ajustes", AppDestination.Settings),
 }

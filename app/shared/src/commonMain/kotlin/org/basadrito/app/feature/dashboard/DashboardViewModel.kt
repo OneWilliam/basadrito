@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.basadrito.app.domain.courses.CoursesRepository
 import org.basadrito.app.domain.courses.CourseSnapshot
+import org.basadrito.app.domain.courses.CourseSummary
 import org.basadrito.app.domain.courses.CourseCacheWarning
 import org.basadrito.app.domain.courses.CoursesStorageException
 import org.basadrito.app.domain.courses.CourseFailure
@@ -49,6 +50,31 @@ class DashboardViewModel(
     }
     suspend fun acknowledgeNewTask(accountId: String, taskId: Int): Result<Unit> = academic.acknowledgeNewTask(accountId, taskId)
     suspend fun courseGrades(period: String) = academic.courseGrades(period)
+    /** Notas del período para el resumen de escritorio; `null` mientras no se consultaron. */
+    private val mutableGrades = MutableStateFlow<Result<List<CourseGradeDetail>>?>(null)
+    val grades = mutableGrades.asStateFlow()
+    private var gradesPeriod: String? = null
+    private var gradesRequest: Job? = null
+    fun loadGrades(courses: List<CourseSummary>) {
+        if (cleared) return
+        // Varias inscripciones de períodos distintos no permiten un promedio único.
+        val period = courses.mapNotNull(::coursePeriod).distinct().singleOrNull() ?: run {
+            if (gradesPeriod != null) { gradesPeriod = null; mutableGrades.value = null }
+            return
+        }
+        if (period == gradesPeriod && mutableGrades.value?.isSuccess == true) return
+        if (period != gradesPeriod) {
+            gradesPeriod = period
+            mutableGrades.value = null
+        }
+        // Un cambio de período reemplaza la consulta anterior en lugar de ignorarla.
+        gradesRequest?.cancel()
+        gradesRequest = operationScope.launch {
+            try { mutableGrades.value = courseGrades(period) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { report(DiagnosticOperation.ACADEMIC_REFRESH, error); mutableGrades.value = Result.failure(error) }
+        }
+    }
     suspend fun courseContents(courseId: Int) = academic.courseContents(courseId)
     suspend fun streamSyllabus(studentSectionId: String, syllabusTeacherId: String, write: DownloadConsumer) = academic.streamSyllabus(studentSectionId, syllabusTeacherId, write)
     suspend fun streamCourseFile(courseId: Int, file: CourseFile, write: DownloadConsumer) = academic.streamCourseFile(courseId, file, write)
@@ -147,6 +173,7 @@ class DashboardViewModel(
     override fun onCleared() {
         cleared = true
         operation?.cancel()
+        gradesRequest?.cancel()
         observation.cancel()
         academicObservation.cancel()
         academicRefresh?.cancel()

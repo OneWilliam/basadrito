@@ -31,7 +31,7 @@ private val LightColorScheme = lightColorScheme(
     onErrorContainer = BasadritoColors.error,
 )
 
-// Figma Colores / Light and Dark. Individual screens consume roles, not raw swatches.
+// Colección Colores / Light and Dark. Las pantallas consumen roles, no hex directos.
 val DarkColorScheme = darkColorScheme(
     primary = Color.White, onPrimary = Color(0xFF0A0A0B),
     background = Color(0xFF111113), onBackground = Color(0xFFF7F7F8),
@@ -45,7 +45,7 @@ val DarkColorScheme = darkColorScheme(
 
 val LocalDarkAppearance = staticCompositionLocalOf { false }
 
-/** Special roles for the light inputs shown in the dark login mockup. */
+/** Special roles for the light inputs shown in the dark login diseño. */
 object LoginColors {
     val fieldText = Color(0xFF141416)
     val fieldSurface = Color(0xFFF7F3F2)
@@ -60,7 +60,7 @@ fun BasadritoTheme(mode: ThemeMode = ThemeMode.SYSTEM, onDarkChanged: (Boolean) 
         ThemeMode.LIGHT -> false
     }
     SideEffect { onDarkChanged(dark) }
-    CompositionLocalProvider(LocalDarkAppearance provides dark) {
+    CompositionLocalProvider(LocalDarkAppearance provides dark, LocalGlassPalette provides if (dark) DarkGlass else LightGlass) {
         MaterialTheme(colorScheme = if (dark) DarkColorScheme else LightColorScheme, typography = basadritoTypography(), content = content)
     }
 }

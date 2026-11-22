@@ -81,7 +81,7 @@ fun FeatureHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String?
             IconButton(onClick = { onNotifications?.invoke() }, enabled = onNotifications != null,
                 modifier = Modifier.size(44.dp).background(button, CircleShape).semantics {
                     contentDescription = if (onNotifications != null) "Notificaciones" else "Notificaciones, próximamente" }) {
-                // A native outline avoids a remote image dependency or a fictitious unread count.
+                // Un contorno nativo evita depender de una imagen remota o un contador ficticio.
                 Canvas(Modifier.size(22.dp)) {
                     val w = size.width; val h = size.height
                     val bell = Path().apply {

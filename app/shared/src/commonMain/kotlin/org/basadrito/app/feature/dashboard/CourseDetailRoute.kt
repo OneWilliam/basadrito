@@ -39,7 +39,8 @@ fun CourseDetailRoute(courseId: Int, createViewModel: () -> DashboardViewModel, 
     accountId: String = "", saveCourseFile: CourseFileSaver? = null,
     openCourseFile: (suspend (String, Int, DownloadedCourseFile) -> Unit)? = null,
     discardCourseFile: (suspend (String, Int, DownloadedCourseFile) -> Unit)? = null,
-    selectAssignmentFile: (suspend () -> AssignmentUploadFile?)? = null) {
+    selectAssignmentFile: (suspend () -> AssignmentUploadFile?)? = null,
+    onSimulate: (Int) -> Unit = {}) {
     val model: DashboardViewModel = viewModel { createViewModel() }
     val state by model.state.collectAsStateWithLifecycle()
     val academic by model.academicState.collectAsStateWithLifecycle()
@@ -87,7 +88,8 @@ fun CourseDetailRoute(courseId: Int, createViewModel: () -> DashboardViewModel, 
                 center?.publish("course-link:${course.id}", listOf(HomeNotice("course-link:${course.id}", "No se pudo abrir el contenido", "Comprueba que haya una aplicación compatible e inténtalo de nuevo.", false)))
             },
             onSyllabus = { grade -> files.download("silabo.pdf", "application/pdf") { write -> model.streamSyllabus(grade.studentSectionId, grade.syllabusTeacherId, write) } },
-            onFile = { file -> files.download(file.name, file.mimeType) { write -> model.streamCourseFile(course.id, file, write) } })
+            onFile = { file -> files.download(file.name, file.mimeType) { write -> model.streamCourseFile(course.id, file, write) } },
+            onSimulate = onSimulate)
     }
 }
 
@@ -99,7 +101,8 @@ internal fun CourseDetailScreen(course: CourseSummary, courses: List<CourseSumma
     savedFiles: List<DownloadedCourseFile> = emptyList(), onOpenSaved: (DownloadedCourseFile) -> Unit = {},
     canPrepareAssignment: Boolean = false, onPrepareAssignment: (AcademicTask) -> Unit = {},
     onContentOpenFailure: (Throwable) -> Unit = {},
-    onSyllabus: (CourseGradeDetail) -> Unit = {}, onFile: (org.basadrito.app.domain.academic.CourseFile) -> Unit = {}) {
+    onSyllabus: (CourseGradeDetail) -> Unit = {}, onFile: (org.basadrito.app.domain.academic.CourseFile) -> Unit = {},
+    onSimulate: (Int) -> Unit = {}) {
     var tab by rememberSaveable(course.id) { mutableIntStateOf(0) }
     var simulateAbsence by rememberSaveable(course.id) { mutableStateOf(false) }
     val scroll = rememberScrollState()
@@ -113,6 +116,11 @@ internal fun CourseDetailScreen(course: CourseSummary, courses: List<CourseSumma
     val classes = remember(course, courses, academic.classes) {
         matchingCourseClasses(course, courses, academic.classes).orEmpty()
     }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    if (maxWidth >= 840.dp) {
+        CourseDetailDesktop(course, courses, academic, onBack, tasksPartial, grades, contents, canDownload, savedFiles,
+            onOpenSaved, canPrepareAssignment, onPrepareAssignment, onContentOpenFailure, onSyllabus, onFile, onSimulate)
+    } else {
     FeatureScreen(courseDisplayName(course.name), onBack, scrolled = scrolled) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().heightIn(min = 168.dp)) {
@@ -248,6 +256,8 @@ internal fun CourseDetailScreen(course: CourseSummary, courses: List<CourseSumma
                 }
             }
         }
+    }
+    }
     }
 }
 

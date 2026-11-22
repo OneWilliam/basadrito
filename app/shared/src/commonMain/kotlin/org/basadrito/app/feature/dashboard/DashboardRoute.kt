@@ -17,7 +17,12 @@ fun DashboardRoute(
     val model: DashboardViewModel = viewModel { createViewModel() }
     val state by model.state.collectAsStateWithLifecycle()
     val academic by model.academicState.collectAsStateWithLifecycle()
+    val grades by model.grades.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(state.courses, state.updatedAtMillis) {
+        if (state.courses.isNotEmpty()) model.loadGrades(state.courses)
+    }
     DashboardScreen(state.courses, state.isLoading, state.errorMessage, { model.loadCourses() },
         sessionRemembered = access.sessionRemembered, onBack = onBack, snapshotState = state,
-        localOnly = access.mode == org.basadrito.app.domain.auth.AccessMode.LOCAL_ONLY, academic = academic, onCourse = onCourse)
+        localOnly = access.mode == org.basadrito.app.domain.auth.AccessMode.LOCAL_ONLY, academic = academic,
+        grades = grades, onCourse = onCourse)
 }

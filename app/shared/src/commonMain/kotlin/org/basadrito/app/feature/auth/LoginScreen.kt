@@ -25,7 +25,7 @@ import basadrito.app.shared.generated.resources.*
 import org.basadrito.app.designsystem.*
 import org.jetbrains.compose.resources.painterResource
 
-/** Frame 373:518: se conserva el formulario real de Moodle e Intranet. */
+/** Se conserva el formulario real de Moodle e Intranet. */
 @Composable
 fun LoginScreen(
     state: AuthUiState,
@@ -119,7 +119,7 @@ private fun DesktopLogin(state: AuthUiState, onUsernameChange: (String) -> Unit,
 
 @Composable
 private fun LoginHero() {
-    // Figma incluye 44 px de barra de estado: la aplicación usa los insets reales del sistema.
+    // El diseño incluye 44 px de barra de estado: la aplicación usa los insets reales del sistema.
     Box(Modifier.fillMaxWidth().height(293.dp).clipToBounds()) {
         if (LocalDarkAppearance.current) {
             Box(Modifier.offset(x = (-70).dp, y = (-24).dp).size(240.dp).background(Color.White.copy(alpha = .04f), CircleShape))

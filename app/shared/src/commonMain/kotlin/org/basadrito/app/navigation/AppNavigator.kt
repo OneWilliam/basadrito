@@ -26,6 +26,11 @@ internal class AppNavigator(private val backStack: MutableList<NavKey>) {
         if (current != destination) backStack.add(destination)
     }
 
+    /** Destinos de herramienta que no tienen entrada en el riel. */
+    fun open(destination: AppDestination) {
+        if (current != destination) backStack.add(destination)
+    }
+
     fun reset() {
         backStack.clear()
         backStack.add(AppDestination.Home)

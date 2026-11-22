@@ -1,0 +1,87 @@
+package org.basadrito.app.feature.dashboard
+
+import org.basadrito.app.domain.academic.CourseAttendance
+import org.basadrito.app.domain.academic.CourseGradeDetail
+import org.basadrito.app.domain.academic.CourseGradeUnit
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class AcademicMetricsTest {
+    private fun unit(name: String, total: String) = CourseGradeUnit(name, total, "-", 0, "-", 0, "-", 0)
+
+    private fun course(name: String, credits: String, final: String?, units: List<CourseGradeUnit> = emptyList()) =
+        CourseGradeDetail(name, "A", credits, "", units, final)
+
+    @Test fun gradeValuesAcceptCommaAndRejectMissingData() {
+        assertEquals(14.82, gradeValue("14,82"))
+        assertEquals(14.82, gradeValue(" 14.82 "))
+        assertNull(gradeValue("-"))
+        assertNull(gradeValue(""))
+        assertNull(gradeValue(null))
+        assertNull(gradeValue("no disponible"))
+    }
+
+    @Test fun weightedAverageUsesCreditsAndOnlyReportedGrades() {
+        val grades = listOf(
+            course("Álgebra", "4", "16"),
+            course("Física", "2", "10"),
+            course("Química", "5", null),
+        )
+        val average = weightedAverage(grades)
+        assertEquals(14.0, average.value)
+        assertEquals(2, average.gradedCourses)
+        assertEquals(3, average.totalCourses)
+    }
+
+    @Test fun weightedAverageWithoutGradesIsNull() {
+        val average = weightedAverage(listOf(course("Álgebra", "4", null)))
+        assertNull(average.value)
+        assertEquals(0, average.gradedCourses)
+        assertEquals(1, average.totalCourses)
+    }
+
+    @Test fun weightedAverageIgnoresInvalidCredits() {
+        assertNull(weightedAverage(listOf(course("Álgebra", "-", "15"))).value)
+        assertNull(weightedAverage(listOf(course("Álgebra", "0", "15"))).value)
+    }
+
+    @Test fun unitPerformanceKeepsFirstTwoUnitsPerCourse() {
+        val grades = listOf(
+            course("Álgebra", "4", "15", listOf(unit("UNIDAD 1", "12,5"), unit("UNIDAD 2", "17"))),
+            course("Física", "2", "10", listOf(unit("PARCIAL 1", "8"))),
+            course("Química", "5", null),
+        )
+        val rows = unitPerformance(grades)
+        assertEquals(3, rows.size)
+        assertEquals(12.5, rows[0].u1)
+        assertEquals(17.0, rows[0].u2)
+        assertEquals(8.0, rows[1].u1)
+        assertNull(rows[1].u2)
+        assertNull(rows[2].u1)
+    }
+
+    @Test fun attendanceSummariesReflectAbsences() {
+        val rows = attendanceSummaries(listOf(CourseAttendance("2026-II BASE DE DATOS", 7, 10)))
+        assertEquals(1, rows.size)
+        assertEquals(3, rows[0].absences)
+        assertEquals(70.0, rows[0].percentage)
+        assertNull(attendanceSummaries(null).firstOrNull())
+        // Una fila sin clases dictadas no inventa porcentaje.
+        assertNull(attendanceSummaries(listOf(CourseAttendance("Curso", 0, 0))).single().percentage)
+    }
+
+    @Test fun decimalTextKeepsCommaAndRounds() {
+        assertEquals("65,45", decimalText(65.4545))
+        assertEquals("14,8", decimalText(14.7999))
+        assertEquals("70", decimalText(70.0, 0))
+        assertEquals("144", wholeText(144.0))
+        assertEquals("144,5", wholeText(144.5))
+    }
+
+    @Test fun shortCourseLabelUsesTheMeaningfulWord() {
+        assertEquals("Álgebra", shortCourseLabel("Álgebra Lineal"))
+        assertTrue(shortCourseLabel("").isNotBlank())
+    }
+}

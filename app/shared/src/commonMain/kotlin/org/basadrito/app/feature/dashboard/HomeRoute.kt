@@ -37,64 +37,53 @@ fun HomeRoute(access: PortalAccess, createViewModel: () -> DashboardViewModel, o
     val model: DashboardViewModel = viewModel { createViewModel() }
     val state by model.state.collectAsStateWithLifecycle()
     val academic by model.academicState.collectAsStateWithLifecycle()
+    val grades by model.grades.collectAsStateWithLifecycle()
     val scroll = rememberScrollState()
     val carousel = rememberLazyListState()
-    // Observe only the header transition, not every pixel of scroll in this scope.
+    // Observa solo el cambio de cabecera, no cada píxel del scroll.
     val scrolled by remember { derivedStateOf { scroll.value > 0 } }
     val carouselPage by remember { derivedStateOf { carousel.firstVisibleItemIndex / 2 } }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var now by remember { mutableStateOf(Clock.System.now()) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); now = Clock.System.now() } }
-    val name = access.student.fullName.trim().substringBefore(' ').lowercase().replaceFirstChar { it.uppercase() }
+    val name = access.student.fullName.trim().substringBefore(' ').lowercase()
+        .replaceFirstChar { it.uppercase() }.ifBlank { "estudiante" }
     val ordered = remember(state.courses, academic.snapshot.classes, now) {
         state.courses.sortedBy { nextClass(it, state.courses, academic.snapshot.classes, now)
             ?.let { row -> civilClassInstant(row.startIso)?.epochSeconds } ?: Long.MAX_VALUE }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
     if (maxWidth >= 840.dp) {
-        FeatureScreen("Inicio", home = true, background = Color.Transparent) {
-            Column(Modifier.fillMaxSize().verticalScroll(scroll)
-                .padding(start = 24.dp, end = 24.dp, top = 90.dp, bottom = 24.dp)) {
-            Text("Hola, $name", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-            Text(institutionDateLabel(institutionDate(now.epochSeconds)), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(20.dp))
-            Row(Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.Top) {
-                Surface(Modifier.weight(1.25f), shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Dashboard académico", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        DesktopAcademicOverview(academic, state.courses, now)
-                        ExpandedAcademicOverview(academic, state.courses, now, onCourses, onCalendar, showCredits = false)
-                        AcademicDataStatus(state, access.mode == AccessMode.LOCAL_ONLY)
-                        if (access.mode != AccessMode.LOCAL_ONLY)
-                            TextButton({ model.loadCourses() }, enabled = !state.isLoading && !academic.isRefreshing) { Text("Actualizar datos") }
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("Cursos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                TextButton(onCourses) { Text("Ver cursos") }
-                            }
-                            if (ordered.isEmpty()) Text("No hay cursos disponibles.", style = MaterialTheme.typography.bodySmall)
-                            else LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                items(ordered, key = { it.id }) { course -> HomeCourseCard(course, state.courses, academic.snapshot, now, onCourses) }
-                            }
-                        }
-                    }
-                    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CompactPendingTasks(academic, state.courses, now)
-                            PersonalTasks(model)
-                        }
+        LaunchedEffect(state.courses, state.updatedAtMillis, academic.isRefreshing) {
+            if (!academic.isRefreshing) model.loadGrades(state.courses)
+        }
+        val palette = LocalGlassPalette.current
+        Column(Modifier.fillMaxSize()) {
+            if (state.errorMessage != null || state.refreshFailed || access.mode == AccessMode.LOCAL_ONLY) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        state.errorMessage ?: if (access.mode == AccessMode.LOCAL_ONLY) "Sin conexión · lectura local de esta cuenta"
+                        else "No se pudo actualizar · mostrando datos guardados",
+                        Modifier.weight(1f), color = if (access.mode == AccessMode.LOCAL_ONLY) palette.muted else palette.warning,
+                        fontSize = 12.sp,
+                    )
+                    if (access.mode != AccessMode.LOCAL_ONLY) TextButton({ model.loadCourses() }, enabled = !state.isLoading) {
+                        Text("Reintentar", color = palette.muted, fontSize = 12.sp)
                     }
                 }
             }
-            }
+            HomeDesktop(
+                modifier = Modifier.weight(1f),
+                name = name,
+                feed = academic,
+                courses = state.courses,
+                grades = grades,
+                now = now,
+                onCourses = onCourses,
+                onCalendar = onCalendar,
+                onRefresh = { model.loadCourses() },
+                canRefresh = access.mode != AccessMode.LOCAL_ONLY,
+            )
         }
     } else {
     FeatureScreen("Hola, $name", subtitle = institutionDateLabel(institutionDate(now.epochSeconds)),

@@ -77,7 +77,7 @@ import kotlin.math.roundToInt
 internal fun academicWeek(courses: List<CourseSummary>, now: Long): Pair<Int, Int>? {
     val names = courses.map { Regex("^(\\d{2})-(I{1,2})\\s").find(it.name.trim())?.let { match ->
         "20${match.groupValues[1]}-${match.groupValues[2]}" } }.distinct()
-    // Never pick the first enrollment's period when multiple periods are present.
+    // No se elige el período de la primera matrícula cuando hay varios.
     if (names.size > 1) return null
     val term = InstitutionalAcademicCalendar.terms.singleOrNull { it.id == names.singleOrNull() }
     return if (term != null) term.weekOn(org.basadrito.app.domain.calendar.institutionDate(now)) else courseWeek(courses, now)

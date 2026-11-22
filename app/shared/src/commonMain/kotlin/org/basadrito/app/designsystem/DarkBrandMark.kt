@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 
-/** Figma 565:2338: rounded square, angular fill and tassel drawn with native primitives. */
+/** Marca oscura: cuadrado redondeado, relleno angular y borla dibujados con primitivas nativas. */
 @Composable
 fun DarkBrandMark(modifier: Modifier = Modifier) {
     Canvas(modifier) {
