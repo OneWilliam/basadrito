@@ -71,12 +71,14 @@ internal fun CampusMapScreen(
     val nearby = places.filter { it.name != active?.name }.take(3)
 
     Column(Modifier.fillMaxSize()) {
-        DesktopOutlinePill(
-            label = "Más herramientas",
-            onClick = onBack,
-            leading = { DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(13.dp), palette.muted) },
-        )
-        Spacer(Modifier.height(10.dp))
+        if (!LocalShellBackAvailable.current) {
+            DesktopOutlinePill(
+                label = "Más herramientas",
+                onClick = onBack,
+                leading = { DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(13.dp), palette.muted) },
+            )
+            Spacer(Modifier.height(10.dp))
+        }
         DesktopPageHeader(
             title = "Mapa AR del campus",
             subtitle = "Ubica aulas, laboratorios y servicios de la UNJBG. La realidad aumentada se abre desde tu celular.",
@@ -206,7 +208,7 @@ private fun SelectedPlaceCard(place: CampusPlace?, now: Instant) {
 
 @Composable
 private fun AugmentedRealityCard() {
-    DesktopGradientCard {
+    DesktopAccentCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             QrCode(Modifier.size(112.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {

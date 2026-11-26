@@ -102,7 +102,7 @@ private fun DrawScope.drawDeskIcon(kind: DeskIconKind, color: Color) {
         DeskIconKind.SETTINGS -> {
             drawCircle(color, w * .16f, center, style = Stroke(stroke))
             repeat(6) { index ->
-                val angle = Math.PI / 3 * index
+                val angle = kotlin.math.PI / 3 * index
                 val cx = center.x + kotlin.math.cos(angle).toFloat() * w * .32f
                 val cy = center.y + kotlin.math.sin(angle).toFloat() * h * .32f
                 drawCircle(color, w * .055f, Offset(cx, cy))

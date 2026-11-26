@@ -23,7 +23,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -61,6 +60,7 @@ private const val SilentHoursPending = "El horario silencioso se aplicará cuand
 @Composable
 fun SettingsScreen(access: PortalAccess, onBack: () -> Unit, themeMode: ThemeMode,
     onThemeChange: (ThemeMode) -> Unit, onReconnect: () -> Unit,
+    backgroundGradient: Boolean = false, onBackgroundGradientChange: (Boolean) -> Unit = {},
     accounts: List<AccountIdentity> = emptyList(), accountsError: String? = null,
     accountOperationInProgress: Boolean = false, onLoadAccounts: () -> Unit = {},
     onSwitchAccount: (String) -> Unit = {}, onDeleteAccount: () -> Unit = {}, onSignOut: () -> Unit) {
@@ -71,7 +71,7 @@ fun SettingsScreen(access: PortalAccess, onBack: () -> Unit, themeMode: ThemeMod
     LaunchedEffect(access.accountId) { onLoadAccounts() }
     if (showAccounts) AccountSwitchDialog(access, accounts, { showAccounts = false }, onSwitchAccount)
     if (confirmDelete) DeleteDataDialog(accountOperationInProgress, onDeleteAccount) { confirmDelete = false }
-    if (showAppearance) AppearanceDialog(themeMode, onThemeChange) { showAppearance = false }
+    if (showAppearance) AppearanceDialog(themeMode, onThemeChange, backgroundGradient, onBackgroundGradientChange) { showAppearance = false }
     val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
     if (maxWidth >= 840.dp) {
@@ -80,6 +80,8 @@ fun SettingsScreen(access: PortalAccess, onBack: () -> Unit, themeMode: ThemeMod
             accounts = accounts,
             themeMode = themeMode,
             onThemeChange = onThemeChange,
+            backgroundGradient = backgroundGradient,
+            onBackgroundGradientChange = onBackgroundGradientChange,
             onAccounts = { showAccounts = true },
             onDelete = { confirmDelete = true },
             onReconnect = onReconnect,
@@ -171,7 +173,13 @@ private fun DeleteDataDialog(enabled: Boolean, onDeleteAccount: () -> Unit, onDi
 }
 
 @Composable
-private fun AppearanceDialog(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit, onDismiss: () -> Unit) {
+private fun AppearanceDialog(
+    themeMode: ThemeMode,
+    onThemeChange: (ThemeMode) -> Unit,
+    backgroundGradient: Boolean,
+    onBackgroundGradientChange: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
     AlertDialog(onDismissRequest = onDismiss,
         title = { Text("Apariencia") }, confirmButton = { TextButton(onDismiss) { Text("Listo") } },
         text = {
@@ -183,6 +191,15 @@ private fun AppearanceDialog(themeMode: ThemeMode, onThemeChange: (ThemeMode) ->
                         RadioButton(selected = themeMode == mode, onClick = null)
                         Text(mode.label, Modifier.padding(start = 12.dp))
                     }
+                }
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Fondo degradado")
+                        Text("Malla de color detrás de la interfaz",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = backgroundGradient, onCheckedChange = onBackgroundGradientChange)
                 }
             }
         })
@@ -196,6 +213,8 @@ private fun SettingsDesktop(
     accounts: List<AccountIdentity>,
     themeMode: ThemeMode,
     onThemeChange: (ThemeMode) -> Unit,
+    backgroundGradient: Boolean,
+    onBackgroundGradientChange: (Boolean) -> Unit,
     onAccounts: () -> Unit,
     onDelete: () -> Unit,
     onReconnect: () -> Unit,
@@ -251,7 +270,7 @@ private fun SettingsDesktop(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Box(Modifier.fillMaxWidth().bringIntoViewRequester(appearanceCard)) {
-                        AppearanceCard(themeMode, onThemeChange)
+                        AppearanceCard(themeMode, onThemeChange, backgroundGradient, onBackgroundGradientChange)
                     }
                     Box(Modifier.fillMaxWidth().bringIntoViewRequester(notificationsCard)) {
                         NotificationsCard()
@@ -291,8 +310,7 @@ private fun ProfilePanel(
         Column(Modifier.fillMaxSize().padding(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(
-                    Modifier.size(56.dp).clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(palette.indigo, palette.accent))),
+                    Modifier.size(56.dp).clip(CircleShape).background(palette.indigo),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(initials.ifBlank { "B" }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -389,7 +407,12 @@ private fun SettingsMenuIcon(section: SettingsSection, tint: Color) {
 /* ------------------------------- Tarjetas ------------------------------- */
 
 @Composable
-private fun AppearanceCard(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
+private fun AppearanceCard(
+    themeMode: ThemeMode,
+    onThemeChange: (ThemeMode) -> Unit,
+    backgroundGradient: Boolean,
+    onBackgroundGradientChange: (Boolean) -> Unit,
+) {
     val palette = LocalGlassPalette.current
     var palettePending by rememberSaveable { mutableStateOf(false) }
     var languagePending by rememberSaveable { mutableStateOf(false) }
@@ -400,6 +423,10 @@ private fun AppearanceCard(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> U
         DesktopDivider()
         SettingsRowLayout("Tema", "Claro, oscuro o según el sistema") {
             ThemeSegmented(themeMode, onThemeChange)
+        }
+        DesktopDivider()
+        SettingsRowLayout("Fondo degradado", "Malla de color detrás de la interfaz") {
+            GlassSwitch(backgroundGradient, onCheckedChange = onBackgroundGradientChange)
         }
         DesktopDivider()
         SettingsRowLayout("Paleta de colores", "Elige el color de acento de la app") {

@@ -33,6 +33,7 @@ fun App(
     val auth: AuthViewModel = viewModel { container.createAuthViewModel() }
     val state by auth.state.collectAsStateWithLifecycle()
     val themeMode by container.appearance.mode.collectAsStateWithLifecycle()
+    val backgroundGradient by container.appearance.backgroundGradient.collectAsStateWithLifecycle()
     BasadritoTheme(themeMode, onDarkChanged) {
         if (onboardingStep != OnboardingViewModel.COMPLETE) {
             OnboardingScreen(onboardingStep, onboarding::next, onboarding::back)
@@ -64,6 +65,8 @@ fun App(
             onSignOut = { systemNotifications?.clear(); auth.signOut() },
             themeMode = themeMode,
             onThemeChange = container.appearance::setMode,
+            backgroundGradient = backgroundGradient,
+            onBackgroundGradientChange = container.appearance::setBackgroundGradient,
             onReconnect = { auth.restoreSession() },
             createCalendarViewModel = container::createCalendarViewModel,
             saveCourseFile = saveCourseFile,

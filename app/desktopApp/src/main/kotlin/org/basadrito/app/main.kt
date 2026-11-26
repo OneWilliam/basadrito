@@ -24,6 +24,8 @@ import java.awt.event.MouseEvent
 import javax.swing.SwingUtilities
 import org.basadrito.app.designsystem.LocalWindowControlsInset
 import org.basadrito.app.designsystem.LocalWindowCaptionHeight
+import org.basadrito.app.designsystem.LocalWindowHitTestState
+import org.basadrito.app.designsystem.WindowHitTestState
 
 fun main() = application {
     val dependencies = remember { DesktopAppDependencies() }
@@ -40,6 +42,7 @@ fun main() = application {
         }
     }
     val titleBar = remember(decorations) { decorations?.let(::createDesktopTitleBar) }
+    val hitTestState = remember { WindowHitTestState() }
     var darkAppearance by remember { mutableStateOf(false) }
     var windowControlsInset by remember { mutableStateOf(0.dp) }
     var windowCaptionHeight by remember { mutableStateOf(0.dp) }
@@ -62,9 +65,10 @@ fun main() = application {
             }
             onDispose { if (decorations != null) decorations.setCustomTitleBar(window, null) }
         }
-        // Compose dibuja también sobre la franja de botones nativos; hay que devolverle
-        // el hit-test de arrastre a JBR mientras el puntero está en esa franja.
-        DisposableEffect(window, titleBar) {
+        SideEffect { window.background = if (darkAppearance) Color(0x0C0C0C) else Color(0xF4F1F1) }
+        // Compose dibuja también sobre la franja de botones nativos. JBR conserva el arrastre
+        // en el resto de la barra y cede el hit-test a Compose solo sobre los controles propios.
+        DisposableEffect(window, titleBar, hitTestState) {
             val bar = titleBar ?: return@DisposableEffect onDispose { }
             val toolkit = Toolkit.getDefaultToolkit()
             val listener = AWTEventListener { event ->
@@ -72,16 +76,26 @@ fun main() = application {
                     val source = event.component
                     if (source != null && SwingUtilities.isDescendingFrom(source, window)) {
                         val point = SwingUtilities.convertPoint(source, event.point, window)
-                        bar.forceHitTest(point.y > bar.height)
+                        val inCaption = point.y <= bar.height
+                        val controlsStart = window.width - bar.rightInset
+                        val overHeaderControls = inCaption && point.x < controlsStart &&
+                            hitTestState.isInteractive(point.x.toFloat())
+                        // JBR evalúa el hit-test por evento: hay que refrescarlo en cada uno.
+                        // Fuera de la franja el contenido recibe todo; dentro solo los botones propios.
+                        bar.forceHitTest(!inCaption || overHeaderControls)
                     }
                 }
             }
             toolkit.addAWTEventListener(listener,
                 AWTEvent.MOUSE_EVENT_MASK or AWTEvent.MOUSE_MOTION_EVENT_MASK)
-            onDispose { toolkit.removeAWTEventListener(listener) }
+            onDispose {
+                toolkit.removeAWTEventListener(listener)
+                bar.forceHitTest(false)
+            }
         }
         CompositionLocalProvider(LocalWindowControlsInset provides windowControlsInset,
-            LocalWindowCaptionHeight provides windowCaptionHeight) {
+            LocalWindowCaptionHeight provides windowCaptionHeight,
+            LocalWindowHitTestState provides hitTestState) {
             App(dependencies.container, onDarkChanged = { darkAppearance = it },
                 saveCourseFile = dependencies.courseFiles::save,
                 openCourseFile = dependencies.courseFiles::open,
@@ -94,7 +108,7 @@ fun main() = application {
 
 internal fun createDesktopTitleBar(decorations: WindowDecorations): WindowDecorations.CustomTitleBar =
     decorations.createCustomTitleBar().apply {
-        height = 40f
+        height = 88f
         putProperty("controls.visible", true)
         putProperty("controls.background.normal", Color(0, 0, 0, 0))
         putProperty("controls.background.inactive", Color(0, 0, 0, 0))

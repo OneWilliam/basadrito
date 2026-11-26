@@ -272,9 +272,11 @@ private fun CourseHeaderBlock(
 ) {
     val palette = LocalGlassPalette.current
     Column(Modifier.fillMaxWidth()) {
-        DesktopOutlinePill("Mis cursos", onClick = onBack,
-            leading = { DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(14.dp), color = palette.strong) })
-        Spacer(Modifier.height(10.dp))
+        if (!LocalShellBackAvailable.current) {
+            DesktopOutlinePill("Mis cursos", onClick = onBack,
+                leading = { DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(14.dp), color = palette.strong) })
+            Spacer(Modifier.height(10.dp))
+        }
         Text(courseDisplayName(course.name), color = palette.strong, fontSize = 30.sp, lineHeight = 36.sp,
             fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (subtitle.isNotBlank()) {
@@ -457,7 +459,7 @@ private fun AverageCard(average: Double?, units: List<UnitView>) {
         average != null -> "Calificación final"
         else -> "Sin notas"
     }
-    DesktopGradientCard(Modifier.fillMaxWidth()) {
+    DesktopAccentCard(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Promedio del curso", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp,
                 fontWeight = FontWeight.Medium)

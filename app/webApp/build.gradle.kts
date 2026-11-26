@@ -21,6 +21,8 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":app:shared"))
+            implementation(project(":core:domain"))
+            implementation(project(":core:data"))
 
             implementation(libs.compose.ui)
         }

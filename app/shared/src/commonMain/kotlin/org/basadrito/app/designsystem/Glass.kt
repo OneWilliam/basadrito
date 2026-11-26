@@ -13,20 +13,32 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
+import kotlin.math.roundToInt
 
 /**
  * Roles de la home de escritorio.
@@ -109,12 +121,45 @@ val LocalGlassPalette = staticCompositionLocalOf { DarkGlass }
 /** Alto de la franja de botones nativos. La UI entera nace debajo de ella. */
 val LocalWindowCaptionHeight = staticCompositionLocalOf { 0.dp }
 
-/** Malla de cuatro auras borrosas; el diseño usa feGaussianBlur y aquí se apila en radial. */
+/** Malla de cuatro auras; se cachea a baja resolución para que el resize no la rasterice a tamaño completo. */
 @Composable
-fun MeshBackdrop(modifier: Modifier = Modifier) {
+fun MeshBackdrop(modifier: Modifier = Modifier, enabled: Boolean = true) {
     val palette = LocalGlassPalette.current
     val dark = LocalDarkAppearance.current
-    Canvas(modifier) {
+    Spacer(
+        modifier.drawWithCache {
+            if (!enabled || size.width < 1f || size.height < 1f) {
+                onDrawBehind { drawRect(palette.base) }
+            } else {
+                val mesh = renderMesh(palette, dark, size)
+                onDrawBehind {
+                    drawRect(palette.base)
+                    drawImage(
+                        image = mesh,
+                        srcOffset = IntOffset.Zero,
+                        srcSize = IntSize(mesh.width, mesh.height),
+                        dstOffset = IntOffset.Zero,
+                        dstSize = IntSize(
+                            size.width.roundToInt().coerceAtLeast(1),
+                            size.height.roundToInt().coerceAtLeast(1),
+                        ),
+                        filterQuality = FilterQuality.Low,
+                    )
+                }
+            }
+        },
+    )
+}
+
+private const val MeshResolutionScale = 0.28f
+
+private fun renderMesh(palette: GlassPalette, dark: Boolean, source: Size): ImageBitmap {
+    val width = (source.width * MeshResolutionScale).roundToInt().coerceAtLeast(1)
+    val height = (source.height * MeshResolutionScale).roundToInt().coerceAtLeast(1)
+    val bitmap = ImageBitmap(width, height)
+    CanvasDrawScope().draw(
+        Density(1f), LayoutDirection.Ltr, GraphicsCanvas(bitmap), Size(width.toFloat(), height.toFloat()),
+    ) {
         drawRect(palette.base)
         val strength = if (dark) 1f else 0.72f
         val span = size.maxDimension
@@ -124,6 +169,7 @@ fun MeshBackdrop(modifier: Modifier = Modifier) {
         aura(Offset(size.width * 0.18f, size.height * 0.64f), span * 0.55f, palette.meshDeep, 0.52f * strength)
         aura(Offset(size.width * 0.78f, size.height * 0.78f), span * 0.48f, palette.meshRed, 0.30f * strength)
     }
+    return bitmap
 }
 
 /** Solo se pinta dentro del círculo: así ninguna aura deja un borde rectangular. */
@@ -176,11 +222,12 @@ fun GlassCard(
 fun GlassPill(
     modifier: Modifier = Modifier,
     height: Dp = 62.dp,
+    radius: Dp? = null,
     color: Color = LocalGlassPalette.current.pill,
     borderColor: Color = LocalGlassPalette.current.panelBorder,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(height / 2)
+    val shape = RoundedCornerShape(radius ?: (height / 2))
     Row(
         modifier.height(height).clip(shape).background(color).border(BorderStroke(1.dp, borderColor), shape)
             .padding(horizontal = 14.dp),
@@ -400,13 +447,17 @@ fun GridIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.cur
 
 /** Cuadro redondeado para el avatar generado por iniciales. */
 @Composable
-fun InitialsAvatar(initials: String, modifier: Modifier = Modifier, size: Dp = 38.dp) {
+fun InitialsAvatar(
+    initials: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 38.dp,
+    fontSize: TextUnit = 15.sp,
+) {
     val palette = LocalGlassPalette.current
     Box(
-        modifier.size(size).clip(CircleShape)
-            .background(Brush.linearGradient(listOf(palette.indigo, palette.accent))),
+        modifier.size(size).clip(CircleShape).background(palette.indigo),
         contentAlignment = Alignment.Center,
     ) {
-        Text(initials, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(initials, color = Color.White, fontSize = fontSize, fontWeight = FontWeight.Bold)
     }
 }

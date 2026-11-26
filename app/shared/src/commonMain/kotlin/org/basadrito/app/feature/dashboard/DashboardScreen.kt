@@ -597,7 +597,7 @@ private fun SemesterSummary(
     val pendingText = pending?.toString() ?: "—"
     val averageText = average.value?.let { decimalText(it) } ?: "—"
 
-    DesktopGradientCard(modifier.fillMaxWidth()) {
+    DesktopAccentCard(modifier.fillMaxWidth()) {
         if (wide) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

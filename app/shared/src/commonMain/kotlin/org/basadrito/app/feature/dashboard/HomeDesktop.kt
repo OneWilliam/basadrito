@@ -53,7 +53,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 
-private val focusGradient = listOf(Color(0xFF3D4EC4), Color(0xFF22266E))
+private val focusSolid = Color(0xFF2E3A9E)
 private val numericSuffix = Regex("([IVX]+|\\d+)")
 private val courseStopWords = setOf("de", "del", "la", "las", "el", "los", "y", "e", "en", "para")
 
@@ -741,7 +741,7 @@ private fun AverageCard(
     modifier: Modifier = Modifier,
 ) {
     val onCard = Color.White
-    DesktopGradientCard(modifier) {
+    DesktopAccentCard(modifier) {
         Text("Promedio ponderado del semestre", color = onCard.copy(alpha = 0.82f), fontSize = 10.5.sp,
             lineHeight = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         Spacer(Modifier.height(2.dp))
@@ -970,7 +970,7 @@ private fun FocusClassCard(row: AcademicClass, now: Instant) {
     val onCard = Color.White
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(Brush.linearGradient(focusGradient)).padding(14.dp),
+            .background(focusSolid).padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(

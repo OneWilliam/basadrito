@@ -39,13 +39,14 @@ import org.basadrito.app.designsystem.DesktopCard
 import org.basadrito.app.designsystem.DesktopCourseGlyph
 import org.basadrito.app.designsystem.DesktopDivider
 import org.basadrito.app.designsystem.DesktopEmpty
-import org.basadrito.app.designsystem.DesktopGradientCard
+import org.basadrito.app.designsystem.DesktopAccentCard
 import org.basadrito.app.designsystem.DesktopOutlinePill
 import org.basadrito.app.designsystem.DesktopPageHeader
 import org.basadrito.app.designsystem.DesktopPanel
 import org.basadrito.app.designsystem.DesktopPill
 import org.basadrito.app.designsystem.DesktopSectionTitle
 import org.basadrito.app.designsystem.DesktopStat
+import org.basadrito.app.designsystem.LocalShellBackAvailable
 import org.basadrito.app.designsystem.LocalDarkAppearance
 import org.basadrito.app.designsystem.LocalGlassPalette
 import org.basadrito.app.designsystem.desktopCourseAccent
@@ -147,11 +148,13 @@ private fun BreadcrumbRow(
 ) {
     val palette = LocalGlassPalette.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        DesktopOutlinePill(
-            label = backLabel,
-            onClick = onBack,
-            leading = { DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(13.dp), color = palette.strong) },
-        )
+        if (!LocalShellBackAvailable.current) {
+            DesktopOutlinePill(
+                label = backLabel,
+                onClick = onBack,
+                leading = { DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(13.dp), color = palette.strong) },
+            )
+        }
         Spacer(Modifier.weight(1f))
         trailing?.invoke(this)
     }
@@ -271,7 +274,7 @@ private fun MiniStat(modifier: Modifier, value: String, unit: String?, label: St
 @Composable
 private fun SemesterAverageCard(average: WeightedAverage) {
     val value = average.value
-    DesktopGradientCard(Modifier.fillMaxWidth()) {
+    DesktopAccentCard(Modifier.fillMaxWidth()) {
         Text("Promedio ponderado del semestre", color = Color.White.copy(alpha = 0.88f),
             fontSize = 12.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(10.dp))
@@ -1002,7 +1005,7 @@ private fun RequiredCard(
         !requirement.reachable -> 1f
         else -> (value / 20.0).toFloat()
     }
-    DesktopGradientCard(Modifier.fillMaxWidth()) {
+    DesktopAccentCard(Modifier.fillMaxWidth()) {
         Text("Nota necesaria en la $targetTitle", color = Color.White.copy(alpha = 0.88f),
             fontSize = 12.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(10.dp))

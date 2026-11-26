@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -254,17 +253,17 @@ fun DesktopEmpty(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier, color = LocalGlassPalette.current.faint, fontSize = 12.sp, lineHeight = 17.sp)
 }
 
-/** Tarjeta de color de marca: promedio, meta o resumen. */
+/** Tarjeta de color de marca: promedio, meta o resumen. Color plano, sin degradado. */
 @Composable
-fun DesktopGradientCard(
+fun DesktopAccentCard(
     modifier: Modifier = Modifier,
-    colors: List<Color> = listOf(Color(0xFFF0437A), Color(0xFF8A4BE0), Color(0xFF4A5BE8)),
+    color: Color = Color(0xFF4B4DBB),
     radius: Dp = 22.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
     Column(
-        modifier.clip(shape).background(Brush.linearGradient(colors)).padding(20.dp),
+        modifier.clip(shape).background(color).padding(20.dp),
         content = content,
     )
 }

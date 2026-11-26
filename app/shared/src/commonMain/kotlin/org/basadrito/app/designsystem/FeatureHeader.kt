@@ -9,11 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -45,18 +43,12 @@ fun FeatureScreen(title: String, onBack: (() -> Unit)? = null, subtitle: String?
 
 @Composable
 fun FeatureBackdrop(modifier: Modifier = Modifier, home: Boolean = false) {
-    val stops = if (LocalDarkAppearance.current) {
-        if (home) arrayOf(0f to Color(0xFF43171C), .54f to Color(0xFF281416), 1f to Color(0xFF171113))
-        else arrayOf(0f to Color(0xFF43171C), .30f to Color(0xFF321719), 1f to Color(0xFF171113))
+    val background = if (LocalDarkAppearance.current) {
+        if (home) Color(0xFF43171C) else Color(0xFF321719)
     } else {
-        if (home) arrayOf(0f to Color(0xFFFFDDD9), .54f to Color(0xFFFFC5BC), 1f to Color(0xFFF4A99F))
-        else arrayOf(0f to Color(0xFFFFDDD9), .30f to Color(0xFFFFC5BC), 1f to Color(0xFFF4A99F))
+        Color(0xFFFFC5BC)
     }
-    Box(modifier.clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
-        .clipToBounds().background(Brush.verticalGradient(*stops))) {
-        Box(Modifier.offset((-70).dp, 0.dp).requiredSize(210.dp).background(Color.White.copy(alpha = .16f), CircleShape))
-        Box(Modifier.align(Alignment.TopEnd).offset(60.dp, 0.dp).requiredSize(180.dp).background(Color.White.copy(alpha = .16f), CircleShape))
-    }
+    Box(modifier.clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)).background(background))
 }
 
 /** Native controls shared by Inicio, Cursos and Ajustes. */

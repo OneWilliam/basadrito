@@ -26,3 +26,17 @@ internal enum class MainSection(val label: String, val destination: AppDestinati
     CALENDAR("Calendario", AppDestination.Calendar),
     SETTINGS("Ajustes", AppDestination.Settings),
 }
+
+/** Etiqueta breve para el botón de volver de la cabecera de escritorio. */
+internal fun AppDestination.label(): String = when (this) {
+    AppDestination.Home -> "Inicio"
+    AppDestination.Courses -> "Cursos"
+    is AppDestination.CourseDetail -> "Curso"
+    AppDestination.Settings -> "Ajustes"
+    AppDestination.Calendar -> "Calendario"
+    AppDestination.Tools -> "Herramientas"
+    AppDestination.Averages -> "Promedios"
+    is AppDestination.CourseTarget -> "Meta del curso"
+    AppDestination.CampusMap -> "Mapa del campus"
+    AppDestination.Consultant -> "Consultor"
+}

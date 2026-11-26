@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,12 +20,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import basadrito.app.shared.generated.resources.*
@@ -47,21 +49,25 @@ internal fun MainNavigationScaffold(
     onSignOut: () -> Unit = {},
     profileName: String = "",
     profileInitials: String = "",
+    onBack: (() -> Unit)? = null,
+    backLabel: String? = null,
+    backgroundGradient: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val glass = LocalGlassPalette.current
-    val caption = LocalWindowCaptionHeight.current
+    val center = LocalNotificationCenter.current
     BoxWithConstraints(Modifier.fillMaxSize().background(glass.base)) {
         val wide = maxWidth >= 840.dp
-        // La malla vive detrás de todo, incluida la franja de botones nativos.
-        MeshBackdrop(Modifier.matchParentSize())
-        Column(Modifier.fillMaxSize()) {
-            // La franja de botones nativos nunca contiene otra UI.
-            if (caption > 0.dp) Spacer(Modifier.height(caption))
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (wide) {
-                    DesktopShell(selected, onSelect, onProfile, onSearch, onThemeToggle, onThemeSelected, onSignOut, profileName, profileInitials, content)
-                } else {
+        MeshBackdrop(Modifier.matchParentSize(), enabled = backgroundGradient)
+        if (wide) {
+            DesktopShell(selected, onSelect, onProfile, onSearch, onThemeToggle, onThemeSelected, onSignOut, profileName,
+                profileInitials, onBack, backLabel, content)
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                // La barra superior se mantiene; solo cambia la navegación inferior.
+                DesktopHeader(onSearch, onProfile, profileName, profileInitials, center?.unread ?: 0,
+                    onNotifications = center?.let { { it.open = true } }, onBack = null, backLabel = null)
+                Box(Modifier.weight(1f).fillMaxWidth()) {
                     CompactShell(selected, onSelect, content)
                 }
             }
@@ -98,11 +104,11 @@ private fun DesktopShell(
     onSignOut: () -> Unit,
     profileName: String,
     profileInitials: String,
+    onBack: (() -> Unit)?,
+    backLabel: String?,
     content: @Composable () -> Unit,
 ) {
     val center = LocalNotificationCenter.current
-    val caption = LocalWindowCaptionHeight.current
-    val edge = if (caption > 0.dp) caption else 24.dp
     var help by remember { mutableStateOf(false) }
     if (help) AlertDialog(
         onDismissRequest = { help = false },
@@ -111,21 +117,24 @@ private fun DesktopShell(
         confirmButton = { TextButton({ help = false }) { Text("Entendido") } },
     )
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            DesktopHeader(onSearch, onProfile, profileName, profileInitials, center?.unread ?: 0,
-                onNotifications = center?.let { { it.open = true } })
-            Row(
-                Modifier.weight(1f).fillMaxWidth()
-                    .padding(start = edge, end = edge, bottom = edge.coerceAtLeast(20.dp)),
-                horizontalArrangement = Arrangement.spacedBy(26.dp),
-            ) {
-                DesktopRails(selected, onSelect, onThemeSelected, onSignOut, { help = true },
-                    Modifier.align(Alignment.CenterVertically))
-                Box(Modifier.weight(1f).fillMaxHeight()) { content() }
+        CompositionLocalProvider(LocalShellBackAvailable provides (onBack != null)) {
+            Column(Modifier.fillMaxSize()) {
+                DesktopHeader(onSearch, onProfile, profileName, profileInitials, center?.unread ?: 0,
+                    onNotifications = center?.let { { it.open = true } }, onBack = onBack, backLabel = backLabel)
+                Row(
+                    Modifier.weight(1f).fillMaxWidth().padding(start = 26.dp, end = 26.dp, bottom = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(26.dp),
+                ) {
+                    DesktopRails(selected, onSelect, onThemeSelected, onSignOut, { help = true },
+                        Modifier.align(Alignment.CenterVertically))
+                    Box(Modifier.weight(1f).fillMaxHeight()) { content() }
+                }
             }
         }
     }
 }
+
+private val HeaderPillRadius = 14.dp
 
 @Composable
 private fun DesktopHeader(
@@ -135,54 +144,95 @@ private fun DesktopHeader(
     profileInitials: String,
     unread: Int,
     onNotifications: (() -> Unit)?,
+    onBack: (() -> Unit)?,
+    backLabel: String?,
 ) {
     val palette = LocalGlassPalette.current
+    val caption = LocalWindowCaptionHeight.current
+    val controlsInset = LocalWindowControlsInset.current
+    val barHeight = if (caption > 0.dp) caption else 88.dp
     Row(
-        Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 6.dp, bottom = 18.dp),
+        Modifier.fillMaxWidth().height(barHeight).padding(start = 22.dp, end = controlsInset + 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GlassPill(Modifier.width(229.dp)) {
-            DarkBrandMark(Modifier.size(38.dp))
+        GlassPill(Modifier.width(160.dp), height = 46.dp, radius = HeaderPillRadius) {
+            DarkBrandMark(Modifier.size(28.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Basadrito", color = palette.strong, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        if (onBack != null && backLabel != null) {
             Spacer(Modifier.width(10.dp))
-            Text("Basadrito", color = palette.strong, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            HeaderBackPill(backLabel, onBack)
         }
         Spacer(Modifier.weight(1f))
-        Box(
-            Modifier.size(48.dp).clip(CircleShape).background(palette.pill)
-                .border(BorderStroke(1.dp, palette.panelBorder), CircleShape)
-                .clickable(onClick = onSearch)
-                .semantics { contentDescription = "Buscar cursos, tareas y docentes" },
-            contentAlignment = Alignment.Center,
-        ) { SearchIcon(Modifier.size(19.dp), palette.strong) }
-        Spacer(Modifier.width(14.dp))
-        GlassPill(Modifier.width(229.dp).semantics { contentDescription = "Perfil y notificaciones" }) {
-            BadgeBox(unread) {
-                Box(Modifier.size(38.dp).clip(CircleShape).background(palette.glow), contentAlignment = Alignment.Center) {
-                    IconButton(onClick = { onNotifications?.invoke() }, enabled = onNotifications != null, modifier = Modifier.size(38.dp)) {
-                        BellIcon(Modifier.size(20.dp), palette.strong)
+        Row(
+            Modifier.windowHitRegion("header-actions"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val searchShape = RoundedCornerShape(12.dp)
+            Box(
+                Modifier.size(36.dp).clip(searchShape).background(palette.pill)
+                    .border(BorderStroke(1.dp, palette.panelBorder), searchShape)
+                    .clickable(onClick = onSearch)
+                    .semantics { contentDescription = "Buscar cursos, tareas y docentes" },
+                contentAlignment = Alignment.Center,
+            ) { SearchIcon(Modifier.size(15.dp), palette.strong) }
+            GlassPill(Modifier.width(172.dp).semantics { contentDescription = "Perfil y notificaciones" },
+                height = 46.dp, radius = HeaderPillRadius) {
+                BadgeBox(unread, size = 13.dp, fontSize = 8.sp, offsetX = 17.dp, offsetY = (-3).dp) {
+                    Box(Modifier.size(28.dp).clip(CircleShape).background(palette.glow), contentAlignment = Alignment.Center) {
+                        IconButton(onClick = { onNotifications?.invoke() }, enabled = onNotifications != null,
+                            modifier = Modifier.size(28.dp)) {
+                            BellIcon(Modifier.size(15.dp), palette.strong)
+                        }
                     }
                 }
+                Spacer(Modifier.width(7.dp))
+                InitialsAvatar(profileInitials.ifBlank { "B" }, size = 28.dp, fontSize = 11.sp)
+                Spacer(Modifier.width(6.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(profileName.ifBlank { "Mi cuenta" }, color = palette.strong, fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                IconButton(onClick = onProfile, modifier = Modifier.size(22.dp)) { ChevronDownIcon(Modifier.size(12.dp)) }
             }
-            Spacer(Modifier.width(10.dp))
-            InitialsAvatar(profileInitials.ifBlank { "B" })
-            Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) {
-                Text(profileName.ifBlank { "Mi cuenta" }, color = palette.strong, fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1)
-            }
-            IconButton(onClick = onProfile, modifier = Modifier.size(28.dp)) { ChevronDownIcon(Modifier.size(16.dp)) }
         }
     }
 }
 
 @Composable
-private fun BadgeBox(unread: Int, content: @Composable () -> Unit) {
+private fun HeaderBackPill(label: String, onClick: () -> Unit) {
+    val palette = LocalGlassPalette.current
+    val shape = RoundedCornerShape(HeaderPillRadius)
+    Row(
+        Modifier.windowHitRegion("header-back").height(46.dp).clip(shape).background(palette.pill)
+            .border(BorderStroke(1.dp, palette.panelBorder), shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(painterResource(Res.drawable.settings_back), null, Modifier.size(14.dp), tint = palette.strong)
+        Text(label, color = palette.strong, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun BadgeBox(
+    unread: Int,
+    size: Dp = 17.dp,
+    fontSize: TextUnit = 10.sp,
+    offsetX: Dp = 24.dp,
+    offsetY: Dp = (-4).dp,
+    content: @Composable () -> Unit,
+) {
     Box {
         content()
         if (unread > 0) {
-            Box(Modifier.offset(x = 24.dp, y = (-4).dp).size(17.dp).clip(CircleShape).background(LocalGlassPalette.current.accent),
+            Box(Modifier.offset(x = offsetX, y = offsetY).size(size).clip(CircleShape).background(LocalGlassPalette.current.accent),
                 contentAlignment = Alignment.Center) {
-                Text(unread.toString(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(unread.toString(), color = Color.White, fontSize = fontSize, fontWeight = FontWeight.Bold)
             }
         }
     }

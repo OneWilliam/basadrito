@@ -108,12 +108,14 @@ internal fun ConsultantScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        DesktopOutlinePill(
-            label = "Más herramientas",
-            onClick = onBack,
-            leading = { DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(13.dp), palette.muted) },
-        )
-        Spacer(Modifier.height(10.dp))
+        if (!LocalShellBackAvailable.current) {
+            DesktopOutlinePill(
+                label = "Más herramientas",
+                onClick = onBack,
+                leading = { DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(13.dp), palette.muted) },
+            )
+            Spacer(Modifier.height(10.dp))
+        }
         DesktopPageHeader(
             title = "Consultor UNJBG",
             subtitle = "Resuelve tus dudas con los datos de tu cuenta.",

@@ -74,6 +74,8 @@ fun AppNavigation(
     onSignOut: () -> Unit,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onThemeChange: (ThemeMode) -> Unit = {},
+    backgroundGradient: Boolean = false,
+    onBackgroundGradientChange: (Boolean) -> Unit = {},
     onReconnect: () -> Unit = {},
     createCalendarViewModel: () -> CalendarViewModel = { CalendarViewModel() },
     saveCourseFile: org.basadrito.app.domain.academic.CourseFileSaver? = null,
@@ -92,13 +94,16 @@ fun AppNavigation(
     }
     if (!canShowAcademicNavigation(state)) return
     key(access.accountId.value) {
-        AcademicNavigation(access, state, createDashboardViewModel, onSignOut, themeMode, onThemeChange, onReconnect, createCalendarViewModel, saveCourseFile, openCourseFile, discardCourseFile, selectAssignmentFile, onLoadAccounts, onSwitchAccount, onDeleteAccount, systemNotifications)
+        AcademicNavigation(access, state, createDashboardViewModel, onSignOut, themeMode, onThemeChange, backgroundGradient,
+            onBackgroundGradientChange, onReconnect, createCalendarViewModel, saveCourseFile, openCourseFile, discardCourseFile,
+            selectAssignmentFile, onLoadAccounts, onSwitchAccount, onDeleteAccount, systemNotifications)
     }
 }
 
 @Composable
 private fun AcademicNavigation(access: PortalAccess, authState: AuthUiState, createDashboardViewModel: () -> DashboardViewModel, onSignOut: () -> Unit,
-    themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit, onReconnect: () -> Unit, createCalendarViewModel: () -> CalendarViewModel,
+    themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit, backgroundGradient: Boolean, onBackgroundGradientChange: (Boolean) -> Unit,
+    onReconnect: () -> Unit, createCalendarViewModel: () -> CalendarViewModel,
     saveCourseFile: org.basadrito.app.domain.academic.CourseFileSaver?,
     openCourseFile: (suspend (String, Int, org.basadrito.app.domain.academic.DownloadedCourseFile) -> Unit)?,
     discardCourseFile: (suspend (String, Int, org.basadrito.app.domain.academic.DownloadedCourseFile) -> Unit)?,
@@ -107,6 +112,7 @@ private fun AcademicNavigation(access: PortalAccess, authState: AuthUiState, cre
     systemNotifications: SystemNotifications?) {
     val backStack = rememberNavBackStack(routeConfiguration, AppDestination.Home)
     val navigator = remember(backStack) { AppNavigator(backStack) }
+    val backDestination = backStack.getOrNull(backStack.lastIndex - 1) as? AppDestination
     val notifications = remember { NotificationCenter() }
     val notificationModel: DashboardViewModel = viewModel(key = "academic-notifications:${access.accountId.value}") { createDashboardViewModel() }
     val academic by notificationModel.academicState.collectAsStateWithLifecycle()
@@ -156,6 +162,9 @@ private fun AcademicNavigation(access: PortalAccess, authState: AuthUiState, cre
         profileName = access.student.fullName.trim(),
         profileInitials = access.student.fullName.trim().split(Regex("\\s+")).filter(String::isNotBlank)
             .take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString(""),
+        onBack = if (backStack.size > 1) navigator::back else null,
+        backLabel = backDestination?.label(),
+        backgroundGradient = backgroundGradient,
     ) {
         NavDisplay(
             backStack = backStack,
@@ -215,6 +224,7 @@ private fun AcademicNavigation(access: PortalAccess, authState: AuthUiState, cre
                 }
                 entry<AppDestination.Settings> {
                     SettingsScreen(access, navigator::back, themeMode, onThemeChange, onReconnect,
+                        backgroundGradient = backgroundGradient, onBackgroundGradientChange = onBackgroundGradientChange,
                         accounts = authState.localAccounts, accountsError = authState.accountsError,
                         accountOperationInProgress = authState.isLoading, onLoadAccounts = onLoadAccounts,
                         onSwitchAccount = onSwitchAccount, onDeleteAccount = onDeleteAccount) {
