@@ -36,6 +36,7 @@ import org.basadrito.app.designsystem.DeskIcon
 import org.basadrito.app.designsystem.DeskIconKind
 import org.basadrito.app.designsystem.DesktopBadge
 import org.basadrito.app.designsystem.DesktopCard
+import org.basadrito.app.designsystem.GlassStatusChip
 import org.basadrito.app.designsystem.DesktopCourseGlyph
 import org.basadrito.app.designsystem.DesktopDivider
 import org.basadrito.app.designsystem.DesktopEmpty
@@ -55,12 +56,13 @@ import org.basadrito.app.domain.academic.CourseGradeUnit
 import org.basadrito.app.domain.academic.uniqueCourseMatch
 import org.basadrito.app.domain.courses.CourseSummary
 import org.basadrito.app.feature.dashboard.courseDisplayName
-import org.basadrito.app.feature.dashboard.decimalText
+import org.basadrito.app.designsystem.decimalText
+import org.basadrito.app.designsystem.compactText
+import org.basadrito.app.designsystem.fixedText
+import org.basadrito.app.designsystem.successColor
 import org.basadrito.app.feature.dashboard.gradeValue
 import org.basadrito.app.feature.dashboard.weightedAverage
 import org.basadrito.app.feature.dashboard.WeightedAverage
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * Pantallas de escritorio del diseño "05.1 - Promedios":
@@ -818,7 +820,7 @@ private fun UnitBlock(
             Text(title, color = palette.strong, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.width(8.dp))
-            StatusChip(if (closed) "Cerrada" else "En curso", if (closed) palette.muted else palette.indigo)
+            GlassStatusChip(if (closed) "Cerrada" else "En curso", foreground = if (closed) palette.muted else palette.indigo)
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(total, color = if (accentTotal) palette.accent else palette.strong,
@@ -842,16 +844,6 @@ private fun UnitBlock(
         }
     }
     if (unit == null) DesktopEmpty("Unidad sin datos.")
-}
-
-@Composable
-private fun StatusChip(label: String, color: Color) {
-    Box(
-        Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.14f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-    ) {
-        Text(label, color = color, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-    }
 }
 
 @Composable
@@ -1169,33 +1161,13 @@ private fun DarkButton(
     }
 }
 
-@Composable
-private fun successColor(): Color =
-    if (LocalDarkAppearance.current) Color(0xFF63D6A1) else Color(0xFF1E7D53)
-
 private fun requiredLabel(requirement: UnitRequirement): String {
     val value = requirement.required ?: return "—"
     return if (!requirement.reachable) "> 20" else fixedText(value, 1)
 }
 
-/** Nota con decimales fijos y coma española: 8.0 → "8,0"; 14.7 → "14,70". */
-private fun fixedText(value: Double, decimals: Int): String {
-    val factor = when {
-        decimals <= 0 -> 1
-        decimals == 1 -> 10
-        decimals == 2 -> 100
-        else -> 1000
-    }
-    val scaled = (value * factor).roundToInt()
-    val whole = scaled / factor
-    val rest = abs(scaled % factor)
-    return if (decimals <= 0) whole.toString()
-    else "$whole,${rest.toString().padStart(decimals, '0')}"
-}
-
 /** Quita los ceros finales para notas enteras: 13.0 → "13". */
 private fun compactText(value: Double): String =
     if (value % 1.0 == 0.0) value.toLong().toString() else decimalText(value, 1)
-
 private fun numericFilter(raw: String): String =
     raw.filter { it.isDigit() || it == ',' || it == '.' }.take(5)

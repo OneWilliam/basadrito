@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -278,7 +277,7 @@ private fun ColumnScope.EditorFields(
                 Text(if (reminder) "Elige cuándo quieres el aviso" else "Sin recordatorio automático",
                     color = palette.faint, fontSize = 10.5.sp, lineHeight = 14.sp)
             }
-            DesktopSwitch(
+            GlassSwitch(
                 checked = reminder, enabled = enabled, color = previewTone(type), onChange = onReminder,
                 description = "Avisarme antes de este evento",
             )
@@ -503,23 +502,6 @@ private fun EditorPrimaryButton(label: String, busy: Boolean, enabled: Boolean, 
         }
         Text(if (busy) "Guardando…" else label, color = palette.base, fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
-
-@Composable
-private fun DesktopSwitch(
-    checked: Boolean, enabled: Boolean, color: Color, onChange: (Boolean) -> Unit, description: String,
-) {
-    val palette = LocalGlassPalette.current
-    Box(
-        Modifier.size(44.dp, 26.dp).clip(RoundedCornerShape(50))
-            .background(if (checked) color else palette.track)
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .semantics { contentDescription = description }
-            .alpha(if (enabled) 1f else .5f),
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
-        Box(Modifier.padding(3.dp).size(20.dp).clip(CircleShape).background(Color.White))
     }
 }
 

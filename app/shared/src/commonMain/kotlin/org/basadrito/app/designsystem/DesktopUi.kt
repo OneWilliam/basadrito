@@ -235,7 +235,8 @@ fun DesktopBadge(
 }
 
 @Composable
-fun DesktopStat(value: String, label: String, unit: String? = null, modifier: Modifier = Modifier, valueColor: Color? = null) {
+fun DesktopStat(value: String, label: String, unit: String? = null, modifier: Modifier = Modifier, valueColor: Color? = null,
+    labelMaxLines: Int = 1) {
     val palette = LocalGlassPalette.current
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -244,7 +245,7 @@ fun DesktopStat(value: String, label: String, unit: String? = null, modifier: Mo
             if (unit != null) Text(unit, color = palette.faint, fontSize = 11.sp, lineHeight = 14.sp,
                 modifier = Modifier.padding(bottom = 3.dp))
         }
-        Text(label, color = palette.faint, fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1)
+        Text(label, color = palette.faint, fontSize = 10.sp, lineHeight = 13.sp, maxLines = labelMaxLines)
     }
 }
 

@@ -426,7 +426,7 @@ private fun AppearanceCard(
         }
         DesktopDivider()
         SettingsRowLayout("Fondo degradado", "Malla de color detrás de la interfaz") {
-            GlassSwitch(backgroundGradient, onCheckedChange = onBackgroundGradientChange)
+            SettingsSwitch(backgroundGradient, onCheckedChange = onBackgroundGradientChange)
         }
         DesktopDivider()
         SettingsRowLayout("Paleta de colores", "Elige el color de acento de la app") {
@@ -454,7 +454,7 @@ private fun NotificationsCard() {
         Spacer(Modifier.height(14.dp))
         DesktopDivider()
         SettingsRowLayout("Alertas push", "Tareas, asistencia y calendario") {
-            GlassSwitch(pushAlerts, onCheckedChange = { pushAlerts = it })
+            SettingsSwitch(pushAlerts, onCheckedChange = { pushAlerts = it })
         }
         DesktopDivider()
         SettingsRowLayout("Horario silencioso", "Cuándo no recibir alertas") {
@@ -475,7 +475,7 @@ private fun NotificationsCard() {
         SettingsNote(SilentHoursPending, muted = !schedulePending)
         DesktopDivider()
         SettingsRowLayout("Recordatorio de asistencia", "Pregunta «¿Asististe hoy?» al terminar tu clase") {
-            GlassSwitch(attendanceReminder, onCheckedChange = { attendanceReminder = it })
+            SettingsSwitch(attendanceReminder, onCheckedChange = { attendanceReminder = it })
         }
         Spacer(Modifier.height(10.dp))
         SettingsNote("Las alertas solo se envían mientras la sesión está activa en este dispositivo. " +
@@ -632,44 +632,6 @@ private fun DataCard(
 /* ---------------------------- Piezas internas ---------------------------- */
 
 @Composable
-private fun SettingsCardHeader(
-    title: String,
-    subtitle: String,
-    icon: @Composable (Color) -> Unit,
-) {
-    val palette = LocalGlassPalette.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(
-            Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(palette.accentSoft),
-            contentAlignment = Alignment.Center,
-        ) { icon(palette.accent) }
-        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(title, color = palette.strong, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = palette.faint, fontSize = 11.sp, lineHeight = 15.sp)
-        }
-    }
-}
-
-@Composable
-private fun SettingsRowLayout(
-    title: String,
-    subtitle: String,
-    control: @Composable () -> Unit,
-) {
-    val palette = LocalGlassPalette.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = palette.strong, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
-            Text(subtitle, color = palette.faint, fontSize = 11.sp, lineHeight = 15.sp)
-        }
-        control()
-    }
-}
-
-@Composable
 private fun ThemeSegmented(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
     val palette = LocalGlassPalette.current
     val shape = RoundedCornerShape(50)
@@ -758,31 +720,6 @@ private fun LanguageChip(onClick: () -> Unit) {
         Text("Español", color = palette.faint, fontSize = 12.sp, lineHeight = 16.sp)
         ChevronGlyph(Modifier.size(12.dp), palette.faint)
     }
-}
-
-@Composable
-private fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val palette = LocalGlassPalette.current
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        modifier = modifier,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = Color.White,
-            checkedTrackColor = palette.accent,
-            checkedBorderColor = Color.Transparent,
-            uncheckedThumbColor = palette.muted,
-            uncheckedTrackColor = palette.track,
-            uncheckedBorderColor = palette.cardBorder,
-        ),
-    )
-}
-
-@Composable
-private fun SettingsNote(text: String, muted: Boolean = false) {
-    val palette = LocalGlassPalette.current
-    Text(text, Modifier.fillMaxWidth().padding(top = 4.dp),
-        color = if (muted) palette.faint else palette.accent, fontSize = 11.sp, lineHeight = 15.sp)
 }
 
 /* ------------------------------ Iconos propios ------------------------------ */

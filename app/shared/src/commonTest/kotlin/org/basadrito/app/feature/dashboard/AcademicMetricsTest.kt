@@ -1,5 +1,7 @@
 package org.basadrito.app.feature.dashboard
 
+import org.basadrito.app.designsystem.decimalText
+import org.basadrito.app.designsystem.wholeText
 import org.basadrito.app.domain.academic.CourseAttendance
 import org.basadrito.app.domain.academic.CourseGradeDetail
 import org.basadrito.app.domain.academic.CourseGradeUnit

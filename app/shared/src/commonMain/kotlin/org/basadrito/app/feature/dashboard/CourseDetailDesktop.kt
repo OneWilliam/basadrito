@@ -768,14 +768,7 @@ private fun AttendanceMetricsCard(attendance: CourseAttendance?, week: Pair<Int,
 
 @Composable
 private fun MiniMetric(label: String, value: String, modifier: Modifier, valueColor: Color? = null) {
-    val palette = LocalGlassPalette.current
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(value, color = valueColor ?: palette.strong, fontSize = 24.sp, lineHeight = 28.sp,
-            fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(label, color = palette.faint, fontSize = 10.sp, lineHeight = 13.sp,
-            textAlign = TextAlign.Center, maxLines = 2)
-    }
+    DesktopStat(value, label, modifier = modifier, valueColor = valueColor, labelMaxLines = 2)
 }
 
 @Composable

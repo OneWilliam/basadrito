@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -530,25 +529,7 @@ private fun DesktopSourceRow(
                 overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
-        DesktopSwitch(checked, enabled, color, onChecked, "$name: ${if (checked) "activado" else "desactivado"}")
-    }
-}
-
-@Composable
-private fun DesktopSwitch(
-    checked: Boolean, enabled: Boolean, color: Color, onChange: (Boolean) -> Unit, description: String,
-) {
-    val palette = LocalGlassPalette.current
-    Box(
-        Modifier.size(44.dp, 26.dp).clip(RoundedCornerShape(50))
-            .background(if (checked) color else palette.track)
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .semantics { contentDescription = description }
-            .alpha(if (enabled) 1f else .5f),
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
-        Box(Modifier.padding(3.dp).size(20.dp).clip(CircleShape)
-            .background(if (enabled) Color.White else palette.muted.copy(alpha = .8f)))
+        GlassSwitch(checked, enabled, color, onChecked, "$name: ${if (checked) "activado" else "desactivado"}")
     }
 }
 

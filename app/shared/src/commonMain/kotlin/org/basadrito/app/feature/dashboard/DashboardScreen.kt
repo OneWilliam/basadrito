@@ -735,14 +735,7 @@ private fun pendingTotal(tasks: List<AcademicTask>?, partial: Boolean): Int? {
     return tasks.count { it.pending == true }
 }
 
-private fun countLabel(count: Int, singular: String, plural: String) =
-    "$count ${if (count == 1) singular else plural}"
-
 private enum class ChipTone { POSITIVE, NEGATIVE, NEUTRAL }
-
-@Composable
-private fun positiveColor(): Color =
-    if (LocalDarkAppearance.current) Color(0xFF7ADFB8) else Color(0xFF17795A)
 
 @Composable
 private fun StatusChip(text: String, tone: ChipTone, icon: DeskIconKind? = null) {
@@ -757,26 +750,7 @@ private fun StatusChip(text: String, tone: ChipTone, icon: DeskIconKind? = null)
         ChipTone.NEGATIVE -> palette.accentSoft
         ChipTone.NEUTRAL -> palette.card
     }
-    Row(
-        Modifier.clip(RoundedCornerShape(50)).background(background).padding(horizontal = 8.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (icon != null) DeskIcon(icon, Modifier.size(11.dp), foreground)
-        Text(text, color = foreground, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium,
-            maxLines = 1)
-    }
-}
-
-@Composable
-private fun attendanceTint(percentage: Double?): Color {
-    val palette = LocalGlassPalette.current
-    return when {
-        percentage == null -> palette.track
-        percentage >= 90 -> if (LocalDarkAppearance.current) Color(0xFF6FD8B0) else Color(0xFF2FA97C)
-        percentage >= 80 -> palette.info
-        else -> Color(0xFFF2A03F)
-    }
+    GlassStatusChip(text, foreground, icon, background = background)
 }
 
 @Composable

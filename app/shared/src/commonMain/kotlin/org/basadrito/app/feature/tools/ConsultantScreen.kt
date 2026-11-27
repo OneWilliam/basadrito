@@ -40,10 +40,10 @@ import org.basadrito.app.domain.academic.AcademicFeed
 import org.basadrito.app.domain.academic.CourseGradeDetail
 import org.basadrito.app.domain.courses.CourseSummary
 import org.basadrito.app.feature.dashboard.courseDisplayName
-import org.basadrito.app.feature.dashboard.decimalText
+import org.basadrito.app.designsystem.decimalText
 import org.basadrito.app.feature.dashboard.globalAttendance
 import org.basadrito.app.feature.dashboard.weightedAverage
-import org.basadrito.app.feature.dashboard.wholeText
+import org.basadrito.app.designsystem.wholeText
 import kotlin.time.Instant
 
 /**

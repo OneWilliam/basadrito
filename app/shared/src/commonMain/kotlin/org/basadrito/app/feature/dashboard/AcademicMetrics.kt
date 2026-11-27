@@ -2,7 +2,6 @@ package org.basadrito.app.feature.dashboard
 
 import org.basadrito.app.domain.academic.CourseAttendance
 import org.basadrito.app.domain.academic.CourseGradeDetail
-import kotlin.math.roundToInt
 
 /**
  * Métricas derivadas del Intranet. Ninguna función inventa valores: cuando el dato
@@ -16,28 +15,7 @@ internal fun gradeValue(raw: String?): Double? {
     return text.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
 }
 
-internal fun decimalText(value: Double, decimals: Int = 2): String {
-    val factor = when {
-        decimals <= 0 -> 1
-        decimals == 1 -> 10
-        else -> 100
-    }
-    val scaled = (value * factor).roundToInt()
-    val whole = scaled / factor
-    val rest = kotlin.math.abs(scaled % factor)
-    if (rest == 0) return whole.toString()
-    val digits = rest.toString().padStart(decimals.coerceAtLeast(1), '0').trimEnd('0')
-    return "$whole,$digits"
-}
-
-/** Créditos sin decimales cuando son enteros; el diseño muestra "144 / 220". */
-internal fun wholeText(value: Double): String = when {
-    value % 1.0 == 0.0 -> value.toLong().toString()
-    else -> decimalText(value, 1).trimEnd('0').trimEnd(',')
-}
-
 data class WeightedAverage(val value: Double?, val gradedCourses: Int, val totalCourses: Int)
-
 /** Promedio ponderado por créditos, solo con cursos que reportan nota final. */
 internal fun weightedAverage(grades: List<CourseGradeDetail>): WeightedAverage {
     var weighted = 0.0

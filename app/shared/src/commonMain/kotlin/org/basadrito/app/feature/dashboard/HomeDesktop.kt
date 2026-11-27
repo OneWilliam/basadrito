@@ -49,7 +49,6 @@ import org.basadrito.app.domain.calendar.CalendarMonth
 import org.basadrito.app.domain.calendar.institutionDate
 import org.basadrito.app.domain.calendar.institutionTime
 import org.basadrito.app.domain.courses.CourseSummary
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 
@@ -217,7 +216,7 @@ internal fun HomeDesktop(
 /* ----------------------------- Cabecera superior ----------------------------- */
 
 @Composable
-private fun CreditCard(credits: CreditProgress?, modifier: Modifier = Modifier) {
+internal fun CreditCard(credits: CreditProgress?, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
     DesktopCard(modifier, padding = 16.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -235,7 +234,14 @@ private fun CreditCard(credits: CreditProgress?, modifier: Modifier = Modifier) 
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CreditRing(credits, Modifier.size(98.dp))
+            ProgressRing(
+                credits?.fraction,
+                Modifier.size(98.dp),
+                description = if (credits != null) {
+                    val pct = decimalDot(credits.fraction * 100, 2)
+                    "Avance curricular: $pct% completado, ${wholeText(credits.approved)} de ${wholeText(credits.total)} créditos aprobados"
+                } else "Avance curricular sin datos",
+            )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -256,55 +262,10 @@ private fun CreditCard(credits: CreditProgress?, modifier: Modifier = Modifier) 
     }
 }
 
-@Composable
-private fun CreditRing(credits: CreditProgress?, modifier: Modifier = Modifier) {
-    val palette = LocalGlassPalette.current
-    val percent = credits?.let { decimalDot(it.fraction * 100, 2) + "%" } ?: "—"
-    Box(
-        modifier.semantics {
-            contentDescription = if (credits != null) {
-                "Avance curricular: $percent completado, ${wholeText(credits.approved)} de ${wholeText(credits.total)} créditos aprobados"
-            } else "Avance curricular sin datos"
-        },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = 9.dp.toPx()
-            val radius = size.minDimension / 2 - stroke / 2
-            drawCircle(palette.track.copy(alpha = 0.55f), radius, style = Stroke(stroke))
-            credits?.let {
-                drawArc(
-                    color = palette.accent,
-                    startAngle = -90f,
-                    sweepAngle = it.fraction.toFloat() * 360f,
-                    useCenter = false,
-                    style = Stroke(stroke, cap = StrokeCap.Round),
-                )
-            }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(percent, color = palette.strong, fontSize = 15.sp, lineHeight = 18.sp,
-                fontWeight = FontWeight.Bold, maxLines = 1)
-            Text("completado", color = palette.faint, fontSize = 8.sp, lineHeight = 10.sp)
-        }
-    }
-}
+
 
 @Composable
-private fun LegendItem(color: Color, label: String, value: String) {
-    val palette = LocalGlassPalette.current
-    Row(Modifier.padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(6.dp))
-        Text(label, color = palette.muted, fontSize = 9.5.sp, lineHeight = 12.sp, maxLines = 1)
-        Spacer(Modifier.width(4.dp))
-        Text(value, color = palette.strong, fontSize = 9.5.sp, lineHeight = 12.sp,
-            fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
-
-@Composable
-private fun WeekCard(week: Pair<Int, Int>?, period: String?, modifier: Modifier = Modifier) {
+internal fun WeekCard(week: Pair<Int, Int>?, period: String?, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
     DesktopCard(modifier, padding = 16.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -351,7 +312,7 @@ private fun WeekCard(week: Pair<Int, Int>?, period: String?, modifier: Modifier 
 }
 
 @Composable
-private fun WeekBars(current: Int, total: Int) {
+internal fun WeekBars(current: Int, total: Int) {
     val palette = LocalGlassPalette.current
     Row(
         Modifier.fillMaxWidth().height(46.dp)
@@ -380,7 +341,7 @@ private fun WeekBars(current: Int, total: Int) {
 }
 
 @Composable
-private fun UnitWeekLabels(total: Int) {
+internal fun UnitWeekLabels(total: Int) {
     val palette = LocalGlassPalette.current
     val firstUnitEnd = total / 2
     Row(Modifier.fillMaxWidth()) {
@@ -400,7 +361,7 @@ private fun UnitWeekLabels(total: Int) {
 /* ------------------------------- Notas por curso ------------------------------ */
 
 @Composable
-private fun GradesCard(
+internal fun GradesCard(
     grades: Result<List<CourseGradeDetail>>?,
     points: List<UnitPerformance>,
     period: String?,
@@ -447,7 +408,7 @@ private fun GradesCard(
 }
 
 @Composable
-private fun UnitLineChart(points: List<UnitPerformance>, modifier: Modifier = Modifier) {
+internal fun UnitLineChart(points: List<UnitPerformance>, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
     val firstColor = palette.accent
     val secondColor = palette.info
@@ -620,7 +581,7 @@ private fun DrawScope.drawUnitSeries(
 }
 
 @Composable
-private fun UnitCard(
+internal fun UnitCard(
     title: String,
     value: Double?,
     unit: CourseGradeUnit?,
@@ -657,7 +618,7 @@ private fun UnitCard(
 }
 
 @Composable
-private fun UnitStatusChip(closed: Boolean, available: Boolean) {
+internal fun UnitStatusChip(closed: Boolean, available: Boolean) {
     val palette = LocalGlassPalette.current
     val shape = RoundedCornerShape(50)
     Row(
@@ -685,7 +646,7 @@ private fun UnitStatusChip(closed: Boolean, available: Boolean) {
 }
 
 @Composable
-private fun UnitBars(unit: CourseGradeUnit, modifier: Modifier = Modifier) {
+internal fun UnitBars(unit: CourseGradeUnit, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
     val colors = listOf(palette.accent, palette.info, palette.indigo)
     val parts = listOf(
@@ -734,7 +695,7 @@ private fun UnitBars(unit: CourseGradeUnit, modifier: Modifier = Modifier) {
 /* ------------------------------- Promedio y asistencia ------------------------ */
 
 @Composable
-private fun AverageCard(
+internal fun AverageCard(
     average: Double?,
     unitOneAverage: Double?,
     delta: Double?,
@@ -791,7 +752,7 @@ private fun AverageCard(
 }
 
 @Composable
-private fun AverageSparkline(from: Double, to: Double, modifier: Modifier = Modifier) {
+internal fun AverageSparkline(from: Double, to: Double, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val stroke = 1.8.dp.toPx()
         val startY = size.height * (1f - (from / 20.0).toFloat().coerceIn(0f, 1f))
@@ -822,7 +783,7 @@ private fun AverageSparkline(from: Double, to: Double, modifier: Modifier = Modi
 }
 
 @Composable
-private fun AttendanceCard(
+internal fun AttendanceCard(
     rows: List<AttendanceSummary>,
     global: Double?,
     hasData: Boolean,
@@ -894,7 +855,7 @@ private fun AttendanceCard(
 /* --------------------------------- Clases de hoy ------------------------------- */
 
 @Composable
-private fun TodayClassesCard(
+internal fun TodayClassesCard(
     date: String,
     period: String?,
     classes: List<AcademicClass>,
@@ -965,7 +926,7 @@ private fun TodayClassesCard(
 }
 
 @Composable
-private fun FocusClassCard(row: AcademicClass, now: Instant) {
+internal fun FocusClassCard(row: AcademicClass, now: Instant) {
     val status = classStatus(row, now)
     val onCard = Color.White
     Column(
@@ -1018,7 +979,7 @@ private fun FocusClassCard(row: AcademicClass, now: Instant) {
 }
 
 @Composable
-private fun ClassRow(row: AcademicClass, index: Int, now: Instant) {
+internal fun ClassRow(row: AcademicClass, index: Int, now: Instant) {
     val palette = LocalGlassPalette.current
     val status = classStatus(row, now)
     Row(
@@ -1053,7 +1014,7 @@ private fun ClassRow(row: AcademicClass, index: Int, now: Instant) {
 }
 
 @Composable
-private fun ClassStatusChip(status: String) {
+internal fun ClassStatusChip(status: String) {
     val palette = LocalGlassPalette.current
     val shape = RoundedCornerShape(50)
     Row(
@@ -1075,7 +1036,7 @@ private fun ClassStatusChip(status: String) {
 /* ---------------------------------- Pendientes --------------------------------- */
 
 @Composable
-private fun PendingCard(
+internal fun PendingCard(
     tasks: List<AcademicTask>?,
     tasksKnown: Boolean,
     partial: Boolean,
@@ -1184,7 +1145,7 @@ private fun PendingCard(
 }
 
 @Composable
-private fun PendingRow(
+internal fun PendingRow(
     task: AcademicTask,
     course: CourseSummary?,
     now: Instant,
@@ -1219,7 +1180,7 @@ private fun PendingRow(
 }
 
 @Composable
-private fun ClassAgendaRow(row: AcademicClass, now: Instant) {
+internal fun ClassAgendaRow(row: AcademicClass, now: Instant) {
     val palette = LocalGlassPalette.current
     Row(Modifier.fillMaxWidth().heightIn(min = 42.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -1252,7 +1213,7 @@ private fun ClassAgendaRow(row: AcademicClass, now: Instant) {
 }
 
 @Composable
-private fun SourceChip(label: String) {
+internal fun SourceChip(label: String) {
     val palette = LocalGlassPalette.current
     val shape = RoundedCornerShape(50)
     Box(
@@ -1306,13 +1267,6 @@ private fun unitWeightedAverage(grades: List<CourseGradeDetail>, unitIndex: Int)
         weight += credits
     }
     return if (weight > 0.0) weighted / weight else null
-}
-
-private fun decimalDot(value: Double, decimals: Int): String = decimalText(value, decimals).replace(',', '.')
-
-private fun signedDecimal(value: Double, decimals: Int): String {
-    val text = decimalDot(abs(value), decimals)
-    return if (value >= 0) "+$text" else "−$text"
 }
 
 private fun dueLabel(task: AcademicTask, now: Instant): String {
