@@ -60,6 +60,7 @@ import org.basadrito.app.designsystem.decimalText
 import org.basadrito.app.designsystem.compactText
 import org.basadrito.app.designsystem.fixedText
 import org.basadrito.app.designsystem.successColor
+import org.basadrito.app.designsystem.FeatureScreen
 import org.basadrito.app.feature.dashboard.gradeValue
 import org.basadrito.app.feature.dashboard.weightedAverage
 import org.basadrito.app.feature.dashboard.WeightedAverage
@@ -97,6 +98,8 @@ fun AveragesScreen(
     val targetCourse = rows.firstOrNull { it.hasUnits }?.course ?: rows.firstOrNull()?.course
     val scroll = rememberScrollState()
 
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    if (maxWidth >= 840.dp) {
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.align(Alignment.TopCenter).widthIn(max = 1260.dp).fillMaxWidth()
@@ -127,6 +130,27 @@ fun AveragesScreen(
                 Text("No se pudieron consultar las notas del período.", color = palette.warning, fontSize = 11.sp)
             }
         }
+    }
+    } else {
+        FeatureScreen("Promedios", onBack = onBack,
+            subtitle = "Simula tus notas curso por curso o define una meta para el semestre.") {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                Spacer(Modifier.height(70.dp))
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    MiniStatsRow(average, courses.size)
+                    SemesterAverageCard(average)
+                    SemesterGoalCard(average, enabled = targetCourse != null) {
+                        targetCourse?.let { onCourseTarget(it.id) }
+                    }
+                    DesktopPanel { SimulatePanel(rows, grades, onCourseTarget) }
+                    if (grades?.isFailure == true) {
+                        Text("No se pudieron consultar las notas del período.", color = palette.warning, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+    }
     }
 }
 
@@ -427,6 +451,8 @@ fun CourseTargetScreen(
     val saved = savedKey == currentKey
     val scroll = rememberScrollState()
 
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    if (maxWidth >= 840.dp) {
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.align(Alignment.TopCenter).widthIn(max = 1260.dp).fillMaxWidth()
@@ -484,117 +510,24 @@ fun CourseTargetScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp),
                 verticalAlignment = Alignment.Top) {
                 DesktopPanel(Modifier.weight(1f)) {
-                    Text("¿Qué nota quieres en el curso?", color = palette.strong, fontSize = 17.sp,
-                        lineHeight = 22.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(3.dp))
-                    Text("Elige tu meta y calculamos qué necesitas en la $targetTitle y en cada evidencia.",
-                        color = palette.muted, fontSize = 12.sp, lineHeight = 16.sp)
-                    Spacer(Modifier.height(14.dp))
-                    GoalChips(
-                        selectedGoal = selectedGoal,
-                        customOpen = customOpen,
-                        onSelect = { customOpen = false; selectedGoal = it },
-                        onCustom = { customOpen = true },
+                    TargetGoalPanel(
+                        course = course, detail = detail, grades = grades,
+                        units = units, hasTwoUnits = hasTwoUnits, targetTitle = targetTitle,
+                        targetUnit = targetUnit, values = values, percents = percents,
+                        requirement = requirement, evidence = evidence,
+                        targetScore = targetScore, achievedCourse = achievedCourse,
+                        selectedGoal = selectedGoal, customOpen = customOpen, customText = customText,
+                        manual = manual, mode = mode, saved = saved,
+                        ecText = ecText, edText = edText, epText = epText,
+                        onSelectGoal = { customOpen = false; selectedGoal = it },
+                        onCustomGoal = { customOpen = true },
+                        onCustomText = { customText = numericFilter(it) },
+                        onEc = { ecText = numericFilter(it) },
+                        onEd = { edText = numericFilter(it) },
+                        onEp = { epText = numericFilter(it) },
+                        onMode = { modeName = it.name },
+                        onSave = { savedKey = currentKey },
                     )
-                    if (customOpen) {
-                        Spacer(Modifier.height(10.dp))
-                        GradeField(
-                            value = customText,
-                            onValueChange = { customText = numericFilter(it) },
-                            label = "Otra nota",
-                            placeholder = "Entre 0 y 20",
-                            modifier = Modifier.width(160.dp),
-                        )
-                        if (goal == null) {
-                            Spacer(Modifier.height(4.dp))
-                            Text("Escribe una nota entre 0 y 20 para calcular la meta.",
-                                color = palette.warning, fontSize = 10.sp)
-                        }
-                    }
-                    if (manual && targetUnit != null) {
-                        Spacer(Modifier.height(14.dp))
-                        NotesForm(
-                            targetTitle = targetTitle,
-                            targetUnit = targetUnit,
-                            ecText = ecText,
-                            edText = edText,
-                            epText = epText,
-                            onEc = { ecText = numericFilter(it) },
-                            onEd = { edText = numericFilter(it) },
-                            onEp = { epText = numericFilter(it) },
-                        )
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    when {
-                        course == null -> DesktopEmpty("No hay un curso para simular.")
-                        detail == null -> DesktopEmpty(
-                            when {
-                                grades == null -> "Consultando las notas del curso…"
-                                grades.isFailure -> "No se pudieron consultar las notas de este curso."
-                                else -> "El curso no tiene notas registradas en Intranet."
-                            },
-                        )
-                        units.isEmpty() -> DesktopEmpty("El curso no reporta unidades todavía.")
-                        else -> {
-                            val firstUnit = units.getOrNull(0)
-                            UnitBlock(
-                                unit = firstUnit,
-                                title = firstUnit?.name?.takeIf { it.isNotBlank() } ?: "Unidad 1",
-                                closed = hasTwoUnits,
-                                values = if (hasTwoUnits) listOf(
-                                    gradeValue(firstUnit?.ec),
-                                    gradeValue(firstUnit?.ed),
-                                    gradeValue(firstUnit?.ep),
-                                ) else values,
-                                percents = listOf(
-                                    firstUnit?.ecPercent ?: 0,
-                                    firstUnit?.edPercent ?: 0,
-                                    firstUnit?.epPercent ?: 0,
-                                ),
-                                requirements = if (hasTwoUnits) null else evidence,
-                                total = when {
-                                    !hasTwoUnits && targetScore != null -> compactText(targetScore)
-                                    !hasTwoUnits && requirement.available -> requiredLabel(requirement)
-                                    else -> unitScore(firstUnit)?.let { compactText(it) } ?: "—"
-                                },
-                                totalSuffix = if (!hasTwoUnits && targetScore == null &&
-                                    requirement.available) "/ 20 necesaria" else "/ 20",
-                                accentTotal = !hasTwoUnits && targetScore == null && requirement.available,
-                            )
-                            if (hasTwoUnits && targetUnit != null) {
-                                Spacer(Modifier.height(16.dp))
-                                UnitBlock(
-                                    unit = targetUnit,
-                                    title = targetTitle,
-                                    closed = false,
-                                    values = values,
-                                    percents = percents,
-                                    requirements = evidence,
-                                    total = targetScore?.let { compactText(it) } ?: requiredLabel(requirement),
-                                    totalSuffix = when {
-                                        targetScore != null -> "/ 20"
-                                        requirement.available -> "/ 20 necesaria"
-                                        else -> "/ 20"
-                                    },
-                                    accentTotal = targetScore == null && requirement.available,
-                                )
-                            }
-                            Spacer(Modifier.height(14.dp))
-                            EffortRow(mode) { modeName = it.name }
-                            Spacer(Modifier.height(14.dp))
-                            ResultBand(
-                                goal = goal,
-                                requirement = requirement,
-                                evidence = evidence,
-                                values = values,
-                                achieved = achievedCourse,
-                                targetPhrase = if (hasTwoUnits) "la Unidad 2" else "la $targetTitle",
-                                saved = saved,
-                                canSave = requirement.available && goal != null,
-                                onSave = { savedKey = currentKey },
-                            )
-                        }
-                    }
                 }
                 if (course != null) {
                     Column(Modifier.width(420.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -618,6 +551,236 @@ fun CourseTargetScreen(
                     }
                 }
             }
+        }
+    }
+    } else {
+        FeatureScreen(
+            course?.let { courseDisplayName(it.name) } ?: "Meta del curso",
+            onBack = onBack,
+            subtitle = "Simulador de nota",
+        ) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                Spacer(Modifier.height(70.dp))
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text(
+                        when {
+                            course == null -> "No encontramos este curso en tu matrícula."
+                            detail == null && grades == null -> "Consultando las notas del curso…"
+                            detail == null -> "Simulador de nota · sin notas registradas"
+                            hasTwoUnits -> "Unidad 1 cerrada con " +
+                                (firstUnitScore?.let { compactText(it) } ?: "—")
+                            else -> "$targetTitle en curso"
+                        },
+                        color = palette.muted, fontSize = 12.sp, lineHeight = 16.sp,
+                    )
+                    if (course != null) {
+                        CourseInfoChips(detail, units, hasTwoUnits, targetTitle)
+                        SummaryCard(firstUnitScore, requirement, targetShort)
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(palette.card)
+                                .border(BorderStroke(1.dp, palette.cardBorder), RoundedCornerShape(50)).padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            listOf("Meta automática", "Ingresar notas").forEachIndexed { index, title ->
+                                DesktopPill(title, selected = tab == index, height = 34.dp,
+                                    onClick = { tab = index })
+                            }
+                        }
+                        DesktopPanel {
+                            TargetGoalPanel(
+                                course = course, detail = detail, grades = grades,
+                                units = units, hasTwoUnits = hasTwoUnits, targetTitle = targetTitle,
+                                targetUnit = targetUnit, values = values, percents = percents,
+                                requirement = requirement, evidence = evidence,
+                                targetScore = targetScore, achievedCourse = achievedCourse,
+                                selectedGoal = selectedGoal, customOpen = customOpen, customText = customText,
+                                manual = manual, mode = mode, saved = saved,
+                                ecText = ecText, edText = edText, epText = epText,
+                                onSelectGoal = { customOpen = false; selectedGoal = it },
+                                onCustomGoal = { customOpen = true },
+                                onCustomText = { customText = numericFilter(it) },
+                                onEc = { ecText = numericFilter(it) },
+                                onEd = { edText = numericFilter(it) },
+                                onEp = { epText = numericFilter(it) },
+                                onMode = { modeName = it.name },
+                                onSave = { savedKey = currentKey },
+                            )
+                        }
+                        RequiredCard(
+                            requirement = requirement,
+                            currentU1 = firstUnitScore,
+                            hasTwoUnits = hasTwoUnits,
+                            targetTitle = targetTitle,
+                        )
+                        if (detail != null) {
+                            OtherGoalsCard(currentU1, hasTwoUnits, targetShort)
+                            if (hasTwoUnits && targetUnit != null) {
+                                RepartoCard(
+                                    currentU1 = currentU1,
+                                    currentEC = ec,
+                                    goal = goal,
+                                    unit = targetUnit,
+                                )
+                            }
+                        }
+                        DesktopOutlinePill(
+                            label = "Abrir curso",
+                            onClick = { onOpenCourse(course.id) },
+                            leading = { DeskIcon(DeskIconKind.BOOK, Modifier.size(13.dp), color = palette.strong) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+    }
+}
+
+@Composable
+private fun TargetGoalPanel(
+    course: CourseSummary?,
+    detail: CourseGradeDetail?,
+    grades: Result<List<CourseGradeDetail>>?,
+    units: List<CourseGradeUnit>,
+    hasTwoUnits: Boolean,
+    targetTitle: String,
+    targetUnit: CourseGradeUnit?,
+    values: List<Double?>,
+    percents: List<Int>,
+    requirement: UnitRequirement,
+    evidence: List<Double?>?,
+    targetScore: Double?,
+    achievedCourse: Double?,
+    selectedGoal: Double,
+    customOpen: Boolean,
+    customText: String,
+    manual: Boolean,
+    mode: EffortMode,
+    saved: Boolean,
+    ecText: String,
+    edText: String,
+    epText: String,
+    onSelectGoal: (Double) -> Unit,
+    onCustomGoal: () -> Unit,
+    onCustomText: (String) -> Unit,
+    onEc: (String) -> Unit,
+    onEd: (String) -> Unit,
+    onEp: (String) -> Unit,
+    onMode: (EffortMode) -> Unit,
+    onSave: () -> Unit,
+) {
+    val palette = LocalGlassPalette.current
+    val goal = if (customOpen) gradeValue(customText)?.takeIf { it in 0.0..20.0 } else selectedGoal
+    Text("¿Qué nota quieres en el curso?", color = palette.strong, fontSize = 17.sp,
+        lineHeight = 22.sp, fontWeight = FontWeight.Bold)
+    Spacer(Modifier.height(3.dp))
+    Text("Elige tu meta y calculamos qué necesitas en la $targetTitle y en cada evidencia.",
+        color = palette.muted, fontSize = 12.sp, lineHeight = 16.sp)
+    Spacer(Modifier.height(14.dp))
+    GoalChips(
+        selectedGoal = selectedGoal,
+        customOpen = customOpen,
+        onSelect = { onSelectGoal(it) },
+        onCustom = onCustomGoal,
+    )
+    if (customOpen) {
+        Spacer(Modifier.height(10.dp))
+        GradeField(
+            value = customText,
+            onValueChange = onCustomText,
+            label = "Otra nota",
+            placeholder = "Entre 0 y 20",
+            modifier = Modifier.width(160.dp),
+        )
+        if (goal == null) {
+            Spacer(Modifier.height(4.dp))
+            Text("Escribe una nota entre 0 y 20 para calcular la meta.",
+                color = palette.warning, fontSize = 10.sp)
+        }
+    }
+    if (manual && targetUnit != null) {
+        Spacer(Modifier.height(14.dp))
+        NotesForm(
+            targetTitle = targetTitle,
+            targetUnit = targetUnit,
+            ecText = ecText,
+            edText = edText,
+            epText = epText,
+            onEc = onEc,
+            onEd = onEd,
+            onEp = onEp,
+        )
+    }
+    Spacer(Modifier.height(16.dp))
+    when {
+        course == null -> DesktopEmpty("No hay un curso para simular.")
+        detail == null -> DesktopEmpty(
+            when {
+                grades == null -> "Consultando las notas del curso…"
+                grades.isFailure -> "No se pudieron consultar las notas de este curso."
+                else -> "El curso no tiene notas registradas en Intranet."
+            },
+        )
+        units.isEmpty() -> DesktopEmpty("El curso no reporta unidades todavía.")
+        else -> {
+            val firstUnit = units.getOrNull(0)
+            UnitBlock(
+                unit = firstUnit,
+                title = firstUnit?.name?.takeIf { it.isNotBlank() } ?: "Unidad 1",
+                closed = hasTwoUnits,
+                values = if (hasTwoUnits) listOf(
+                    gradeValue(firstUnit?.ec),
+                    gradeValue(firstUnit?.ed),
+                    gradeValue(firstUnit?.ep),
+                ) else values,
+                percents = listOf(
+                    firstUnit?.ecPercent ?: 0,
+                    firstUnit?.edPercent ?: 0,
+                    firstUnit?.epPercent ?: 0,
+                ),
+                requirements = if (hasTwoUnits) null else evidence,
+                total = when {
+                    !hasTwoUnits && targetScore != null -> compactText(targetScore)
+                    !hasTwoUnits && requirement.available -> requiredLabel(requirement)
+                    else -> unitScore(firstUnit)?.let { compactText(it) } ?: "—"
+                },
+                totalSuffix = if (!hasTwoUnits && targetScore == null &&
+                    requirement.available) "/ 20 necesaria" else "/ 20",
+                accentTotal = !hasTwoUnits && targetScore == null && requirement.available,
+            )
+            if (hasTwoUnits && targetUnit != null) {
+                Spacer(Modifier.height(16.dp))
+                UnitBlock(
+                    unit = targetUnit,
+                    title = targetTitle,
+                    closed = false,
+                    values = values,
+                    percents = percents,
+                    requirements = evidence,
+                    total = targetScore?.let { compactText(it) } ?: requiredLabel(requirement),
+                    totalSuffix = when {
+                        targetScore != null -> "/ 20"
+                        requirement.available -> "/ 20 necesaria"
+                        else -> "/ 20"
+                    },
+                    accentTotal = targetScore == null && requirement.available,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            EffortRow(mode, onMode)
+            Spacer(Modifier.height(14.dp))
+            ResultBand(
+                goal = goal,
+                requirement = requirement,
+                evidence = evidence,
+                values = values,
+                achieved = achievedCourse,
+                targetPhrase = if (hasTwoUnits) "la Unidad 2" else "la $targetTitle",
+                saved = saved,
+                canSave = requirement.available && goal != null,
+                onSave = onSave,
+            )
         }
     }
 }
