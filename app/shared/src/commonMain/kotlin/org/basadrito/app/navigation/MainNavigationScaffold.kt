@@ -260,12 +260,7 @@ private fun DesktopRails(
         RailPanel {
             MainSection.entries.forEach { section ->
                 val enabled = section.destination != null
-                val isSelected = section.destination == selected ||
-                    (section == MainSection.COURSES && selected is AppDestination.CourseDetail) ||
-                    (section == MainSection.COURSES && selected is AppDestination.CourseTarget) ||
-                    (section == MainSection.TOOLS && selected in setOf(
-                        AppDestination.Tools, AppDestination.Averages, AppDestination.CampusMap, AppDestination.Consultant,
-                    ))
+                val isSelected = section.isSelectedIn(selected)
                 Box(
                     Modifier.size(48.dp).clip(CircleShape)
                         .background(if (isSelected) palette.accent else Color.Transparent)
@@ -326,12 +321,7 @@ internal fun MainBottomBar(selected: AppDestination, onSelect: (MainSection) -> 
     ) {
         MainSection.entries.forEach { section ->
             val enabled = section.destination != null
-            val isSelected = section.destination == selected ||
-                (section == MainSection.COURSES && selected is AppDestination.CourseDetail) ||
-                (section == MainSection.COURSES && selected is AppDestination.CourseTarget) ||
-                (section == MainSection.TOOLS && selected in setOf(
-                    AppDestination.Tools, AppDestination.Averages, AppDestination.CampusMap, AppDestination.Consultant,
-                ))
+            val isSelected = section.isSelectedIn(selected)
             Box(
                 Modifier.size(48.dp).clip(CircleShape)
                     .background(if (isSelected) palette.accent else Color.Transparent)
@@ -346,6 +336,15 @@ internal fun MainBottomBar(selected: AppDestination, onSelect: (MainSection) -> 
             }
         }
     }
+}
+
+/** Los destinos internos pertenecen a la sección de su entrada; se comparte entre riel y barra inferior. */
+internal fun MainSection.isSelectedIn(selected: AppDestination): Boolean = when (this) {
+    MainSection.COURSES -> selected is AppDestination.CourseDetail || selected is AppDestination.CourseTarget
+    MainSection.TOOLS -> selected in setOf(
+        AppDestination.Tools, AppDestination.Averages, AppDestination.CampusMap, AppDestination.Consultant,
+    )
+    else -> destination == selected
 }
 
 private fun MainSection.icon(): DrawableResource = when (this) {
