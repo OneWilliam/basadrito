@@ -71,7 +71,8 @@ data class GlassPalette(
 val DarkGlass = GlassPalette(
     base = Color(0xFF0C0C0C),
     panel = Color.Black.copy(alpha = 0.40f),
-    panelBorder = Color(0xFFF2F2F2).copy(alpha = 0.40f),
+    // Borde diseñado para oscuro: separación sutil, no un contorno claro.
+    panelBorder = Color.White.copy(alpha = 0.13f),
     pill = Color.Black.copy(alpha = 0.40f),
     card = Color.White.copy(alpha = 0.06f),
     cardBorder = Color.White.copy(alpha = 0.08f),

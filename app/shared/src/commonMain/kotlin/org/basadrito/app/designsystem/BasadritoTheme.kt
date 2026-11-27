@@ -38,7 +38,7 @@ val DarkColorScheme = darkColorScheme(
     surface = Color(0xFF1E1E25), onSurface = Color(0xFFF7F7F8),
     surfaceContainer = Color(0xFF28282E),
     surfaceVariant = Color(0xFF28282E), onSurfaceVariant = Color(0xFFB0B0B8),
-    outline = Color(0xFF77777E), outlineVariant = Color(0xFF33333A),
+    outline = Color(0xFF77777E), outlineVariant = Color(0xFF2C2C33),
     error = Color(0xFFE58073), onError = Color(0xFF360B08),
     errorContainer = Color(0xFF522522), onErrorContainer = Color(0xFFFFDAD4),
 )
