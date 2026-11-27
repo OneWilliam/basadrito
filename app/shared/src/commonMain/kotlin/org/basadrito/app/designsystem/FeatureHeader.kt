@@ -41,14 +41,11 @@ fun FeatureScreen(title: String, onBack: (() -> Unit)? = null, subtitle: String?
     }
 }
 
+/** Velo glass sobre la malla; el look lo da el fondo de escritorio, ya no una banda de color. */
 @Composable
 fun FeatureBackdrop(modifier: Modifier = Modifier, home: Boolean = false) {
-    val background = if (LocalDarkAppearance.current) {
-        if (home) Color(0xFF43171C) else Color(0xFF321719)
-    } else {
-        Color(0xFFFFC5BC)
-    }
-    Box(modifier.clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)).background(background))
+    val palette = LocalGlassPalette.current
+    Box(modifier.clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)).background(palette.pill))
 }
 
 /** Native controls shared by Inicio, Cursos and Ajustes. */

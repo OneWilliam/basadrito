@@ -64,9 +64,8 @@ internal fun MainNavigationScaffold(
                 profileInitials, onBack, backLabel, content)
         } else {
             Column(Modifier.fillMaxSize()) {
-                // La barra superior se mantiene; solo cambia la navegación inferior.
-                DesktopHeader(onSearch, onProfile, profileName, profileInitials, center?.unread ?: 0,
-                    onNotifications = center?.let { { it.open = true } }, onBack = null, backLabel = null)
+                CompactHeader(onSearch, onProfile, profileInitials, center?.unread ?: 0,
+                    onNotifications = center?.let { { it.open = true } })
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     CompactShell(selected, onSelect, content)
                 }
@@ -305,6 +304,55 @@ private fun RailCircle(selected: Boolean, description: String, onClick: () -> Un
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) { icon(if (selected) Color.White else palette.strong) }
+}
+
+/** Cabecera del layout compacto: mismas píldoras glass que el escritorio, ajustadas al ancho del teléfono. */
+@Composable
+private fun CompactHeader(
+    onSearch: () -> Unit,
+    onProfile: () -> Unit,
+    profileInitials: String,
+    unread: Int,
+    onNotifications: (() -> Unit)?,
+) {
+    val palette = LocalGlassPalette.current
+    val caption = LocalWindowCaptionHeight.current
+    val controlsInset = LocalWindowControlsInset.current
+    val barHeight = if (caption > 0.dp) caption else 64.dp
+    Row(
+        Modifier.fillMaxWidth().height(barHeight).padding(start = 16.dp, end = controlsInset + 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GlassPill(height = 42.dp, radius = HeaderPillRadius) {
+            DarkBrandMark(Modifier.size(24.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Basadrito", color = palette.strong, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        Spacer(Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val searchShape = RoundedCornerShape(12.dp)
+            Box(
+                Modifier.size(38.dp).clip(searchShape).background(palette.pill)
+                    .border(BorderStroke(1.dp, palette.panelBorder), searchShape)
+                    .clickable(onClick = onSearch)
+                    .semantics { contentDescription = "Buscar cursos, tareas y docentes" },
+                contentAlignment = Alignment.Center,
+            ) { SearchIcon(Modifier.size(15.dp), palette.strong) }
+            GlassPill(height = 42.dp, radius = HeaderPillRadius) {
+                BadgeBox(unread, size = 12.dp, fontSize = 8.sp, offsetX = 14.dp, offsetY = (-3).dp) {
+                    Box(Modifier.size(26.dp).clip(CircleShape).background(palette.glow), contentAlignment = Alignment.Center) {
+                        IconButton(onClick = { onNotifications?.invoke() }, enabled = onNotifications != null,
+                            modifier = Modifier.size(26.dp)) {
+                            BellIcon(Modifier.size(14.dp), palette.strong)
+                        }
+                    }
+                }
+                IconButton(onClick = onProfile, modifier = Modifier.size(26.dp)) {
+                    InitialsAvatar(profileInitials.ifBlank { "B" }, size = 26.dp, fontSize = 10.sp)
+                }
+            }
+        }
+    }
 }
 
 /** Barra inferior flotante del layout compacto: píldora compacta con selección circular, como el riel de escritorio. */

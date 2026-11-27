@@ -94,7 +94,7 @@ fun HomeRoute(access: PortalAccess, createViewModel: () -> DashboardViewModel, o
                 Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().align(Alignment.TopCenter)
                     .padding(start = 18.dp, end = 14.dp, top = 95.dp, bottom = 4.dp)) {
                     Surface(Modifier.fillMaxWidth().testTag("home-summary"), shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                        color = LocalGlassPalette.current.card, border = BorderStroke(1.dp, LocalGlassPalette.current.cardBorder)) {
                         Column(Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Dashboard académico", fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
