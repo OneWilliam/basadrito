@@ -312,37 +312,37 @@ private fun RailCircle(selected: Boolean, description: String, onClick: () -> Un
     ) { icon(if (selected) Color.White else palette.strong) }
 }
 
-/** Barra inferior flotante del layout compacto; se separa del borde como en escritorio. */
+/** Barra inferior flotante del layout compacto: píldora compacta con selección circular, como el riel de escritorio. */
 @Composable
-private fun MainBottomBar(selected: AppDestination, onSelect: (MainSection) -> Unit, modifier: Modifier = Modifier) {
+internal fun MainBottomBar(selected: AppDestination, onSelect: (MainSection) -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(60.dp)
     Row(
-        modifier.fillMaxWidth().height(64.dp).clip(shape).background(palette.pill)
+        modifier.clip(shape).background(palette.pill)
             .border(BorderStroke(1.dp, palette.panelBorder), shape)
-            .padding(horizontal = 6.dp).selectableGroup(),
+            .padding(horizontal = 14.dp, vertical = 8.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MainSection.entries.forEach { section ->
             val enabled = section.destination != null
             val isSelected = section.destination == selected ||
-                (section == MainSection.COURSES && selected is AppDestination.CourseDetail)
-            val tint = if (isSelected) palette.accent else palette.muted
-            Column(
-                Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(24.dp))
-                    .background(if (isSelected) palette.accentSoft else Color.Transparent)
+                (section == MainSection.COURSES && selected is AppDestination.CourseDetail) ||
+                (section == MainSection.COURSES && selected is AppDestination.CourseTarget) ||
+                (section == MainSection.TOOLS && selected in setOf(
+                    AppDestination.Tools, AppDestination.Averages, AppDestination.CampusMap, AppDestination.Consultant,
+                ))
+            Box(
+                Modifier.size(48.dp).clip(CircleShape)
+                    .background(if (isSelected) palette.accent else Color.Transparent)
                     .selectable(isSelected, enabled = enabled, role = Role.Tab, onClick = { onSelect(section) })
                     .semantics { contentDescription = if (enabled) section.label else "${section.label}, próximamente" }
-                    .padding(vertical = 8.dp).alpha(if (enabled) 1f else 0.45f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                    .alpha(if (enabled) 1f else 0.45f),
+                contentAlignment = Alignment.Center,
             ) {
-                if (section == MainSection.TOOLS) GridIcon(Modifier.size(18.dp), tint)
-                else Icon(painterResource(section.icon()), null, Modifier.size(18.dp), tint = tint)
-                Spacer(Modifier.height(3.dp))
-                Text(section.label, fontSize = 10.sp, lineHeight = 12.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    color = tint, maxLines = 1)
+                val tint = if (isSelected) Color.White else palette.strong
+                if (section == MainSection.TOOLS) GridIcon(Modifier.size(22.dp), tint)
+                else Icon(painterResource(section.icon()), null, Modifier.size(22.dp), tint = tint)
             }
         }
     }
