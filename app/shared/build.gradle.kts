@@ -7,9 +7,15 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.storytale)
 }
 
 kotlin {
+    // El plugin de Storytale añade .dependsOn() manuales para sus source sets
+    // *Stories, lo que cancela el template jerárquico automático de KMP.
+    // Se re-aplica explícitamente para que iosMain/jsMain/etc. queden cableados.
+    applyDefaultHierarchyTemplate()
+
     listOf(
         iosArm64(),
         iosSimulatorArm64()
@@ -84,6 +90,11 @@ kotlin {
         }
         jsMain.dependencies {
             implementation(libs.wrappers.browser)
+        }
+        // La galería desktop necesita la nativa de Skiko del sistema actual,
+        // igual que el desktopApp; sin ella jvmStoriesRun no puede abrir ventana.
+        getByName("jvmStories").dependencies {
+            implementation(compose.desktop.currentOs)
         }
     }
 }
