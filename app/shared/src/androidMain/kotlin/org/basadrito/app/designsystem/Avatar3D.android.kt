@@ -54,8 +54,8 @@ actual fun BasadritoAvatar3D(modifier: Modifier) {
             camera = camera,
             lighting = Lighting(
                 direction = Float3(0.4f, -0.8f, 0.5f),
-                intensity = 12_000f,
-                ambientIntensity = 0.9f,
+                intensity = 6_000f,
+                ambientIntensity = 0.5f,
                 castShadows = true,
             ),
             // HDRI de estudio azul, equivalente al «blue photo studio» que usa la
