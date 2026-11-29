@@ -39,13 +39,14 @@ data class UnitPerformance(val course: String, val u1: Double?, val u2: Double?)
 
 /** Primeras dos unidades de cada curso, en el orden reportado por Intranet. */
 internal fun unitPerformance(grades: List<CourseGradeDetail>, limit: Int = 6): List<UnitPerformance> =
-    grades.take(limit).map { detail ->
-        UnitPerformance(
-            course = courseDisplayName(detail.courseName),
-            u1 = gradeValue(detail.units.getOrNull(0)?.total),
-            u2 = gradeValue(detail.units.getOrNull(1)?.total),
-        )
-    }
+    grades.mapNotNull { detail ->
+        val unit1 = gradeValue(detail.units.getOrNull(0)?.total)
+        val unit2 = gradeValue(detail.units.getOrNull(1)?.total)
+        // Solo entran cursos con al menos una nota: un curso sin notas no es un
+        // hueco en la gráfica, es un curso que aún no tiene nada que mostrar.
+        if (unit1 == null && unit2 == null) null
+        else UnitPerformance(course = courseDisplayName(detail.courseName), u1 = unit1, u2 = unit2)
+    }.take(limit)
 
 data class AttendanceSummary(
     val course: String,
