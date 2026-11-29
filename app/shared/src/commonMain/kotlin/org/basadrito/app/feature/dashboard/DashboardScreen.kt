@@ -80,8 +80,8 @@ fun DashboardScreen(courses: List<CourseSummary>, isLoading: Boolean, errorMessa
             FeatureBackdrop(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Bottom, unbounded = true).height(200.dp))
             Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp)) {
-              Text(if (isLoading && snapshotState.source == null) "Consultando cursos…" else courseHeaderLabel(courses), color = if (LocalDarkAppearance.current) Color.White else BasadritoColors.ink,
-                  style = MaterialTheme.typography.labelMedium)
+              // El resumen "Semestre · N cursos · Semana" sobraba: el título ya dice
+              // Cursos y la semana vive en el dashboard.
               Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
                   BasicTextField(query, { query = it }, singleLine = true,
                       textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp),
