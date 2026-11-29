@@ -109,86 +109,85 @@ internal fun HomeDesktop(
     }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-
-        // ── Cabecera con saludo + CTA asistente ──────────────────────────────
-        HomeHeader(
-            greeting = greeting,
-            name = name,
+        DesktopPageHeader(
+            title = "$greeting, $name",
             subtitle = subtitle,
-            palette = palette,
+            actions = {
+                if (canRefresh) DesktopOutlinePill(
+                    label = if (feed.isRefreshing) "Actualizando…" else "Actualizar",
+                    onClick = onRefresh,
+                    enabled = !feed.isRefreshing,
+                    modifier = Modifier.semantics { contentDescription = "Actualizar datos académicos" },
+                    leading = {
+                        if (feed.isRefreshing) CircularProgressIndicator(
+                            Modifier.size(14.dp), strokeWidth = 2.dp, color = palette.muted,
+                        ) else DeskIcon(DeskIconKind.TREND, Modifier.size(14.dp), palette.muted)
+                    },
+                )
+            },
         )
-
-        Spacer(Modifier.height(16.dp))
-
-        // ── Fila 1: KPIs (4 tarjetas compactas) ─────────────────────────────
-        KpiStrip(
-            credits = feed.snapshot.credits,
-            week = week,
-            average = average.value,
-            pendingCount = pending?.size,
-            pendingPartial = feed.tasksPartial || feed.hasUnknownTaskStatus,
-            tasksKnown = feed.snapshot.tasks != null,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(Modifier.height(16.dp))
-
-        // ── Fila 2: gráfico notas + columna derecha ──────────────────────────
+        Spacer(Modifier.height(18.dp))
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            // Columna izquierda: notas, unidades (dos tarjetas compactas) y asistencia
-            Column(Modifier.weight(1.6f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                GradesCard(
-                    grades = grades,
-                    points = chartData,
-                    period = period,
-                    modifier = Modifier.fillMaxWidth().height(250.dp),
-                )
+            Column(Modifier.weight(1.55f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(
-                    Modifier.fillMaxWidth().height(132.dp),
+                    Modifier.fillMaxWidth().height(170.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    UnitCard(
-                        title = "Nota de Unidad 1",
-                        value = unitDetail?.units?.getOrNull(0)?.let { gradeValue(it.total) },
-                        unit = unitDetail?.units?.getOrNull(0),
-                        course = unitDetail?.courseName,
-                        closed = true,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
-                    UnitCard(
-                        title = "Nota de Unidad 2",
-                        value = unitDetail?.units?.getOrNull(1)?.let { gradeValue(it.total) },
-                        unit = unitDetail?.units?.getOrNull(1),
-                        course = unitDetail?.courseName,
-                        closed = false,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
+                    CreditCard(feed.snapshot.credits, Modifier.weight(0.95f).fillMaxHeight())
+                    WeekCard(week, period, Modifier.weight(1.05f).fillMaxHeight())
                 }
                 Row(
-                    Modifier.fillMaxWidth().height(190.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    Modifier.fillMaxWidth().height(288.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    GradesCard(
+                        grades = grades,
+                        points = chartData,
+                        period = period,
+                        modifier = Modifier.weight(1.85f).fillMaxHeight(),
+                    )
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        UnitCard(
+                            title = "Nota de Unidad 1",
+                            value = unitDetail?.units?.getOrNull(0)?.let { gradeValue(it.total) },
+                            unit = unitDetail?.units?.getOrNull(0),
+                            course = unitDetail?.courseName,
+                            closed = true,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                        )
+                        UnitCard(
+                            title = "Nota de Unidad 2",
+                            value = unitDetail?.units?.getOrNull(1)?.let { gradeValue(it.total) },
+                            unit = unitDetail?.units?.getOrNull(1),
+                            course = unitDetail?.courseName,
+                            closed = false,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                        )
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().height(218.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     AverageCard(
                         average = average.value,
                         unitOneAverage = unitOneAverage,
                         delta = delta,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        modifier = Modifier.weight(0.98f).fillMaxHeight(),
                     )
                     AttendanceCard(
                         rows = attendance,
                         global = globalAttendance,
                         hasData = attendanceRows != null,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        modifier = Modifier.weight(1.02f).fillMaxHeight(),
                     )
                 }
             }
-
-            // Columna derecha: clases hoy + pendientes
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 TodayClassesCard(
                     date = date,
                     period = period,
@@ -196,7 +195,7 @@ internal fun HomeDesktop(
                     hasSchedule = feed.snapshot.classes != null,
                     focus = focusClass,
                     now = now,
-                    modifier = Modifier.fillMaxWidth().height(286.dp),
+                    modifier = Modifier.fillMaxWidth().height(350.dp),
                 )
                 PendingCard(
                     tasks = pending,
@@ -206,254 +205,11 @@ internal fun HomeDesktop(
                     classRow = focusClass,
                     now = now,
                     onCalendar = onCalendar,
-                    modifier = Modifier.fillMaxWidth().height(336.dp),
+                    modifier = Modifier.fillMaxWidth().height(356.dp),
                 )
             }
         }
-
         Spacer(Modifier.height(12.dp))
-    }
-}
-
-/* ───────────────────────────── Cabecera + asistente ─────────────────────────── */
-
-@Composable
-private fun HomeHeader(
-    greeting: String,
-    name: String,
-    subtitle: String,
-    palette: GlassPalette,
-) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                "$greeting, $name",
-                color = palette.strong,
-                fontSize = 26.sp,
-                lineHeight = 32.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                subtitle,
-                color = palette.muted,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        AssistantCta(
-            palette = palette,
-            modifier = Modifier.weight(1.1f),
-        )
-    }
-}
-
-/* ───────────────────────────── CTA del asistente ────────────────────────────── */
-
-@Composable
-private fun AssistantCta(
-    palette: GlassPalette,
-    modifier: Modifier = Modifier,
-) {
-    DesktopCard(modifier.height(68.dp), padding = 0.dp) {
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(
-                Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            listOf(palette.accent.copy(alpha = 0.85f), palette.accent.copy(alpha = 0.30f)),
-                        )
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                DeskIcon(DeskIconKind.SPARKLES, Modifier.size(20.dp), Color.White)
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "¿En qué puedo ayudarte?",
-                    color = palette.strong,
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
-                Text(
-                    "Pregunta sobre notas, horarios o tareas",
-                    color = palette.muted,
-                    fontSize = 10.sp,
-                    lineHeight = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            GlassPill(
-                height = 28.dp,
-                color = palette.accent,
-                borderColor = Color.Transparent,
-            ) {
-                Text(
-                    "Preguntar",
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    lineHeight = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-/* ─────────────────────────── KPI strip (3 chips) ───────────────────────────── */
-
-@Composable
-private fun KpiStrip(
-    credits: CreditProgress?,
-    week: Pair<Int, Int>?,
-    average: Double?,
-    pendingCount: Int?,
-    pendingPartial: Boolean,
-    tasksKnown: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val palette = LocalGlassPalette.current
-    Row(modifier.height(88.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-
-        KpiChip(
-            label = "Avance curricular",
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-        ) {
-            Text(
-                credits?.let { "${it.approved} / ${it.total}" } ?: "—",
-                color = palette.strong,
-                fontSize = 20.sp,
-                lineHeight = 24.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-            )
-            Text(
-                credits?.fraction?.let { "${decimalDot(it * 100, 1)} % aprobado" } ?: "Sin datos",
-                color = palette.muted,
-                fontSize = 9.5.sp,
-                lineHeight = 12.sp,
-                maxLines = 1,
-            )
-        }
-
-        KpiChip(
-            label = "Semana académica",
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-        ) {
-            Text(
-                week?.let { "Semana ${it.first}" } ?: "Por confirmar",
-                color = palette.strong,
-                fontSize = 20.sp,
-                lineHeight = 24.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-            )
-            Text(
-                week?.let { "${(it.first * 100.0 / it.second).roundToInt()} % del semestre" } ?: "Sin fechas",
-                color = palette.muted,
-                fontSize = 9.5.sp,
-                lineHeight = 12.sp,
-                maxLines = 1,
-            )
-        }
-
-        KpiChip(
-            label = "Promedio",
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-        ) {
-            Text(
-                average?.let { decimalDot(it, 2) } ?: "—",
-                color = palette.strong,
-                fontSize = 20.sp,
-                lineHeight = 24.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-            )
-            Text(
-                if (average != null) "sobre 20" else "Sin notas",
-                color = palette.muted,
-                fontSize = 9.5.sp,
-                lineHeight = 12.sp,
-                maxLines = 1,
-            )
-        }
-
-        KpiChip(
-            label = "Pendientes",
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            accent = if (tasksKnown && (pendingCount ?: 0) > 0) palette.accent else null,
-        ) {
-            Text(
-                when {
-                    !tasksKnown -> "—"
-                    pendingCount == null -> "—"
-                    else -> "$pendingCount${if (pendingPartial) "+" else ""}"
-                },
-                color = if (tasksKnown && (pendingCount ?: 0) > 0) palette.accent else palette.strong,
-                fontSize = 20.sp,
-                lineHeight = 24.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-            )
-            Text(
-                if (!tasksKnown) "Sin datos aún"
-                else if ((pendingCount ?: 0) == 0) "Todo al día"
-                else "por entregar",
-                color = palette.muted,
-                fontSize = 9.5.sp,
-                lineHeight = 12.sp,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun KpiChip(
-    label: String,
-    modifier: Modifier = Modifier,
-    accent: Color? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val palette = LocalGlassPalette.current
-    DesktopCard(modifier, padding = 0.dp) {
-        Column(
-            Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (accent != null) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(accent))
-                }
-                Text(
-                    label,
-                    color = palette.faint,
-                    fontSize = 9.5.sp,
-                    lineHeight = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
-        }
     }
 }
 
