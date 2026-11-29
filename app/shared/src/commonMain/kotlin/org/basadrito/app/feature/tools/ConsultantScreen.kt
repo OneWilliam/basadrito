@@ -236,10 +236,10 @@ private fun HomeView(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.weight(1.4f).fillMaxWidth(),
+            Modifier.weight(1.8f).fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
-            BasadritoAvatar3D(Modifier.fillMaxSize().widthIn(max = 460.dp))
+            BasadritoAvatar3D(Modifier.fillMaxSize().widthIn(max = 560.dp))
         }
         Spacer(Modifier.height(16.dp))
         Text("Hola, soy tu consultor", color = palette.strong, fontSize = 26.sp, lineHeight = 32.sp,
@@ -264,7 +264,7 @@ private fun HomeView(
                 DesktopPill(chip, height = 38.dp, onClick = { onAsk(chip) })
             }
         }
-        Spacer(Modifier.weight(0.6f))
+        Spacer(Modifier.weight(0.45f))
         ConsultantComposer(
             draft = draft,
             onDraft = onDraft,
@@ -320,9 +320,11 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
                 DeskIcon(DeskIconKind.CLOSE, Modifier.size(17.dp), palette.muted)
             }
         }
-        Spacer(Modifier.weight(0.7f))
         val nivel = stt.nivel.collectAsState().value
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
             // Anillos que respiran mientras escucha y crecen con el nivel del micrófono:
             // feedback inmediato de "te estoy escuchando", antes de que haya palabras.
             val rings = rememberInfiniteTransition(label = "anillos")
@@ -331,13 +333,14 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
             val impulso = 1f + 0.30f * nivel
             listOf(ring, ring2).forEach { phase ->
                 Box(
-                    Modifier.size(((260f + 110f * phase) * impulso).dp).alpha(((1f - phase) * (0.35f + 0.45f * nivel)))
+                    Modifier.fillMaxHeight(((0.88f + 0.09f * phase) * impulso).coerceIn(0.2f, 1f))
+                        .aspectRatio(1f).alpha(((1f - phase) * (0.35f + 0.45f * nivel)))
                         .clip(CircleShape).border(BorderStroke(1.5.dp, palette.accent), CircleShape),
                 )
             }
-            BasadritoAvatar3D(Modifier.size(250.dp))
+            BasadritoAvatar3D(Modifier.fillMaxHeight(0.80f).aspectRatio(1f))
         }
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(18.dp))
         Text(
             when {
                 procesando -> "Transcribiendo…"
@@ -423,7 +426,7 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(24.dp))
         Box(
             Modifier.size(76.dp).clip(CircleShape)
                 .background(if (escuchandoUi) palette.accent else palette.card)
