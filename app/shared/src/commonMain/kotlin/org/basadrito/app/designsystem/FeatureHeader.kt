@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -33,8 +34,15 @@ fun FeatureScreen(title: String, onBack: (() -> Unit)? = null, subtitle: String?
     val center = LocalNotificationCenter.current
     Box(Modifier.fillMaxSize().background(background)) {
         content()
-        Surface(color = if (scrolled) MaterialTheme.colorScheme.background else Color.Transparent,
-            shadowElevation = if (scrolled) 2.dp else 0.dp) {
+        // La cabecera va fija sobre el contenido. Compose no tiene blur de fondo,
+        // así que se usa un velo del color base que se desvanece: al desplazar,
+        // el contenido pasa por debajo sin mezclarse con el título.
+        val scrim = if (scrolled) {
+            Brush.verticalGradient(listOf(background, background.copy(alpha = 0.92f), background.copy(alpha = 0f)))
+        } else {
+            Brush.verticalGradient(listOf(background.copy(alpha = 0.85f), background.copy(alpha = 0.55f), background.copy(alpha = 0f)))
+        }
+        Box(Modifier.fillMaxWidth().align(Alignment.TopCenter).background(scrim)) {
             FeatureHeader(title, onBack, subtitle, scrolled, home, onNotifications ?: center?.let { { it.open = true } },
                 if (onNotifications != null) unreadCount else center?.unread ?: 0)
         }
