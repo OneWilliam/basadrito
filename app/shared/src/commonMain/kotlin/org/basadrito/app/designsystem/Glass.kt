@@ -80,7 +80,7 @@ data class GlassPalette(
  * fondo #060b14 · tarjeta #10111a→#090a13 · borde #28364a · acento #6d4aff.
  */
 val DarkGlass = GlassPalette(
-    base = Color(0xFF060B14),
+    base = Color(0xFF05060F),
     panel = Color(0xFF10111A),
     panelBorder = Color(0xFF28364A),
     pill = Color(0xFF10111A),
@@ -98,7 +98,7 @@ val DarkGlass = GlassPalette(
     warningSoft = Color(0xFFFF6B5E).copy(alpha = 0.18f),
     meshWarm = Color(0xFF2A1B4D),
     meshRed = Color(0xFF1B2340),
-    meshDeep = Color(0xFF060B14),
+    meshDeep = Color(0xFF05060F),
     onAccent = Color.White,
     glow = Color(0xFF7254B7).copy(alpha = 0.25f),
     cardTop = Color(0xFF10111A),
@@ -260,10 +260,12 @@ fun GlassPill(
     } else {
         Brush.verticalGradient(listOf(color, color))
     }
+    // En Figma las píldoras de la cabecera y del riel no llevan contorno: solo el
+    // degradado. El borde se dibuja únicamente si el llamador lo pide.
+    val base = modifier.height(height).clip(shape).background(fill)
+    val shaped = if (borderColor != null) base.border(BorderStroke(1.dp, borderColor), shape) else base
     Row(
-        modifier.height(height).clip(shape).background(fill)
-            .border(BorderStroke(1.dp, borderColor ?: palette.panelBorder), shape)
-            .padding(horizontal = 14.dp),
+        shaped.padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )

@@ -279,13 +279,17 @@ fun DesktopEmpty(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun DesktopAccentCard(
     modifier: Modifier = Modifier,
-    color: Color = Color(0xFF4B4DBB),
+    color: Color = Color(0xFF5537D9),
     radius: Dp = 22.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
+    // Figma: la tarjeta de promedio es un degradado violeta, más claro arriba
+    // (#7b5cff) y cerrando en violet/600 (#5537d9), no un relleno plano.
     Column(
-        modifier.clip(shape).background(color).padding(20.dp),
+        modifier.clip(shape)
+            .background(Brush.verticalGradient(listOf(Color(0xFF7B5CFF), color)))
+            .padding(20.dp),
         content = content,
     )
 }
