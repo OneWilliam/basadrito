@@ -387,34 +387,19 @@ internal fun HomeDesktop(
                 metrics = metrics,
             )
         }
-        val averageSlot: @Composable (Modifier) -> Unit = { m ->
-            AverageCard(
+        // Fila 3: una sola tarjeta contenedora con promedio, notas, avance y la
+        // banda de unidades dentro (nodo 1064:2597).
+        val performanceSlot: @Composable (Modifier) -> Unit = { m ->
+            PerformanceCard(
                 average = average.value,
                 unitOneAverage = unitOneAverage,
+                unitTwoAverage = unitTwoAverage,
                 delta = delta,
-                modifier = m,
-                metrics = metrics,
-            )
-        }
-        val gradesSlot: @Composable (Modifier) -> Unit = { m ->
-            GradesCard(
                 grades = grades,
                 points = chartData,
                 period = period,
-                modifier = m,
-                metrics = metrics,
-            )
-        }
-        val creditSlot: @Composable (Modifier) -> Unit = { m ->
-            CreditCard(feed.snapshot.credits, m, metrics)
-        }
-        val unitSlot: @Composable (Modifier) -> Unit = { m ->
-            // Banda inferior: 2 tarjetas de 604 x 66 separadas 23 px, a 20 px del
-            // bloque de notas (top 359.25 dentro de la tarjeta de 450).
-            UnitComparisonStrip(
-                points = comparison,
-                unitOne = unitOneAverage,
-                unitTwo = unitTwoAverage,
+                credits = feed.snapshot.credits,
+                comparison = comparison,
                 unitOneClosed = week?.let { it.first > it.second / 2 } ?: false,
                 unitTwoClosed = week?.let { it.first >= it.second } ?: false,
                 metrics = metrics,
@@ -451,10 +436,7 @@ internal fun HomeDesktop(
                     attendanceSlot(Modifier.fillMaxWidth().height(metrics.attendanceHeight))
                     pendingSlot(Modifier.fillMaxWidth().height(metrics.rowTwoHeight))
                     todaySlot(Modifier.fillMaxWidth().height(metrics.todayHeight))
-                    averageSlot(Modifier.fillMaxWidth().height(metrics.averageHeight))
-                    gradesSlot(Modifier.fillMaxWidth().height(metrics.gradesHeight))
-                    creditSlot(Modifier.fillMaxWidth().height(metrics.creditHeight))
-                    unitSlot(Modifier.fillMaxWidth())
+                    performanceSlot(Modifier.fillMaxWidth())
                     peopleSlot(Modifier.fillMaxWidth().height(metrics.peopleHeight))
                 }
                 // Medio: dos columnas de 385. "Tu semana" necesita el ancho
@@ -473,12 +455,7 @@ internal fun HomeDesktop(
                         pendingSlot(Modifier.width(column(metrics.pendingWidth)).height(metrics.rowTwoHeight))
                         todaySlot(Modifier.width(column(metrics.todayWidth)).height(metrics.todayHeight))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
-                        averageSlot(Modifier.width(column(metrics.averageWidth)).height(metrics.averageHeight))
-                        gradesSlot(Modifier.width(column(metrics.gradesWidth)).height(metrics.gradesHeight))
-                    }
-                    creditSlot(Modifier.fillMaxWidth().height(metrics.creditHeight))
-                    unitSlot(Modifier.fillMaxWidth())
+                    performanceSlot(Modifier.fillMaxWidth())
                     peopleSlot(Modifier.fillMaxWidth().height(metrics.peopleHeight))
                 }
                 // Expandido: 437 / 436 / 360 y 895 + 360, como el volcado.
@@ -497,12 +474,7 @@ internal fun HomeDesktop(
                         pendingSlot(Modifier.width(column(metrics.pendingWidth)).height(metrics.rowTwoHeight))
                         todaySlot(Modifier.width(column(metrics.todayWidth)).height(metrics.todayHeight))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
-                        averageSlot(Modifier.width(column(metrics.averageWidth)).height(metrics.averageHeight))
-                        gradesSlot(Modifier.width(column(metrics.gradesWidth)).height(metrics.gradesHeight))
-                        creditSlot(Modifier.width(column(metrics.creditWidth)).height(metrics.creditHeight))
-                    }
-                    unitSlot(Modifier.fillMaxWidth())
+                    performanceSlot(Modifier.fillMaxWidth())
                 }
             }
             Spacer(Modifier.height(metrics.gap))
@@ -815,50 +787,174 @@ internal fun GradesCard(
     period: String?,
     modifier: Modifier = Modifier,
     metrics: DashMetrics = DashMetrics.Expanded,
+    /** En expandido el bloque vive dentro de la tarjeta de rendimiento, sin
+     *  tarjeta ni padding propios (mide 552 x 264 en el volcado). */
+    embedded: Boolean = false,
+) {
+    if (embedded) {
+        Column(modifier) { GradesBody(grades, points, period) }
+    } else {
+        // Bloque de notas del diseño: cabecera 16 + 12, leyenda y gráfico de 178 px.
+        DesktopCard(modifier, radius = dashCardRadius, padding = 20.dp) {
+            GradesBody(grades, points, period)
+        }
+    }
+}
+
+/** Contenido de notas, compartido por la tarjeta suelta y el contenedor. */
+@Composable
+private fun ColumnScope.GradesBody(
+    grades: Result<List<CourseGradeDetail>>?,
+    points: List<UnitPerformance>,
+    period: String?,
 ) {
     val palette = LocalGlassPalette.current
-    // Bloque de notas del diseño: cabecera 16 + 12, leyenda y gráfico de 178 px.
-    DesktopCard(modifier, radius = dashCardRadius, padding = 20.dp) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("Notas por curso", color = palette.strong, fontSize = 16.sp, lineHeight = 19.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1)
-                DashCardSubtitle("Nota de Unidad 1 y Unidad 2 en cada curso")
-            }
-            Spacer(Modifier.width(12.dp))
-            DashChip(verticalPadding = 4.dp) {
-                DashChipText("Unidad 2 en curso")
-            }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text("Notas por curso", color = palette.strong, fontSize = 16.sp, lineHeight = 19.sp,
+                fontWeight = FontWeight.SemiBold, maxLines = 1)
+            DashCardSubtitle("Nota de Unidad 1 y Unidad 2 en cada curso")
         }
-        Spacer(Modifier.height(9.dp))
-        Row(
-            Modifier.fillMaxWidth().height(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LegendDot(palette.info, "Unidad 1")
-            LegendDot(dashMint, "Unidad 2")
+        Spacer(Modifier.width(12.dp))
+        DashChip(verticalPadding = 4.dp) {
+            DashChipText("Unidad 2 en curso")
+        }
+    }
+    Spacer(Modifier.height(9.dp))
+    Row(
+        Modifier.fillMaxWidth().height(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LegendDot(palette.info, "Unidad 1")
+        LegendDot(dashMint, "Unidad 2")
+        if (period != null) {
+            Spacer(Modifier.weight(1f))
+            Text("Semestre $period", color = palette.faint, fontSize = 11.sp, lineHeight = 14.sp,
+                maxLines = 1)
+        }
+    }
+    Spacer(Modifier.height(7.dp))
+    when {
+        // El gráfico toma el alto que queda del bloque: en el contenedor de
+        // rendimiento las notas miden 264 y no cabría un alto fijo de 178.
+        points.isNotEmpty() -> UnitLineChart(points, Modifier.fillMaxWidth().weight(1f))
+        grades == null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
+            DesktopEmpty("Consultando notas del período…")
+        }
+        grades.isFailure -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
+            DesktopEmpty("No se pudieron cargar las notas de este período.")
+        }
+        else -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
+            DesktopEmpty("Sin notas por unidad para este período.")
+        }
+    }
+}
+
+/**
+ * Fila 3 del diseño (nodo 1064:2597): una tarjeta contenedora de 1279 x 450 con
+ * borde y padding 23.25. Dentro van el promedio (324 x 264), las notas (552),
+ * el avance curricular (307 x 264) y, 20 px más abajo, la banda de unidades de
+ * 604 x 66. En tableta la rejilla interior baja a dos columnas y en móvil se
+ * apila; la banda conserva sus 66 px y su separación de 23.
+ */
+@Composable
+private fun PerformanceCard(
+    average: Double?,
+    unitOneAverage: Double?,
+    unitTwoAverage: Double?,
+    delta: Double?,
+    grades: Result<List<CourseGradeDetail>>?,
+    points: List<UnitPerformance>,
+    period: String?,
+    credits: CreditProgress?,
+    comparison: List<UnitPerformance>,
+    unitOneClosed: Boolean,
+    unitTwoClosed: Boolean,
+    metrics: DashMetrics,
+    modifier: Modifier = Modifier,
+) {
+    DesktopCard(modifier, radius = dashCardRadius, padding = metrics.padding) {
+        Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+            DashCardTitle(
+                "Rendimiento académico", Modifier.weight(1f),
+                fontSize = metrics.cardTitle, lineHeight = metrics.cardTitleLine,
+            )
             if (period != null) {
-                Spacer(Modifier.weight(1f))
-                Text("Semestre $period", color = palette.faint, fontSize = 11.sp, lineHeight = 14.sp,
-                    maxLines = 1)
+                DashChip(verticalPadding = 4.dp) { DashChipText("Semestre $period") }
             }
         }
-        Spacer(Modifier.height(7.dp))
-        when {
-            // El gráfico toma el alto que queda del bloque: en el contenedor de
-            // rendimiento la tarjeta de notas mide 264 y no cabría un alto fijo.
-            points.isNotEmpty() -> UnitLineChart(points, Modifier.fillMaxWidth().weight(1f))
-            grades == null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
-                DesktopEmpty("Consultando notas del período…")
-            }
-            grades.isFailure -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
-                DesktopEmpty("No se pudieron cargar las notas de este período.")
-            }
-            else -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
-                DesktopEmpty("Sin notas por unidad para este período.")
+        Spacer(Modifier.height(metrics.gap))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val gap = metrics.gap
+            when (metrics.breakpoint) {
+                // 324 + 24 + 552 + 24 + 307: el ancho exacto del volcado. Si la
+                // ventana no llega, los tres bloques se escalan en bloque.
+                DashBreakpoint.Expanded -> {
+                    val reference =
+                        metrics.averageWidth + gap + metrics.gradesWidth + gap + metrics.creditWidth
+                    val fit = (maxWidth / reference).coerceIn(0f, 1f)
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        AverageCard(
+                            average, unitOneAverage, delta,
+                            Modifier.width(metrics.averageWidth * fit).height(metrics.averageHeight),
+                            metrics,
+                        )
+                        GradesCard(
+                            grades, points, period,
+                            Modifier.width(metrics.gradesWidth * fit).height(metrics.gradesHeight),
+                            metrics, embedded = true,
+                        )
+                        CreditCard(
+                            credits,
+                            Modifier.width(metrics.creditWidth * fit).height(metrics.creditHeight),
+                            metrics,
+                        )
+                    }
+                }
+                DashBreakpoint.Medium -> {
+                    val half = ((maxWidth - gap) / 2f).coerceAtLeast(1.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            AverageCard(
+                                average, unitOneAverage, delta,
+                                Modifier.width(half).height(metrics.averageHeight),
+                                metrics,
+                            )
+                            GradesCard(
+                                grades, points, period,
+                                Modifier.width(half).height(metrics.gradesHeight),
+                                metrics, embedded = true,
+                            )
+                        }
+                        CreditCard(credits, Modifier.fillMaxWidth().height(metrics.creditHeight), metrics)
+                    }
+                }
+                DashBreakpoint.Compact -> Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    AverageCard(
+                        average, unitOneAverage, delta,
+                        Modifier.fillMaxWidth().height(metrics.averageHeight),
+                        metrics,
+                    )
+                    GradesCard(
+                        grades, points, period,
+                        Modifier.fillMaxWidth().height(metrics.gradesHeight),
+                        metrics, embedded = true,
+                    )
+                    CreditCard(credits, Modifier.fillMaxWidth().height(metrics.creditHeight), metrics)
+                }
             }
         }
+        // Banda de unidades: 20 px bajo el bloque de notas, 604 + 23 + 604.
+        Spacer(Modifier.height(20.dp))
+        UnitComparisonStrip(
+            points = comparison,
+            unitOne = unitOneAverage,
+            unitTwo = unitTwoAverage,
+            unitOneClosed = unitOneClosed,
+            unitTwoClosed = unitTwoClosed,
+            metrics = metrics,
+        )
     }
 }
 
