@@ -61,23 +61,40 @@ class AcademicFeaturesTest {
                 createCalendarViewModel = { CalendarViewModel(calendar, personal) })
         } }
     }
-    @Test fun compactHomeExpandsAttendanceAndOpensNotifications() {
+    @Test fun mobileHomeShowsTheDashboardCardsAndOpensNotifications() {
         render(ThemeMode.LIGHT)
-        compose.onNodeWithText("4 / 10 créditos").assertIsDisplayed()
-        val summary = compose.onNodeWithTag("home-summary").getUnclippedBoundsInRoot()
-        assertTrue((summary.bottom - summary.top).value < 240)
-        capture("home-compact-light.png")
-        compose.onNodeWithContentDescription("Expandir dashboard").performClick()
-        compose.onNodeWithText("Asistencias").assertIsDisplayed()
-        compose.onNodeWithText("80 %").assertIsDisplayed()
-        compose.onNodeWithText("Promedio ponderado").assertIsDisplayed()
-        capture("home-expanded-light.png")
-        compose.onNodeWithContentDescription("Contraer dashboard").performScrollTo().performClick()
+        // Saludo de la cabecera y primera tarjeta del rediseño: progreso del período.
+        compose.onNodeWithText("Hola, Estudiante").assertIsDisplayed()
+        compose.onNodeWithText("Progreso del semestre").assertIsDisplayed()
+        // La banda de semanas solo existe cuando el período ya tiene fechas.
+        compose.onNodeWithContentDescription("del semestre", substring = true).assertIsDisplayed()
+        capture("home-mobile-top-light.png")
+        // Asistencia con el 80 % y las faltas reales del fixture.
+        compose.onNodeWithText("Tu asistencia").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Global 80 %").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("80 %").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("2 faltas").performScrollTo().assertIsDisplayed()
+        // La tarjeta de pendientes del diseño se titula "Tu semana".
+        compose.onNodeWithText("Tu semana").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Mis pendientes y eventos").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Las tareas aún no están disponibles.").performScrollTo().assertIsDisplayed()
+        // El horario del fixture es del 19 de octubre: hoy no hay clases.
+        compose.onNodeWithText("Clases de hoy").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Horario 2026-II").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("No hay clases programadas para hoy.").performScrollTo().assertIsDisplayed()
+        // Rendimiento: promedio, notas y avance curricular dentro de la misma tarjeta.
+        compose.onNodeWithText("Rendimiento académico").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Promedio ponderado del semestre").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("4 / 10").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("créditos aprobados").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Personas recientes").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Aún no hay interacciones de equipo registradas.").performScrollTo().assertIsDisplayed()
+        capture("home-mobile-cards-light.png")
         compose.onNodeWithContentDescription("Notificaciones", useUnmergedTree = true).performClick()
         compose.onNodeWithText("No hay notificaciones disponibles.").assertIsDisplayed()
         capture("home-notifications-light.png")
         compose.onNodeWithContentDescription("Cerrar notificaciones").performClick()
-        compose.onNodeWithText("Dashboard académico").assertIsDisplayed()
+        compose.onNodeWithText("Hola, Estudiante").assertIsDisplayed()
         compose.onNodeWithContentDescription("Cursos").performClick()
         compose.onNodeWithContentDescription("Lunes: con clase").assertIsSelected()
         compose.onNodeWithContentDescription("Martes: sin clase").assertIsNotSelected()
@@ -100,8 +117,9 @@ class AcademicFeaturesTest {
     }
     @Test fun dashboardShowsCreditValuesAndPersonalTasksCanBeCreatedCompletedAndEditedFromCalendar() {
         render()
-        compose.onNodeWithText("4 / 10 créditos").assertIsDisplayed()
+        compose.onNodeWithText("Progreso del semestre").assertIsDisplayed()
         capture("feature-home-test.png")
+        compose.onNodeWithText("4 / 10").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Agregar tarea").performScrollTo().performClick()
         compose.onNodeWithText("Título").performTextInput("Tarea propia fixture")
         compose.onNodeWithText("Fecha (AAAA-MM-DD)").performTextInput(institutionToday())
