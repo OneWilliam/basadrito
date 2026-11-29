@@ -131,14 +131,14 @@ internal fun HomeDesktop(
             Modifier.fillMaxWidth().height(176.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            WeekCard(week, period, Modifier.weight(1.15f).fillMaxHeight())
+            WeekCard(week, period, Modifier.weight(1f).fillMaxHeight())
             AttendanceCard(
                 rows = attendance,
                 global = globalAttendance,
                 hasData = attendanceRows != null,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
-            RecentPeopleCard(Modifier.weight(0.72f).fillMaxHeight())
+            RecentPeopleCard(Modifier.weight(1f).fillMaxHeight())
         }
         Spacer(Modifier.height(16.dp))
         Row(
@@ -153,7 +153,7 @@ internal fun HomeDesktop(
                 classRow = focusClass,
                 now = now,
                 onCalendar = onCalendar,
-                modifier = Modifier.weight(1.55f).fillMaxHeight(),
+                modifier = Modifier.weight(1.85f).fillMaxHeight(),
             )
             TodayClassesCard(
                 date = date,
