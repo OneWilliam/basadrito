@@ -132,7 +132,7 @@ private fun DesktopShell(
                     Modifier.weight(1f).fillMaxWidth().padding(start = 26.dp, end = 26.dp, bottom = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(26.dp),
                 ) {
-                    DesktopRails(selected, onSelect, { help = true }, Modifier.align(Alignment.CenterVertically))
+                    DesktopRails(selected, onSelect, { help = true }, Modifier.fillMaxHeight())
                     Box(Modifier.weight(1f).fillMaxHeight()) { content() }
                 }
             }
@@ -251,9 +251,17 @@ private fun ProfilePill(
                 ChevronDownIcon(Modifier.size(12.dp))
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = RoundedCornerShape(HeaderPillRadius),
+            containerColor = palette.base,
+            tonalElevation = 0.dp,
+            shadowElevation = 18.dp,
+            border = BorderStroke(1.dp, palette.panelBorder),
+        ) {
             if (accounts.isNotEmpty()) {
-                Text("Cuentas", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp,
+                Text("Cuentas", color = palette.faint, fontSize = 11.sp,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 accounts.forEach { account ->
                     val current = account.id.value == currentAccountId
@@ -261,18 +269,21 @@ private fun ProfilePill(
                         text = {
                             Text(
                                 account.universityCode.value + if (current) "  ·  actual" else "",
+                                color = palette.strong,
                                 fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
                             )
                         },
                         onClick = { open = false; onSwitchAccount(account.id.value) },
                     )
                 }
-                HorizontalDivider()
+                HorizontalDivider(color = palette.cardBorder)
             }
-            DropdownMenuItem(text = { Text("Ajustes de cuenta") },
+            DropdownMenuItem(text = { Text("Ajustes de cuenta", color = palette.strong) },
                 onClick = { open = false; onProfile() })
-            DropdownMenuItem(text = { Text("Cerrar sesión") },
-                onClick = { open = false; onSignOut() })
+            DropdownMenuItem(
+                text = { Text("Cerrar sesión", color = palette.accent) },
+                onClick = { open = false; onSignOut() },
+            )
         }
     }
 }
@@ -379,7 +390,8 @@ private fun DesktopRails(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalGlassPalette.current
-    Column(modifier.width(64.dp), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.width(64.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.weight(1f))
         RailPanel {
             MainSection.entries.forEach { section ->
                 val enabled = section.destination != null
@@ -398,9 +410,11 @@ private fun DesktopRails(
                 }
             }
         }
+        Spacer(Modifier.weight(1f))
         RailPanel {
             RailCircle(selected = false, description = "Ayuda", onClick = onHelp) { color -> HelpIcon(Modifier.size(18.dp), color) }
         }
+        Spacer(Modifier.height(10.dp))
     }
 }
 
