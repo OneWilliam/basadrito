@@ -128,88 +128,87 @@ internal fun HomeDesktop(
         )
         Spacer(Modifier.height(18.dp))
         Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-            verticalAlignment = Alignment.Top,
+            Modifier.fillMaxWidth().height(176.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column(Modifier.weight(1.55f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().height(170.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    CreditCard(feed.snapshot.credits, Modifier.weight(0.95f).fillMaxHeight())
-                    WeekCard(week, period, Modifier.weight(1.05f).fillMaxHeight())
-                }
-                Row(
-                    Modifier.fillMaxWidth().height(288.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    GradesCard(
-                        grades = grades,
-                        points = chartData,
-                        period = period,
-                        modifier = Modifier.weight(1.85f).fillMaxHeight(),
-                    )
-                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        UnitCard(
-                            title = "Nota de Unidad 1",
-                            value = unitDetail?.units?.getOrNull(0)?.let { gradeValue(it.total) },
-                            unit = unitDetail?.units?.getOrNull(0),
-                            course = unitDetail?.courseName,
-                            closed = true,
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                        )
-                        UnitCard(
-                            title = "Nota de Unidad 2",
-                            value = unitDetail?.units?.getOrNull(1)?.let { gradeValue(it.total) },
-                            unit = unitDetail?.units?.getOrNull(1),
-                            course = unitDetail?.courseName,
-                            closed = false,
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                        )
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth().height(218.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    AverageCard(
-                        average = average.value,
-                        unitOneAverage = unitOneAverage,
-                        delta = delta,
-                        modifier = Modifier.weight(0.98f).fillMaxHeight(),
-                    )
-                    AttendanceCard(
-                        rows = attendance,
-                        global = globalAttendance,
-                        hasData = attendanceRows != null,
-                        modifier = Modifier.weight(1.02f).fillMaxHeight(),
-                    )
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                TodayClassesCard(
-                    date = date,
-                    period = period,
-                    classes = todayClasses,
-                    hasSchedule = feed.snapshot.classes != null,
-                    focus = focusClass,
-                    now = now,
-                    modifier = Modifier.fillMaxWidth().height(350.dp),
-                )
-                PendingCard(
-                    tasks = pending,
-                    tasksKnown = feed.snapshot.tasks != null,
-                    partial = feed.tasksPartial || feed.hasUnknownTaskStatus,
-                    courses = courses,
-                    classRow = focusClass,
-                    now = now,
-                    onCalendar = onCalendar,
-                    modifier = Modifier.fillMaxWidth().height(356.dp),
-                )
-            }
+            WeekCard(week, period, Modifier.weight(1.15f).fillMaxHeight())
+            AttendanceCard(
+                rows = attendance,
+                global = globalAttendance,
+                hasData = attendanceRows != null,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+            RecentPeopleCard(Modifier.weight(0.72f).fillMaxHeight())
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(
+            Modifier.fillMaxWidth().height(320.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            PendingCard(
+                tasks = pending,
+                tasksKnown = feed.snapshot.tasks != null,
+                partial = feed.tasksPartial || feed.hasUnknownTaskStatus,
+                courses = courses,
+                classRow = focusClass,
+                now = now,
+                onCalendar = onCalendar,
+                modifier = Modifier.weight(1.55f).fillMaxHeight(),
+            )
+            TodayClassesCard(
+                date = date,
+                period = period,
+                classes = todayClasses,
+                hasSchedule = feed.snapshot.classes != null,
+                focus = focusClass,
+                now = now,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(
+            Modifier.fillMaxWidth().height(240.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            AverageCard(
+                average = average.value,
+                unitOneAverage = unitOneAverage,
+                delta = delta,
+                modifier = Modifier.weight(0.85f).fillMaxHeight(),
+            )
+            GradesCard(
+                grades = grades,
+                points = chartData,
+                period = period,
+                modifier = Modifier.weight(1.5f).fillMaxHeight(),
+            )
+            CreditCard(feed.snapshot.credits, Modifier.weight(0.8f).fillMaxHeight())
         }
         Spacer(Modifier.height(12.dp))
+    }
+}
+
+/**
+ * Personas recientes: el diseño de Figma la muestra con compañeros de equipo.
+ * La app aún no tiene fuente de interacciones, así que se declara el vacío en
+ * lugar de inventar nombres.
+ */
+@Composable
+internal fun RecentPeopleCard(modifier: Modifier = Modifier) {
+    val palette = LocalGlassPalette.current
+    DesktopCard(modifier, padding = 16.dp) {
+        Text(
+            "Personas recientes", color = palette.strong, fontSize = 13.sp, lineHeight = 17.sp,
+            fontWeight = FontWeight.Bold, maxLines = 1,
+        )
+        Text(
+            "Últimas interacciones de equipo", color = palette.faint, fontSize = 9.sp, lineHeight = 12.sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.CenterStart) {
+            DesktopEmpty("Aún no hay interacciones de equipo registradas.")
+        }
     }
 }
 
@@ -269,7 +268,7 @@ internal fun WeekCard(week: Pair<Int, Int>?, period: String?, modifier: Modifier
     val palette = LocalGlassPalette.current
     DesktopCard(modifier, padding = 16.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Semana académica", color = palette.strong, fontSize = 13.sp, lineHeight = 17.sp,
+            Text("Progreso del semestre", color = palette.strong, fontSize = 13.sp, lineHeight = 17.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1)
             Spacer(Modifier.weight(1f))
             week?.let {
