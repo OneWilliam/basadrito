@@ -235,9 +235,13 @@ private fun HomeView(
         Modifier.fillMaxSize().padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.weight(0.8f))
-        BasadritoAvatar3D(Modifier.size(170.dp))
-        Spacer(Modifier.height(20.dp))
+        Box(
+            Modifier.weight(1.4f).fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasadritoAvatar3D(Modifier.fillMaxSize().widthIn(max = 460.dp))
+        }
+        Spacer(Modifier.height(16.dp))
         Text("Hola, soy tu consultor", color = palette.strong, fontSize = 26.sp, lineHeight = 32.sp,
             fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
@@ -260,7 +264,7 @@ private fun HomeView(
                 DesktopPill(chip, height = 38.dp, onClick = { onAsk(chip) })
             }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.weight(0.6f))
         ConsultantComposer(
             draft = draft,
             onDraft = onDraft,
@@ -327,11 +331,11 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
             val impulso = 1f + 0.30f * nivel
             listOf(ring, ring2).forEach { phase ->
                 Box(
-                    Modifier.size(((190f + 90f * phase) * impulso).dp).alpha(((1f - phase) * (0.35f + 0.45f * nivel)))
+                    Modifier.size(((260f + 110f * phase) * impulso).dp).alpha(((1f - phase) * (0.35f + 0.45f * nivel)))
                         .clip(CircleShape).border(BorderStroke(1.5.dp, palette.accent), CircleShape),
                 )
             }
-            BasadritoAvatar3D(Modifier.size(170.dp))
+            BasadritoAvatar3D(Modifier.size(250.dp))
         }
         Spacer(Modifier.height(26.dp))
         Text(

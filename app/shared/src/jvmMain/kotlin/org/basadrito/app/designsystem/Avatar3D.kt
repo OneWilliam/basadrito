@@ -41,8 +41,8 @@ actual fun BasadritoAvatar3D(modifier: Modifier) {
         label = "avatar-bob",
     )
     val camera = rememberCameraState(
-        target = Float3(0f, 0.6f, 0f),
-        distance = 3.2f,
+        target = Float3(0f, -0.05f, 0f),
+        distance = 3.5f,
         azimuth = -30f,
         elevation = 18f,
     )
