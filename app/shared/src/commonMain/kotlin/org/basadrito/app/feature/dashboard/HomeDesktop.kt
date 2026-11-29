@@ -18,7 +18,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.basadrito.app.designsystem.*
@@ -74,6 +77,191 @@ private val courseStopWords = setOf("de", "del", "la", "las", "el", "los", "y", 
 private val dashCardRadius = 24.dp
 private val dashCardPadding = 23.dp
 private val dashGridGap = 24.dp
+
+/* --------------------------- Sistema de tamaños --------------------------- */
+/*
+ * El dashboard se mide contra tres lienzos del diseño: móvil 430, tablet 834 y
+ * escritorio 1440 (nodos 1078:2430, 1078:2797 y 1064:2420). En lugar de pesos
+ * fijos cada tarjeta recibe ancho, alto y escala tipográfica de esta tabla, y
+ * [HomeDesktop] elige la fila según el ancho real que le da el shell.
+ */
+
+/** Punto de corte del grid: <600 compacto, 600–1000 medio, >1000 expandido. */
+internal enum class DashBreakpoint { Compact, Medium, Expanded }
+
+/**
+ * Medidas por breakpoint. Las columnas son anchos en px del lienzo de Figma y
+ * [gridWidth] es la suma de columnas más separaciones, usada para escalar el
+ * grid cuando la ventana no llega al lienzo de referencia.
+ */
+internal data class DashMetrics(
+    val breakpoint: DashBreakpoint,
+    val gridWidth: Dp,
+    val padding: Dp,
+    val gap: Dp,
+    val weekWidth: Dp,
+    val attendanceWidth: Dp,
+    val peopleWidth: Dp,
+    val pendingWidth: Dp,
+    val todayWidth: Dp,
+    val averageWidth: Dp,
+    val gradesWidth: Dp,
+    val creditWidth: Dp,
+    val unitWidth: Dp,
+    val rowOneHeight: Dp,
+    val rowTwoHeight: Dp,
+    /** Altos propios cuando la tarjeta ocupa su fila sin vecinas (compacto). */
+    val attendanceHeight: Dp,
+    val peopleHeight: Dp,
+    val todayHeight: Dp,
+    val averageHeight: Dp,
+    val gradesHeight: Dp,
+    val creditHeight: Dp,
+    /** Cifra "Semana N": 36 / 48 / 40 sp. */
+    val weekNumber: TextUnit,
+    val weekNumberLine: TextUnit,
+    val weekSuffix: TextUnit,
+    val weekSuffixLine: TextUnit,
+    /** Barra semanal: 17 barras del período. */
+    val barWidth: Dp,
+    val barHeight: Dp,
+    val barActiveHeight: Dp,
+    val barGap: Dp,
+    /** Título de tarjeta: 18 en compacto, 20 en medio y expandido. */
+    val cardTitle: TextUnit,
+    val cardTitleLine: TextUnit,
+    /** Filas de lista: compactas 44, medias 48 y 56 en expandido. */
+    val listRowHeight: Dp,
+    val attendanceRowHeight: Dp,
+    val attendanceBarWidth: Dp,
+    val attendanceBarHeight: Dp,
+) {
+    companion object {
+        /** Lienzo 430 con márgenes de 20: tarjetas de 390. */
+        val Compact = DashMetrics(
+            breakpoint = DashBreakpoint.Compact,
+            gridWidth = 390.dp,
+            padding = 20.75.dp,
+            gap = 16.dp,
+            weekWidth = 390.dp,
+            attendanceWidth = 390.dp,
+            peopleWidth = 390.dp,
+            pendingWidth = 390.dp,
+            todayWidth = 390.dp,
+            averageWidth = 348.dp,
+            gradesWidth = 348.dp,
+            creditWidth = 348.dp,
+            unitWidth = 348.dp,
+            rowOneHeight = 213.5.dp,
+            rowTwoHeight = 520.dp,
+            attendanceHeight = 230.dp,
+            peopleHeight = 170.dp,
+            todayHeight = 430.dp,
+            averageHeight = 236.dp,
+            gradesHeight = 300.dp,
+            creditHeight = 236.dp,
+            weekNumber = 36.sp,
+            weekNumberLine = 43.sp,
+            weekSuffix = 12.sp,
+            weekSuffixLine = 16.sp,
+            barWidth = 16.7.dp,
+            barHeight = 16.dp,
+            barActiveHeight = 24.dp,
+            barGap = 4.dp,
+            cardTitle = 18.sp,
+            cardTitleLine = 24.sp,
+            listRowHeight = 44.dp,
+            attendanceRowHeight = 24.dp,
+            attendanceBarWidth = 72.dp,
+            attendanceBarHeight = 6.dp,
+        )
+
+        /** Lienzo 834 con dos columnas de 385 y 24 de separación. */
+        val Medium = DashMetrics(
+            breakpoint = DashBreakpoint.Medium,
+            gridWidth = 794.dp,
+            padding = 24.dp,
+            gap = 24.dp,
+            weekWidth = 385.dp,
+            attendanceWidth = 385.dp,
+            peopleWidth = 385.dp,
+            pendingWidth = 385.dp,
+            todayWidth = 385.dp,
+            averageWidth = 361.dp,
+            gradesWidth = 361.dp,
+            creditWidth = 746.dp,
+            unitWidth = 361.dp,
+            rowOneHeight = 250.dp,
+            rowTwoHeight = 520.dp,
+            attendanceHeight = 250.dp,
+            peopleHeight = 250.dp,
+            todayHeight = 478.dp,
+            averageHeight = 264.dp,
+            gradesHeight = 264.dp,
+            creditHeight = 264.dp,
+            weekNumber = 48.sp,
+            weekNumberLine = 58.sp,
+            weekSuffix = 14.sp,
+            weekSuffixLine = 20.sp,
+            barWidth = 14.8.dp,
+            barHeight = 26.dp,
+            barActiveHeight = 40.dp,
+            barGap = 5.dp,
+            cardTitle = 20.sp,
+            cardTitleLine = 28.sp,
+            listRowHeight = 48.dp,
+            attendanceRowHeight = 26.dp,
+            attendanceBarWidth = 96.dp,
+            attendanceBarHeight = 8.dp,
+        )
+
+        /** Lienzo 1440 del volcado: 437 / 436 / 360 con 24 de separación. */
+        val Expanded = DashMetrics(
+            breakpoint = DashBreakpoint.Expanded,
+            gridWidth = 1281.dp,
+            padding = 23.25.dp,
+            gap = 24.dp,
+            weekWidth = 437.dp,
+            attendanceWidth = 436.dp,
+            peopleWidth = 360.dp,
+            pendingWidth = 895.dp,
+            todayWidth = 360.dp,
+            averageWidth = 324.dp,
+            gradesWidth = 552.dp,
+            creditWidth = 307.dp,
+            unitWidth = 604.dp,
+            rowOneHeight = 270.dp,
+            rowTwoHeight = 478.dp,
+            attendanceHeight = 270.dp,
+            peopleHeight = 270.dp,
+            todayHeight = 478.dp,
+            averageHeight = 264.dp,
+            gradesHeight = 264.dp,
+            creditHeight = 264.dp,
+            weekNumber = 40.sp,
+            weekNumberLine = 48.sp,
+            weekSuffix = 14.sp,
+            weekSuffixLine = 20.sp,
+            barWidth = 17.dp,
+            barHeight = 30.dp,
+            barActiveHeight = 46.dp,
+            barGap = 6.dp,
+            cardTitle = 20.sp,
+            cardTitleLine = 28.sp,
+            listRowHeight = 56.dp,
+            attendanceRowHeight = 28.dp,
+            attendanceBarWidth = 96.dp,
+            attendanceBarHeight = 8.dp,
+        )
+    }
+}
+
+/** Fila de la tabla que corresponde al ancho disponible del dashboard. */
+internal fun dashMetricsFor(width: Dp): DashMetrics = when {
+    width < 600.dp -> DashMetrics.Compact
+    width < 1000.dp -> DashMetrics.Medium
+    else -> DashMetrics.Expanded
+}
 
 /* Tintes de la franja "Tu semana" (nodo 1064:2702): cada día con actividad usa su
  * propio tinte y el día activo va en violeta. El verde mint de Figma
@@ -144,45 +332,27 @@ internal fun HomeDesktop(
         else -> "Buenas noches"
     }
 
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        DesktopPageHeader(
-            title = "$greeting, $name",
-            subtitle = subtitle,
-            actions = {
-                if (canRefresh) DesktopOutlinePill(
-                    label = if (feed.isRefreshing) "Actualizando…" else "Actualizar",
-                    onClick = onRefresh,
-                    enabled = !feed.isRefreshing,
-                    modifier = Modifier.semantics { contentDescription = "Actualizar datos académicos" },
-                    leading = {
-                        if (feed.isRefreshing) CircularProgressIndicator(
-                            Modifier.size(14.dp), strokeWidth = 2.dp, color = palette.muted,
-                        ) else DeskIcon(DeskIconKind.TREND, Modifier.size(14.dp), palette.muted)
-                    },
-                )
-            },
-        )
-        Spacer(Modifier.height(22.dp))
-        // Fila 1 del diseño: 437 + 436 + 360 px de ancho, 270 px de alto.
-        Row(
-            Modifier.fillMaxWidth().height(270.dp),
-            horizontalArrangement = Arrangement.spacedBy(dashGridGap),
-        ) {
-            WeekCard(week, period, Modifier.weight(437f).fillMaxHeight())
+    // El grid se mide con el ancho real del contenido: de ahí salen el breakpoint
+    // y los anchos/altos que recibe cada tarjeta.
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val metrics = dashMetricsFor(maxWidth)
+        // Si la ventana no llega al lienzo de referencia las columnas se escalan
+        // en bloque; nunca se reparten con pesos fijos.
+        val scale = (maxWidth / metrics.gridWidth).coerceIn(0f, 1f)
+        fun column(value: Dp): Dp = value * scale
+
+        val weekSlot: @Composable (Modifier) -> Unit = { m -> WeekCard(week, period, metrics, m) }
+        val attendanceSlot: @Composable (Modifier) -> Unit = { m ->
             AttendanceCard(
                 rows = attendance,
                 global = globalAttendance,
                 hasData = attendanceRows != null,
-                modifier = Modifier.weight(436f).fillMaxHeight(),
+                metrics = metrics,
+                modifier = m,
             )
-            RecentPeopleCard(Modifier.weight(360f).fillMaxHeight())
         }
-        Spacer(Modifier.height(dashGridGap))
-        // Fila 2: 895 + 360 px de ancho, 478 px de alto.
-        Row(
-            Modifier.fillMaxWidth().height(478.dp),
-            horizontalArrangement = Arrangement.spacedBy(dashGridGap),
-        ) {
+        val peopleSlot: @Composable (Modifier) -> Unit = { m -> RecentPeopleCard(metrics, m) }
+        val pendingSlot: @Composable (Modifier) -> Unit = { m ->
             PendingCard(
                 tasks = pending,
                 tasksKnown = feed.snapshot.tasks != null,
@@ -191,10 +361,13 @@ internal fun HomeDesktop(
                 classRow = focusClass,
                 now = now,
                 onCalendar = onCalendar,
-                modifier = Modifier.weight(895f).fillMaxHeight(),
+                modifier = m,
                 weekDays = weekDays,
                 weekRange = weekRangeLabel(weekDays),
+                metrics = metrics,
             )
+        }
+        val todaySlot: @Composable (Modifier) -> Unit = { m ->
             TodayClassesCard(
                 date = date,
                 period = period,
@@ -202,41 +375,130 @@ internal fun HomeDesktop(
                 hasSchedule = feed.snapshot.classes != null,
                 focus = focusClass,
                 now = now,
-                modifier = Modifier.weight(360f).fillMaxHeight(),
+                modifier = m,
+                metrics = metrics,
             )
         }
-        Spacer(Modifier.height(dashGridGap))
-        // Fila 3: en el diseño es una tarjeta contenedora de 1279 x 450 con
-        // sub-bloques de 324 (promedio), 552 (notas) y 307 (avance).
-        Row(
-            Modifier.fillMaxWidth().height(290.dp),
-            horizontalArrangement = Arrangement.spacedBy(dashGridGap),
-        ) {
+        val averageSlot: @Composable (Modifier) -> Unit = { m ->
             AverageCard(
                 average = average.value,
                 unitOneAverage = unitOneAverage,
                 delta = delta,
-                modifier = Modifier.weight(324f).fillMaxHeight(),
+                modifier = m,
+                metrics = metrics,
             )
+        }
+        val gradesSlot: @Composable (Modifier) -> Unit = { m ->
             GradesCard(
                 grades = grades,
                 points = chartData,
                 period = period,
-                modifier = Modifier.weight(552f).fillMaxHeight(),
+                modifier = m,
+                metrics = metrics,
             )
-            CreditCard(feed.snapshot.credits, Modifier.weight(307f).fillMaxHeight())
         }
-        // Banda inferior del diseño: 2 tarjetas de 604 x 66 separadas 23 px y a
-        // 20 px del bloque de notas (top 359.25 dentro de la tarjeta de 450).
-        Spacer(Modifier.height(20.dp))
-        UnitComparisonStrip(
-            points = comparison,
-            unitOne = unitOneAverage,
-            unitTwo = unitTwoAverage,
-            unitOneClosed = week?.let { it.first > it.second / 2 } ?: false,
-            unitTwoClosed = week?.let { it.first >= it.second } ?: false,
-        )
-        Spacer(Modifier.height(dashGridGap))
+        val creditSlot: @Composable (Modifier) -> Unit = { m ->
+            CreditCard(feed.snapshot.credits, m, metrics)
+        }
+        val unitSlot: @Composable (Modifier) -> Unit = { m ->
+            // Banda inferior: 2 tarjetas de 604 x 66 separadas 23 px, a 20 px del
+            // bloque de notas (top 359.25 dentro de la tarjeta de 450).
+            UnitComparisonStrip(
+                points = comparison,
+                unitOne = unitOneAverage,
+                unitTwo = unitTwoAverage,
+                unitOneClosed = week?.let { it.first > it.second / 2 } ?: false,
+                unitTwoClosed = week?.let { it.first >= it.second } ?: false,
+                metrics = metrics,
+                modifier = m,
+            )
+        }
+
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            DesktopPageHeader(
+                title = "$greeting, $name",
+                subtitle = subtitle,
+                actions = {
+                    if (canRefresh) DesktopOutlinePill(
+                        label = if (feed.isRefreshing) "Actualizando…" else "Actualizar",
+                        onClick = onRefresh,
+                        enabled = !feed.isRefreshing,
+                        modifier = Modifier.semantics { contentDescription = "Actualizar datos académicos" },
+                        leading = {
+                            if (feed.isRefreshing) CircularProgressIndicator(
+                                Modifier.size(14.dp), strokeWidth = 2.dp, color = palette.muted,
+                            ) else DeskIcon(DeskIconKind.TREND, Modifier.size(14.dp), palette.muted)
+                        },
+                    )
+                },
+            )
+            Spacer(Modifier.height(22.dp))
+            when (metrics.breakpoint) {
+                // Compacto: una columna apilada de 390 px sobre el lienzo de 430.
+                DashBreakpoint.Compact -> Column(
+                    Modifier.width(column(metrics.gridWidth)),
+                    verticalArrangement = Arrangement.spacedBy(metrics.gap),
+                ) {
+                    weekSlot(Modifier.fillMaxWidth().height(metrics.rowOneHeight))
+                    attendanceSlot(Modifier.fillMaxWidth().height(metrics.attendanceHeight))
+                    pendingSlot(Modifier.fillMaxWidth().height(metrics.rowTwoHeight))
+                    todaySlot(Modifier.fillMaxWidth().height(metrics.todayHeight))
+                    averageSlot(Modifier.fillMaxWidth().height(metrics.averageHeight))
+                    gradesSlot(Modifier.fillMaxWidth().height(metrics.gradesHeight))
+                    creditSlot(Modifier.fillMaxWidth().height(metrics.creditHeight))
+                    unitSlot(Modifier.fillMaxWidth())
+                    peopleSlot(Modifier.fillMaxWidth().height(metrics.peopleHeight))
+                }
+                // Medio: dos columnas de 385. "Tu semana" necesita el ancho
+                // completo para sus dos listas internas.
+                DashBreakpoint.Medium -> Column(
+                    Modifier.width(column(metrics.gridWidth)),
+                    verticalArrangement = Arrangement.spacedBy(metrics.gap),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
+                        weekSlot(Modifier.width(column(metrics.weekWidth)).height(metrics.rowOneHeight))
+                        attendanceSlot(
+                            Modifier.width(column(metrics.attendanceWidth)).height(metrics.attendanceHeight),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
+                        pendingSlot(Modifier.width(column(metrics.pendingWidth)).height(metrics.rowTwoHeight))
+                        todaySlot(Modifier.width(column(metrics.todayWidth)).height(metrics.todayHeight))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
+                        averageSlot(Modifier.width(column(metrics.averageWidth)).height(metrics.averageHeight))
+                        gradesSlot(Modifier.width(column(metrics.gradesWidth)).height(metrics.gradesHeight))
+                    }
+                    creditSlot(Modifier.fillMaxWidth().height(metrics.creditHeight))
+                    unitSlot(Modifier.fillMaxWidth())
+                    peopleSlot(Modifier.fillMaxWidth().height(metrics.peopleHeight))
+                }
+                // Expandido: 437 / 436 / 360 y 895 + 360, como el volcado.
+                DashBreakpoint.Expanded -> Column(
+                    Modifier.width(column(metrics.gridWidth)),
+                    verticalArrangement = Arrangement.spacedBy(metrics.gap),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
+                        weekSlot(Modifier.width(column(metrics.weekWidth)).height(metrics.rowOneHeight))
+                        attendanceSlot(
+                            Modifier.width(column(metrics.attendanceWidth)).height(metrics.attendanceHeight),
+                        )
+                        peopleSlot(Modifier.width(column(metrics.peopleWidth)).height(metrics.peopleHeight))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
+                        pendingSlot(Modifier.width(column(metrics.pendingWidth)).height(metrics.rowTwoHeight))
+                        todaySlot(Modifier.width(column(metrics.todayWidth)).height(metrics.todayHeight))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
+                        averageSlot(Modifier.width(column(metrics.averageWidth)).height(metrics.averageHeight))
+                        gradesSlot(Modifier.width(column(metrics.gradesWidth)).height(metrics.gradesHeight))
+                        creditSlot(Modifier.width(column(metrics.creditWidth)).height(metrics.creditHeight))
+                    }
+                    unitSlot(Modifier.fillMaxWidth())
+                }
+            }
+            Spacer(Modifier.height(metrics.gap))
+        }
     }
 }
 
@@ -264,12 +526,17 @@ private fun DashChipText(text: String, color: Color = LocalGlassPalette.current.
     Text(text, color = color, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
 }
 
-/** Título de tarjeta del diseño: Inter 20 Medium, interlineado 28. */
+/** Título de tarjeta del diseño: Inter 20 Medium, interlineado 28 (18/24 en compacto). */
 @Composable
-private fun DashCardTitle(text: String, modifier: Modifier = Modifier) {
+private fun DashCardTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 20.sp,
+    lineHeight: TextUnit = 28.sp,
+) {
     Text(
         text, modifier, color = LocalGlassPalette.current.strong,
-        fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium,
+        fontSize = fontSize, lineHeight = lineHeight, fontWeight = FontWeight.Medium,
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 }
@@ -298,9 +565,9 @@ private fun DashSectionTitle(text: String, modifier: Modifier = Modifier) {
  * lugar de inventar nombres.
  */
 @Composable
-internal fun RecentPeopleCard(modifier: Modifier = Modifier) {
-    DesktopCard(modifier, radius = dashCardRadius, padding = dashCardPadding) {
-        DashCardTitle("Personas recientes")
+internal fun RecentPeopleCard(metrics: DashMetrics = DashMetrics.Expanded, modifier: Modifier = Modifier) {
+    DesktopCard(modifier, radius = dashCardRadius, padding = metrics.padding) {
+        DashCardTitle("Personas recientes", fontSize = metrics.cardTitle, lineHeight = metrics.cardTitleLine)
         Spacer(Modifier.height(4.dp))
         DashCardSubtitle("Últimas interacciones de equipo")
         Spacer(Modifier.height(19.dp))
@@ -342,7 +609,11 @@ private fun CreditRing(fraction: Double?, modifier: Modifier = Modifier, descrip
 }
 
 @Composable
-internal fun CreditCard(credits: CreditProgress?, modifier: Modifier = Modifier) {
+internal fun CreditCard(
+    credits: CreditProgress?,
+    modifier: Modifier = Modifier,
+    metrics: DashMetrics = DashMetrics.Expanded,
+) {
     val palette = LocalGlassPalette.current
     // Sub-bloque del diseño: 307 x 264 con padding 20 y radio 24.
     DesktopCard(modifier, radius = dashCardRadius, padding = 20.dp) {
@@ -400,12 +671,20 @@ private fun CreditLegend(color: Color, label: String, value: String) {
 }
 
 @Composable
-internal fun WeekCard(week: Pair<Int, Int>?, period: String?, modifier: Modifier = Modifier) {
+internal fun WeekCard(
+    week: Pair<Int, Int>?,
+    period: String?,
+    metrics: DashMetrics = DashMetrics.Expanded,
+    modifier: Modifier = Modifier,
+) {
     val palette = LocalGlassPalette.current
     // Tarjeta del diseño: 437 x 270, padding 23.25, cabecera de 28 px.
-    DesktopCard(modifier, radius = dashCardRadius, padding = dashCardPadding) {
+    DesktopCard(modifier, radius = dashCardRadius, padding = metrics.padding) {
         Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
-            DashCardTitle("Progreso del semestre", Modifier.weight(1f))
+            DashCardTitle(
+                "Progreso del semestre", Modifier.weight(1f),
+                fontSize = metrics.cardTitle, lineHeight = metrics.cardTitleLine,
+            )
             week?.let {
                 val remaining = (it.second - it.first).coerceAtLeast(0)
                 DashChip(verticalPadding = 3.dp) {
@@ -499,6 +778,7 @@ internal fun GradesCard(
     points: List<UnitPerformance>,
     period: String?,
     modifier: Modifier = Modifier,
+    metrics: DashMetrics = DashMetrics.Expanded,
 ) {
     val palette = LocalGlassPalette.current
     // Bloque de notas del diseño: cabecera 16 + 12, leyenda y gráfico de 178 px.
@@ -530,7 +810,9 @@ internal fun GradesCard(
         }
         Spacer(Modifier.height(7.dp))
         when {
-            points.isNotEmpty() -> UnitLineChart(points, Modifier.fillMaxWidth().height(178.dp))
+            // El gráfico toma el alto que queda del bloque: en el contenedor de
+            // rendimiento la tarjeta de notas mide 264 y no cabría un alto fijo.
+            points.isNotEmpty() -> UnitLineChart(points, Modifier.fillMaxWidth().weight(1f))
             grades == null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
                 DesktopEmpty("Consultando notas del período…")
             }
@@ -832,23 +1114,47 @@ internal fun UnitComparisonStrip(
     unitTwo: Double?,
     unitOneClosed: Boolean,
     unitTwoClosed: Boolean,
+    metrics: DashMetrics = DashMetrics.Expanded,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(23.dp)) {
-        UnitNoteCard(
-            title = "Nota de Unidad 1",
-            value = unitOne,
-            unitValues = points.map { it.u1 },
-            closed = unitOneClosed,
-            modifier = Modifier.weight(604f),
-        )
-        UnitNoteCard(
-            title = "Nota de Unidad 2",
-            value = unitTwo,
-            unitValues = points.map { it.u2 },
-            closed = unitTwoClosed,
-            modifier = Modifier.weight(604f),
-        )
+    if (metrics.breakpoint == DashBreakpoint.Compact) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            UnitNoteCard(
+                title = "Nota de Unidad 1",
+                value = unitOne,
+                unitValues = points.map { it.u1 },
+                closed = unitOneClosed,
+                labelWidth = 104.dp,
+                valueWidth = 72.dp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            UnitNoteCard(
+                title = "Nota de Unidad 2",
+                value = unitTwo,
+                unitValues = points.map { it.u2 },
+                closed = unitTwoClosed,
+                labelWidth = 104.dp,
+                valueWidth = 72.dp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    } else {
+        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(23.dp)) {
+            UnitNoteCard(
+                title = "Nota de Unidad 1",
+                value = unitOne,
+                unitValues = points.map { it.u1 },
+                closed = unitOneClosed,
+                modifier = Modifier.weight(604f),
+            )
+            UnitNoteCard(
+                title = "Nota de Unidad 2",
+                value = unitTwo,
+                unitValues = points.map { it.u2 },
+                closed = unitTwoClosed,
+                modifier = Modifier.weight(604f),
+            )
+        }
     }
 }
 
@@ -860,6 +1166,8 @@ private fun UnitNoteCard(
     unitValues: List<Double?>,
     closed: Boolean,
     modifier: Modifier = Modifier,
+    labelWidth: Dp = 140.dp,
+    valueWidth: Dp = 94.dp,
 ) {
     val palette = LocalGlassPalette.current
     val courseGrades = unitValues.filterNotNull()
@@ -874,8 +1182,9 @@ private fun UnitNoteCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                title, Modifier.width(140.dp),
+                title, Modifier.width(labelWidth),
                 color = palette.muted, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             if (!available) {
                 DesktopEmpty("Sin notas de esta unidad.")
@@ -884,7 +1193,7 @@ private fun UnitNoteCard(
             } else {
                 Text(
                     value?.let { decimalDot(it, 1) } ?: "—",
-                    Modifier.width(94.dp),
+                    Modifier.width(valueWidth),
                     color = palette.strong, fontSize = 28.sp, lineHeight = 36.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1,
                 )
@@ -930,6 +1239,7 @@ internal fun AverageCard(
     unitOneAverage: Double?,
     delta: Double?,
     modifier: Modifier = Modifier,
+    metrics: DashMetrics = DashMetrics.Expanded,
 ) {
     val onCard = Color.White
     // Resumen del diseño: 324 x 264, radio 16 (no 22), padding 19.25; título
@@ -1022,12 +1332,16 @@ internal fun AttendanceCard(
     global: Double?,
     hasData: Boolean,
     modifier: Modifier = Modifier,
+    metrics: DashMetrics = DashMetrics.Expanded,
 ) {
     val palette = LocalGlassPalette.current
     // Tarjeta del diseño: 436 x 270; filas de 28 px, barra de 96 x 8.
-    DesktopCard(modifier, radius = dashCardRadius, padding = dashCardPadding) {
+    DesktopCard(modifier, radius = dashCardRadius, padding = metrics.padding) {
         Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
-            DashCardTitle("Tu asistencia", Modifier.weight(1f))
+            DashCardTitle(
+                "Tu asistencia", Modifier.weight(1f),
+                fontSize = metrics.cardTitle, lineHeight = metrics.cardTitleLine,
+            )
             DashChip(verticalPadding = 4.dp) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(palette.info))
                 DashChipText(global?.let { "Global ${decimalDot(it, 1)} %" } ?: "Global —")
@@ -1091,13 +1405,14 @@ internal fun TodayClassesCard(
     focus: AcademicClass?,
     now: Instant,
     modifier: Modifier = Modifier,
+    metrics: DashMetrics = DashMetrics.Expanded,
 ) {
     val palette = LocalGlassPalette.current
     // Tarjeta del diseño: 360 x 478; próxima clase 312 x 122 y filas de 66 px.
-    DesktopCard(modifier, radius = dashCardRadius, padding = dashCardPadding) {
+    DesktopCard(modifier, radius = dashCardRadius, padding = metrics.padding) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                DashCardTitle("Clases de hoy")
+                DashCardTitle("Clases de hoy", fontSize = metrics.cardTitle, lineHeight = metrics.cardTitleLine)
                 DashCardSubtitle(
                     when {
                         !hasSchedule -> "Horario sin datos"
@@ -1246,11 +1561,14 @@ internal fun PendingCard(
     /** Los 7 días de la semana actual; vacío en las stories que solo prueban pendientes. */
     weekDays: List<WeekDayCell> = emptyList(),
     weekRange: String? = null,
+    metrics: DashMetrics = DashMetrics.Expanded,
 ) {
     val palette = LocalGlassPalette.current
     // Dos columnas del diseño: 411 px de pendientes y 412 px de trabajo en equipo.
     // Con la franja de días caben 2 tareas + la clase de hoy (3 x 56 + 2 x gaps).
-    val limit = if (classRow != null) 2 else 3
+    // En expandido caben 2 tareas + la clase de hoy; apilado, solo 2 filas
+    // para no sacar la banda de pendientes grupales del alto de la tarjeta.
+    val limit = if (classRow != null || metrics.breakpoint != DashBreakpoint.Expanded) 2 else 3
     val shownTasks = tasks?.take(limit).orEmpty()
     val personalCount = tasks?.size ?: 0
     val eventCount = if (classRow != null) 1 else 0
@@ -1262,10 +1580,10 @@ internal fun PendingCard(
 
     // Tarjeta del diseño: 895 x 478, radio 24, contenido a 23.25; franja de días de
     // 100 px (7 x 113 + 9 de separación) y 18 px hasta el título de 16/24.
-    DesktopCard(modifier, radius = dashCardRadius, padding = dashCardPadding) {
+    DesktopCard(modifier, radius = dashCardRadius, padding = metrics.padding) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                DashCardTitle("Tu semana")
+                DashCardTitle("Tu semana", fontSize = metrics.cardTitle, lineHeight = metrics.cardTitleLine)
                 Text(
                     weekRange?.let { "$it · Entregas, eventos y trabajo en equipo" }
                         ?: if (partial) "Lista parcial · Moodle, Intranet y universidad"
@@ -1292,45 +1610,87 @@ internal fun PendingCard(
             WeekStrip(weekDays, onCalendar)
             Spacer(Modifier.height(18.dp))
         }
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Column(Modifier.weight(411f).fillMaxHeight()) {
-                DashSectionTitle("Mis pendientes y eventos")
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    counts,
-                    color = palette.muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        // En expandido la tarjeta es de dos columnas (411 + 412); en compacto y
+        // medio las listas se apilan para no comprimir las filas.
+        if (metrics.breakpoint == DashBreakpoint.Expanded) {
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                PendingListColumn(
+                    tasks = tasks,
+                    shownTasks = shownTasks,
+                    counts = counts,
+                    partial = partial,
+                    courses = courses,
+                    classRow = classRow,
+                    now = now,
+                    rowHeight = metrics.listRowHeight,
+                    modifier = Modifier.weight(411f).fillMaxHeight(),
                 )
-                Spacer(Modifier.height(10.dp))
-                when {
-                    tasks == null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
-                        DesktopEmpty("Las tareas aún no están disponibles.")
-                    }
-                    shownTasks.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
-                        DesktopEmpty(
-                            if (partial) "No se pudo confirmar la lista completa."
-                            else "No hay tareas pendientes.",
-                        )
-                    }
-                    else -> Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        shownTasks.forEachIndexed { index, task ->
-                            PendingRow(
-                                task = task,
-                                course = courses.firstOrNull { it.id == task.courseId },
-                                now = now,
-                                accent = when {
-                                    task.dueAtEpochSeconds?.let { it <= now.epochSeconds } == true -> palette.warning
-                                    else -> desktopCourseAccent(index)
-                                },
-                            )
-                        }
-                        if (classRow != null) {
-                            ClassAgendaRow(classRow, now)
-                        }
-                    }
+                GroupPendingColumn(Modifier.weight(412f).fillMaxHeight())
+            }
+        } else {
+            Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                PendingListColumn(
+                    tasks = tasks,
+                    shownTasks = shownTasks,
+                    counts = counts,
+                    partial = partial,
+                    courses = courses,
+                    classRow = classRow,
+                    now = now,
+                    rowHeight = metrics.listRowHeight,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                GroupPendingColumn(Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+/** Columna "Mis pendientes y eventos": título, recuento y filas del día. */
+@Composable
+private fun PendingListColumn(
+    tasks: List<AcademicTask>?,
+    shownTasks: List<AcademicTask>,
+    counts: String,
+    partial: Boolean,
+    courses: List<CourseSummary>,
+    classRow: AcademicClass?,
+    now: Instant,
+    rowHeight: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalGlassPalette.current
+    Column(modifier) {
+        DashSectionTitle("Mis pendientes y eventos")
+        Spacer(Modifier.height(4.dp))
+        Text(
+            counts,
+            color = palette.muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(10.dp))
+        when {
+            tasks == null -> DesktopEmpty("Las tareas aún no están disponibles.")
+            shownTasks.isEmpty() -> DesktopEmpty(
+                if (partial) "No se pudo confirmar la lista completa." else "No hay tareas pendientes.",
+            )
+            else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                shownTasks.forEachIndexed { index, task ->
+                    PendingRow(
+                        task = task,
+                        course = courses.firstOrNull { it.id == task.courseId },
+                        now = now,
+                        accent = when {
+                            task.dueAtEpochSeconds?.let { it <= now.epochSeconds } == true -> palette.warning
+                            else -> desktopCourseAccent(index)
+                        },
+                        height = rowHeight,
+                    )
+                }
+                if (classRow != null) {
+                    ClassAgendaRow(classRow, now, rowHeight)
                 }
             }
-            GroupPendingColumn(Modifier.weight(412f).fillMaxHeight())
         }
     }
 }
@@ -1476,10 +1836,11 @@ internal fun PendingRow(
     course: CourseSummary?,
     now: Instant,
     accent: Color,
+    height: Dp = 56.dp,
 ) {
     val palette = LocalGlassPalette.current
     Row(
-        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(12.dp))
             .background(palette.accentSoft)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1512,10 +1873,10 @@ internal fun PendingRow(
 }
 
 @Composable
-internal fun ClassAgendaRow(row: AcademicClass, now: Instant) {
+internal fun ClassAgendaRow(row: AcademicClass, now: Instant, height: Dp = 56.dp) {
     val palette = LocalGlassPalette.current
     Row(
-        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(12.dp))
             .background(palette.track.copy(alpha = 0.30f))
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
