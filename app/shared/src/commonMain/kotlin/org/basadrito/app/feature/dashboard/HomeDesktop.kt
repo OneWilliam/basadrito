@@ -416,19 +416,7 @@ internal fun HomeDesktop(
             DesktopPageHeader(
                 title = "$greeting, $name",
                 subtitle = subtitle,
-                actions = {
-                    if (canRefresh) DesktopOutlinePill(
-                        label = if (feed.isRefreshing) "Actualizando…" else "Actualizar",
-                        onClick = onRefresh,
-                        enabled = !feed.isRefreshing,
-                        modifier = Modifier.semantics { contentDescription = "Actualizar datos académicos" },
-                        leading = {
-                            if (feed.isRefreshing) CircularProgressIndicator(
-                                Modifier.size(14.dp), strokeWidth = 2.dp, color = palette.muted,
-                            ) else DeskIcon(DeskIconKind.TREND, Modifier.size(14.dp), palette.muted)
-                        },
-                    )
-                },
+                // Sin botón de actualizar: el refresco ocurre al abrir y desde el aviso de estado.
             )
             Spacer(Modifier.height(22.dp))
             when (metrics.breakpoint) {
@@ -705,7 +693,7 @@ internal fun WeekCard(
         ) {
             // La cifra sale de la tabla (36/48/40) y no se parte.
             Text(
-                week?.let { "Semana $it.first" } ?: "Semana —",
+                week?.let { "Semana ${it.first}" } ?: "Semana —",
                 color = palette.strong, fontSize = metrics.weekNumber,
                 lineHeight = metrics.weekNumberLine, fontWeight = FontWeight.Bold,
                 maxLines = 1, softWrap = false,
@@ -714,7 +702,7 @@ internal fun WeekCard(
             // El sufijo compite por el ancho restante: nunca se recorta a media
             // letra, se acorta con puntos suspensivos cuando no cabe.
             Text(
-                week?.let { "de $it.second · ${(it.first * 100.0 / it.second).roundToInt()} % del semestre" }
+                week?.let { "de ${it.second} · ${(it.first * 100.0 / it.second).roundToInt()} % del semestre" }
                     ?: (period?.let { "Calendario del $it sin fechas" } ?: "Calendario sin datos"),
                 color = palette.strong, fontSize = metrics.weekSuffix, lineHeight = metrics.weekSuffixLine,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -1967,18 +1955,22 @@ private fun WeekStrip(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier.fillMaxWidth().height(100.dp),
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
-    ) {
-        days.forEach { day ->
-            WeekDayCard(
-                day = day,
-                // El día de hoy se marca si no hay otro filtro; el elegido, siempre.
-                active = day.date == selectedDate || (selectedDate == null && day.isToday),
-                onSelect = { onSelect(day.date) },
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-            )
+    BoxWithConstraints(modifier.fillMaxWidth().height(100.dp)) {
+        // Si la franja no da para 76 dp por día (p. ej. "Tu semana" a media
+        // anchura), la tarjeta se compacta: sin subtítulo y con cifra menor.
+        val perDay = (maxWidth - 9.dp * (days.size - 1).coerceAtLeast(0)) / days.size.coerceAtLeast(1)
+        val compact = perDay < 76.dp
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            days.forEach { day ->
+                WeekDayCard(
+                    day = day,
+                    // El día de hoy se marca si no hay otro filtro; el elegido, siempre.
+                    active = day.date == selectedDate || (selectedDate == null && day.isToday),
+                    onSelect = { onSelect(day.date) },
+                    compact = compact,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+            }
         }
     }
 }
@@ -1994,6 +1986,7 @@ private fun WeekDayCard(
     active: Boolean,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val palette = LocalGlassPalette.current
     val interaction = remember { MutableInteractionSource() }
@@ -2052,11 +2045,15 @@ private fun WeekDayCard(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
-                day.label, color = labelColor, fontSize = 12.sp, lineHeight = 16.sp,
+                day.label, color = labelColor,
+                fontSize = if (compact) 10.sp else 12.sp,
+                lineHeight = if (compact) 13.sp else 16.sp,
                 fontWeight = FontWeight.Medium, maxLines = 1,
             )
             Text(
-                day.day, color = numberColor, fontSize = 24.sp, lineHeight = 32.sp,
+                day.day, color = numberColor,
+                fontSize = if (compact) 18.sp else 24.sp,
+                lineHeight = if (compact) 22.sp else 32.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1,
             )
             if (day.activities > 0) {
@@ -2065,9 +2062,11 @@ private fun WeekDayCard(
                         .background(if (active) palette.onAccent else palette.info),
                 )
             }
-            Text(
-                day.caption, color = captionColor, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1,
-            )
+            if (!compact) {
+                Text(
+                    day.caption, color = captionColor, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1,
+                )
+            }
         }
     }
 }
