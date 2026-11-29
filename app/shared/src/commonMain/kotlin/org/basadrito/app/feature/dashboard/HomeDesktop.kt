@@ -120,6 +120,7 @@ internal data class DashMetrics(
     /** Cifra "Semana N": 36 / 48 / 40 sp. */
     val weekNumber: TextUnit,
     val weekNumberLine: TextUnit,
+    val weekNumberHeight: Dp,
     val weekSuffix: TextUnit,
     val weekSuffixLine: TextUnit,
     /** Barra semanal: 17 barras del período. */
@@ -162,6 +163,7 @@ internal data class DashMetrics(
             creditHeight = 236.dp,
             weekNumber = 36.sp,
             weekNumberLine = 43.sp,
+            weekNumberHeight = 44.dp,
             weekSuffix = 12.sp,
             weekSuffixLine = 16.sp,
             barWidth = 16.7.dp,
@@ -201,6 +203,7 @@ internal data class DashMetrics(
             creditHeight = 264.dp,
             weekNumber = 48.sp,
             weekNumberLine = 58.sp,
+            weekNumberHeight = 60.dp,
             weekSuffix = 14.sp,
             weekSuffixLine = 20.sp,
             barWidth = 14.8.dp,
@@ -240,6 +243,7 @@ internal data class DashMetrics(
             creditHeight = 264.dp,
             weekNumber = 40.sp,
             weekNumberLine = 48.sp,
+            weekNumberHeight = 48.dp,
             weekSuffix = 14.sp,
             weekSuffixLine = 20.sp,
             barWidth = 17.dp,
@@ -692,19 +696,37 @@ internal fun WeekCard(
                 }
             }
         }
-        Spacer(Modifier.height(26.dp))
-        Row(Modifier.height(48.dp), verticalAlignment = Alignment.Bottom) {
+        // 26 px desde la cabecera en expandido; 20 y 12 cuando la tarjeta baja de
+        // alto en tableta y móvil.
+        Spacer(
+            Modifier.height(
+                when (metrics.breakpoint) {
+                    DashBreakpoint.Compact -> 12.dp
+                    DashBreakpoint.Medium -> 20.dp
+                    DashBreakpoint.Expanded -> 26.dp
+                },
+            ),
+        )
+        Row(
+            Modifier.fillMaxWidth().height(metrics.weekNumberHeight),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            // La cifra sale de la tabla (36/48/40) y no se parte.
             Text(
                 week?.let { "Semana $it.first" } ?: "Semana —",
-                color = palette.strong, fontSize = 40.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold,
-                maxLines = 1,
+                color = palette.strong, fontSize = metrics.weekNumber,
+                lineHeight = metrics.weekNumberLine, fontWeight = FontWeight.Bold,
+                maxLines = 1, softWrap = false,
             )
             Spacer(Modifier.width(6.dp))
+            // El sufijo compite por el ancho restante: nunca se recorta a media
+            // letra, se acorta con puntos suspensivos cuando no cabe.
             Text(
                 week?.let { "de $it.second · ${(it.first * 100.0 / it.second).roundToInt()} % del semestre" }
                     ?: (period?.let { "Calendario del $it sin fechas" } ?: "Calendario sin datos"),
-                color = palette.strong, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 1,
-                modifier = Modifier.padding(bottom = 4.dp),
+                color = palette.strong, fontSize = metrics.weekSuffix, lineHeight = metrics.weekSuffixLine,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).padding(bottom = 4.dp),
             )
         }
         Spacer(Modifier.height(16.dp))
@@ -713,7 +735,7 @@ internal fun WeekCard(
                 DesktopEmpty("Las fechas del período aún no están confirmadas.")
             }
         } else {
-            WeekBars(week.first, week.second)
+            WeekBars(week.first, week.second, metrics)
             Spacer(Modifier.height(6.dp))
             UnitWeekLabels(week.second)
         }
@@ -721,31 +743,41 @@ internal fun WeekCard(
 }
 
 @Composable
-internal fun WeekBars(current: Int, total: Int) {
+internal fun WeekBars(current: Int, total: Int, metrics: DashMetrics = DashMetrics.Expanded) {
     val palette = LocalGlassPalette.current
-    // Gráfico de 66 px: barras de 30 px (la semana activa, 46), radio 8, gap 6.
-    Row(
-        Modifier.fillMaxWidth().height(46.dp)
-            .semantics { contentDescription = "Semana $current de $total del semestre" },
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    // Las 17 semanas del período. Ancho y altos salen de la tabla (16.7×16/24 en
+    // móvil, 14.8×26/40 en tableta y 17×30/46 en escritorio); si el ancho del
+    // breakpoint no alcanza, la barra se recorta antes que desbordar la tarjeta.
+    val weeks = total.coerceIn(1, 30)
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(metrics.barActiveHeight)
+            .semantics { contentDescription = "Semana $current de $weeks del semestre" },
     ) {
-        repeat(total.coerceIn(1, 30)) { index ->
-            val number = index + 1
-            val active = number == current
-            val past = number < current
-            Box(
-                Modifier.weight(1f)
-                    .height(if (active) 46.dp else 30.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(
-                        when {
-                            active -> palette.accent
-                            past -> palette.info
-                            else -> palette.track
-                        },
-                    ),
-            )
+        val gap = metrics.barGap
+        val fit = (maxWidth - gap * (weeks - 1).toFloat()) / weeks.toFloat()
+        val width = fit.coerceIn(2.dp, metrics.barWidth)
+        Row(
+            Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            repeat(weeks) { index ->
+                val number = index + 1
+                val active = number == current
+                val past = number < current
+                Box(
+                    Modifier.width(width)
+                        .height(if (active) metrics.barActiveHeight else metrics.barHeight)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            when {
+                                active -> palette.accent
+                                past -> palette.info
+                                else -> palette.track
+                            },
+                        ),
+                )
+            }
         }
     }
 }
