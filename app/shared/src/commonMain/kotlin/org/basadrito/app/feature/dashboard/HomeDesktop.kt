@@ -76,8 +76,6 @@ private val courseStopWords = setOf("de", "del", "la", "las", "el", "los", "y", 
  * arrastra 24 sp de interlineado a cualquier tamaño.
  */
 private val dashCardRadius = 24.dp
-private val dashCardPadding = 23.dp
-private val dashGridGap = 24.dp
 
 /* --------------------------- Sistema de tamaños --------------------------- */
 /*
@@ -491,17 +489,28 @@ internal fun HomeDesktop(
 
 /* ------------------------------- Piezas de tarjeta ------------------------------- */
 
-/** Pastilla del diseño: px-[10px] py-[3px], radio 999, texto 11 px Medium. */
+/**
+ * Pastilla del diseño: px-[10px] py-[3px], radio 999, texto 11 px Medium
+ * #9aa9bf y degradado vertical de tarjeta. Quien necesita un tinte propio pasa
+ * [background] y conserva la forma.
+ */
 @Composable
 private fun DashChip(
     modifier: Modifier = Modifier,
-    background: Color = LocalGlassPalette.current.track.copy(alpha = 0.30f),
+    background: Color? = null,
     verticalPadding: Dp = 3.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val palette = LocalGlassPalette.current
+    val shape = RoundedCornerShape(50)
+    val base = modifier.clip(shape)
+    val filled = if (background != null) {
+        base.background(background)
+    } else {
+        base.background(Brush.verticalGradient(listOf(palette.cardTop, palette.cardBottom)))
+    }
     Row(
-        modifier.clip(RoundedCornerShape(50)).background(background)
-            .padding(horizontal = 10.dp, vertical = verticalPadding),
+        filled.padding(horizontal = 10.dp, vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         content = content,
