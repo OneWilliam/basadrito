@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.res.loadImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -38,7 +39,10 @@ fun main() = application {
     val whisperStt = remember { DesktopWhisperStt() }
     var windowVisible by remember { mutableStateOf(true) }
     val windowState = rememberWindowState(width = 1360.dp, height = 900.dp)
-    val icon = remember { BitmapPainter(loadImageBitmap(requireNotNull(object {}.javaClass.getResourceAsStream("/basadrito.png")))) }
+    val icon = remember {
+        AppIcon.image(256)?.let { BitmapPainter(it.toComposeImageBitmap()) }
+            ?: BitmapPainter(loadImageBitmap(requireNotNull(object {}.javaClass.getResourceAsStream("/basadrito.png"))))
+    }
     val trayAvailable = remember { notifications.start({ windowVisible = true }, { exitApplication() }) }
     val decorations = remember {
         JBR.getWindowDecorations().also {
@@ -64,6 +68,10 @@ fun main() = application {
     ) {
         // JBR lee las propiedades del título al adjuntarlo: cada cambio de tema
         // debe volver a adjuntar para que los botones nativos se pinten claros u oscuros.
+        DisposableEffect(window) {
+            window.iconImages = AppIcon.windowImages()
+            onDispose { }
+        }
         DisposableEffect(darkAppearance, window, decorations, titleBar) {
             window.minimumSize = Dimension(720, 520)
             if (decorations != null && titleBar != null) {

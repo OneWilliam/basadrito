@@ -70,15 +70,19 @@ internal class DesktopSystemNotifications(
     }
 
     private fun createIcon(): TrayIcon {
-        val image = BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB)
-        val graphics = image.createGraphics()
-        try {
-            graphics.color = Color(0xF4, 0x66, 0x7D)
-            graphics.fillOval(1, 1, 30, 30)
-            graphics.color = Color.WHITE
-            graphics.font = graphics.font.deriveFont(java.awt.Font.BOLD, 20f)
-            graphics.drawString("B", 9, 23)
-        } finally { graphics.dispose() }
+        val image = AppIcon.image(32) ?: run {
+            // Respaldo dibujado si el recurso no estuviera presente.
+            BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB).also { fallback ->
+                val graphics = fallback.createGraphics()
+                try {
+                    graphics.color = Color(0xF4, 0x66, 0x7D)
+                    graphics.fillOval(1, 1, 30, 30)
+                    graphics.color = Color.WHITE
+                    graphics.font = graphics.font.deriveFont(java.awt.Font.BOLD, 20f)
+                    graphics.drawString("B", 9, 23)
+                } finally { graphics.dispose() }
+            }
+        }
         val menu = PopupMenu().apply {
             add(MenuItem("Abrir Basadrito").apply { addActionListener { onOpen?.invoke() } })
             add(MenuItem("Salir").apply { addActionListener { onExit?.invoke() } })
