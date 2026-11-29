@@ -98,16 +98,28 @@ fun DashboardScreen(courses: List<CourseSummary>, isLoading: Boolean, errorMessa
           }
         }
         item(key = "course-status") {
+          val palette = LocalGlassPalette.current
           Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Todos", "Hoy", "Con pendientes").forEach { option ->
                     val available = when (option) { "Hoy" -> academic.snapshot.classes != null; "Con pendientes" -> academic.snapshot.tasks != null && !academic.tasksPartial && !academic.hasUnknownTaskStatus; else -> true }
                     val count = when (option) { "Hoy" -> todayIds.size; "Con pendientes" -> pendingIds.size; else -> courses.size }
-                    FilterChip(selected = filter == option, onClick = { filter = option }, enabled = available,
-                        shape = RoundedCornerShape(20.dp), border = null,
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.onSurface,
-                            selectedLabelColor = MaterialTheme.colorScheme.surface, containerColor = MaterialTheme.colorScheme.surface),
-                        label = { Text("$option ${if (available) count else "—"}", fontSize = 11.sp) })
+                    FilterChip(
+                        selected = filter == option, onClick = { filter = option }, enabled = available,
+                        shape = RoundedCornerShape(20.dp),
+                        // Con la paleta nueva los chips tenían fondo igual al de la tarjeta
+                        // y solo se veía el texto: se les da relleno y contorno propios.
+                        border = BorderStroke(1.dp, if (filter == option) palette.accent else palette.cardBorder),
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = palette.card,
+                            labelColor = palette.muted,
+                            selectedContainerColor = palette.accent,
+                            selectedLabelColor = palette.onAccent,
+                            disabledContainerColor = palette.card,
+                            disabledLabelColor = palette.faint,
+                        ),
+                        label = { Text("$option ${if (available) count else "—"}", fontSize = 11.sp) },
+                    )
                 }
             }
             if (!sessionRemembered) Text("No se pudo recordar el acceso. Al volver a abrir la app tendrás que iniciar sesión.",

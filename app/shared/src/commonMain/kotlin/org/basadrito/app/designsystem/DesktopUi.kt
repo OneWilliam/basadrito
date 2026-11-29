@@ -12,7 +12,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -60,9 +66,24 @@ fun DesktopCard(
     borderColor: Color = LocalGlassPalette.current.cardBorder,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val palette = LocalGlassPalette.current
     val shape = RoundedCornerShape(radius)
+    // Fondo y borde en gradiente vertical, como en Figma: la tarjeta baja de tono
+    // hacia abajo y el contorno se apaga de #2b2d3a a #171923.
     Column(
-        modifier.clip(shape).background(color).border(BorderStroke(1.dp, borderColor), shape).padding(padding),
+        modifier.clip(shape)
+            .background(Brush.verticalGradient(listOf(palette.cardTop, palette.cardBottom)))
+            .drawBehind {
+                val inset = 0.5.dp.toPx()
+                drawRoundRect(
+                    brush = Brush.verticalGradient(listOf(palette.cardBorderTop, palette.cardBorderBottom)),
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - inset * 2, size.height - inset * 2),
+                    cornerRadius = CornerRadius(radius.toPx() - inset, radius.toPx() - inset),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
+            .padding(padding),
         content = content,
     )
 }

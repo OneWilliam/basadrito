@@ -66,6 +66,13 @@ data class GlassPalette(
     val meshDeep: Color,
     val onAccent: Color,
     val glow: Color,
+    /** Gradiente vertical de tarjetas y píldoras (Figma: card-top → card-bottom). */
+    val cardTop: Color = card,
+    val cardBottom: Color = card,
+    val cardBorderTop: Color = cardBorder,
+    val cardBorderBottom: Color = cardBorder,
+    val pillTop: Color = pill,
+    val pillBottom: Color = pill,
 )
 
 /**
@@ -94,6 +101,12 @@ val DarkGlass = GlassPalette(
     meshDeep = Color(0xFF060B14),
     onAccent = Color.White,
     glow = Color(0xFF7254B7).copy(alpha = 0.25f),
+    cardTop = Color(0xFF10111A),
+    cardBottom = Color(0xFF090A13),
+    cardBorderTop = Color(0xFF2B2D3A),
+    cardBorderBottom = Color(0xFF171923),
+    pillTop = Color(0xFF10111A),
+    pillBottom = Color(0xFF090A13),
 )
 
 /** Mismos tokens en claro (nodo 932:2453): fondo #f7f9fc · tarjeta #ffffff · acento #6d4aff. */
@@ -119,6 +132,12 @@ val LightGlass = GlassPalette(
     meshDeep = Color(0xFFEAF0FA),
     onAccent = Color.White,
     glow = Color(0xFF6D4AFF).copy(alpha = 0.10f),
+    cardTop = Color(0xFFFFFFFF),
+    cardBottom = Color(0xFFF7F9FC),
+    cardBorderTop = Color(0xFFE0E0E4),
+    cardBorderBottom = Color(0xFFE8ECF2),
+    pillTop = Color(0xFFFFFFFF),
+    pillBottom = Color(0xFFF7F9FC),
 )
 
 val LocalGlassPalette = staticCompositionLocalOf { DarkGlass }
@@ -228,13 +247,22 @@ fun GlassPill(
     modifier: Modifier = Modifier,
     height: Dp = 62.dp,
     radius: Dp? = null,
-    color: Color = LocalGlassPalette.current.pill,
-    borderColor: Color = LocalGlassPalette.current.panelBorder,
+    color: Color? = null,
+    borderColor: Color? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val palette = LocalGlassPalette.current
     val shape = RoundedCornerShape(radius ?: (height / 2))
+    // Sin color explícito la píldora usa el gradiente del diseño (riel y cabecera);
+    // los usos que pasan un color propio (acento, tinte…) siguen planos.
+    val fill = if (color == null) {
+        Brush.verticalGradient(listOf(palette.pillTop, palette.pillBottom))
+    } else {
+        Brush.verticalGradient(listOf(color, color))
+    }
     Row(
-        modifier.height(height).clip(shape).background(color).border(BorderStroke(1.dp, borderColor), shape)
+        modifier.height(height).clip(shape).background(fill)
+            .border(BorderStroke(1.dp, borderColor ?: palette.panelBorder), shape)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
