@@ -5,6 +5,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -13,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,6 +112,11 @@ internal fun HomeDesktop(
     val performance = remember(gradeList) { unitPerformance(gradeList) }
     val chartData = remember(performance) { performance.filter { it.u1 != null || it.u2 != null } }
     val unitOneAverage = remember(gradeList) { unitWeightedAverage(gradeList, 0) }
+    val unitTwoAverage = remember(gradeList) { unitWeightedAverage(gradeList, 1) }
+    // Franja inferior del bloque de rendimiento: 5 cursos y su nota por unidad.
+    val comparison = remember(performance) {
+        performance.filter { it.u1 != null || it.u2 != null }.take(5)
+    }
     val delta = average.value?.let { total -> unitOneAverage?.let { total - it } }
     val todayClasses = remember(courses, feed.snapshot.classes, date) {
         classesForDate(feed.snapshot.classes, courses, date)
@@ -216,6 +226,16 @@ internal fun HomeDesktop(
             )
             CreditCard(feed.snapshot.credits, Modifier.weight(307f).fillMaxHeight())
         }
+        // Banda inferior del diseño: 2 tarjetas de 604 x 66 separadas 23 px y a
+        // 20 px del bloque de notas (top 359.25 dentro de la tarjeta de 450).
+        Spacer(Modifier.height(20.dp))
+        UnitComparisonStrip(
+            points = comparison,
+            unitOne = unitOneAverage,
+            unitTwo = unitTwoAverage,
+            unitOneClosed = week?.let { it.first > it.second / 2 } ?: false,
+            unitTwoClosed = week?.let { it.first >= it.second } ?: false,
+        )
         Spacer(Modifier.height(dashGridGap))
     }
 }
@@ -798,6 +818,110 @@ internal fun UnitBars(unit: CourseGradeUnit, modifier: Modifier = Modifier) {
     }
 }
 
+/* --------------------- Comparación de notas por unidad ------------------------ */
+
+/**
+ * Banda inferior de "Rendimiento académico" (nodos 1064:2670 y 1064:2683):
+ * dos tarjetas de 604 x 66, radio 16 y degradado card-top → card-bottom, con la
+ * nota de cada unidad, su chip de estado y las barras por curso.
+ */
+@Composable
+internal fun UnitComparisonStrip(
+    points: List<UnitPerformance>,
+    unitOne: Double?,
+    unitTwo: Double?,
+    unitOneClosed: Boolean,
+    unitTwoClosed: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(23.dp)) {
+        UnitNoteCard(
+            title = "Nota de Unidad 1",
+            value = unitOne,
+            unitValues = points.map { it.u1 },
+            closed = unitOneClosed,
+            modifier = Modifier.weight(604f),
+        )
+        UnitNoteCard(
+            title = "Nota de Unidad 2",
+            value = unitTwo,
+            unitValues = points.map { it.u2 },
+            closed = unitTwoClosed,
+            modifier = Modifier.weight(604f),
+        )
+    }
+}
+
+/** Tarjeta 604 x 66: etiqueta 12 a 20 px, cifra 28/36 a 160 px y chip desde 254. */
+@Composable
+private fun UnitNoteCard(
+    title: String,
+    value: Double?,
+    unitValues: List<Double?>,
+    closed: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalGlassPalette.current
+    val courseGrades = unitValues.filterNotNull()
+    val available = value != null || courseGrades.isNotEmpty()
+    Column(
+        modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Brush.verticalGradient(listOf(palette.cardTop, palette.cardBottom))),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                title, Modifier.width(140.dp),
+                color = palette.muted, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1,
+            )
+            if (!available) {
+                DesktopEmpty("Sin notas de esta unidad.")
+                Spacer(Modifier.weight(1f))
+                UnitStatusChip(closed = false, available = false)
+            } else {
+                Text(
+                    value?.let { decimalDot(it, 1) } ?: "—",
+                    Modifier.width(94.dp),
+                    color = palette.strong, fontSize = 28.sp, lineHeight = 36.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1,
+                )
+                UnitStatusChip(closed = closed, available = value != null)
+                Spacer(Modifier.weight(1f))
+                if (courseGrades.isNotEmpty()) UnitComparisonBars(courseGrades)
+            }
+        }
+    }
+}
+
+/**
+ * Mini gráfico del volcado: una barra de 11 px por curso, radio 4, gap 6, alto
+ * proporcional a la nota sobre 20 (máximo 50) y en coral bajo 10.5.
+ */
+@Composable
+private fun UnitComparisonBars(grades: List<Double>) {
+    val palette = LocalGlassPalette.current
+    Row(
+        Modifier.height(50.dp).semantics {
+            contentDescription = "Notas por curso: " + grades.joinToString(", ") { decimalDot(it, 1) }
+        },
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        grades.forEach { grade ->
+            val fraction = (grade / 20.0).coerceIn(0.0, 1.0).toFloat()
+            Box(
+                Modifier.width(11.dp)
+                    .height((50f * fraction).coerceAtLeast(3f).dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(if (grade < 10.5) palette.warning else palette.muted),
+            )
+        }
+    }
+}
+
 /* ------------------------------- Promedio y asistencia ------------------------ */
 
 @Composable
@@ -1165,7 +1289,7 @@ internal fun PendingCard(
         }
         Spacer(Modifier.height(22.dp))
         if (weekDays.isNotEmpty()) {
-            WeekStrip(weekDays)
+            WeekStrip(weekDays, onCalendar)
             Spacer(Modifier.height(18.dp))
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -1248,18 +1372,32 @@ internal data class WeekDayCell(
 )
 
 @Composable
-private fun WeekStrip(days: List<WeekDayCell>, modifier: Modifier = Modifier) {
+private fun WeekStrip(days: List<WeekDayCell>, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier.fillMaxWidth().height(100.dp),
         horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        days.forEach { day -> WeekDayCard(day, Modifier.weight(1f).fillMaxHeight()) }
+        days.forEach { day ->
+            WeekDayCard(day, onClick, Modifier.weight(1f).fillMaxHeight())
+        }
     }
 }
 
+/**
+ * Tarjeta de día pulsable: abre el calendario con [onClick]. Mantiene los tintes
+ * del diseño y añade un velo blanco al pasar el puntero y al pulsar.
+ */
 @Composable
-private fun WeekDayCard(day: WeekDayCell, modifier: Modifier = Modifier) {
+private fun WeekDayCard(
+    day: WeekDayCell,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val palette = LocalGlassPalette.current
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val shape = RoundedCornerShape(16.dp)
     // Día activo: violeta sólido del tema y texto blanco. Día con actividad: su
     // tinte del volcado en degradado vertical. Fin de semana sin datos: inset.
     val background = when {
@@ -1282,32 +1420,52 @@ private fun WeekDayCard(day: WeekDayCell, modifier: Modifier = Modifier) {
         day.activities == 0 -> palette.faint
         else -> palette.muted
     }
-    Column(
+    Box(
         modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(shape)
             .background(background)
-            .semantics { contentDescription = "${day.label} ${day.day}, ${day.caption}" }
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .hoverable(interaction)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClickLabel = "Abrir calendario",
+                onClick = onClick,
+            )
+            .semantics {
+                contentDescription = "Ver el calendario del ${institutionDateLabel(day.date).lowercase()}, " +
+                    "${day.caption}"
+            },
     ) {
-        Text(
-            day.label, color = labelColor, fontSize = 12.sp, lineHeight = 16.sp,
-            fontWeight = FontWeight.Medium, maxLines = 1,
-        )
-        Text(
-            day.day, color = numberColor, fontSize = 24.sp, lineHeight = 32.sp,
-            fontWeight = FontWeight.Bold, maxLines = 1,
-        )
-        if (day.activities > 0) {
+        if (hovered || pressed) {
             Box(
-                Modifier.size(5.dp).clip(CircleShape)
-                    .background(if (day.isToday) palette.onAccent else palette.info),
+                Modifier.matchParentSize()
+                    .background(Color.White.copy(alpha = if (pressed) 0.16f else 0.07f)),
             )
         }
-        Text(
-            day.caption, color = captionColor, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1,
-        )
+        Column(
+            Modifier.fillMaxSize().padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                day.label, color = labelColor, fontSize = 12.sp, lineHeight = 16.sp,
+                fontWeight = FontWeight.Medium, maxLines = 1,
+            )
+            Text(
+                day.day, color = numberColor, fontSize = 24.sp, lineHeight = 32.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1,
+            )
+            if (day.activities > 0) {
+                Box(
+                    Modifier.size(5.dp).clip(CircleShape)
+                        .background(if (day.isToday) palette.onAccent else palette.info),
+                )
+            }
+            Text(
+                day.caption, color = captionColor, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1,
+            )
+        }
     }
 }
 
