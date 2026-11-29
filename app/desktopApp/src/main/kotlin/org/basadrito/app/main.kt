@@ -30,6 +30,8 @@ import org.basadrito.app.designsystem.WindowHitTestState
 fun main() = application {
     val dependencies = remember { DesktopAppDependencies() }
     val notifications = remember { DesktopSystemNotifications() }
+    val piperVoice = remember { DesktopPiperVoice() }
+    val whisperStt = remember { DesktopWhisperStt() }
     var windowVisible by remember { mutableStateOf(true) }
     val windowState = rememberWindowState(width = 1360.dp, height = 900.dp)
     val icon = remember { BitmapPainter(loadImageBitmap(requireNotNull(object {}.javaClass.getResourceAsStream("/basadrito.png")))) }
@@ -47,7 +49,7 @@ fun main() = application {
     var windowControlsInset by remember { mutableStateOf(0.dp) }
     var windowCaptionHeight by remember { mutableStateOf(0.dp) }
     SideEffect { titleBar?.putProperty("controls.dark", darkAppearance) }
-    DisposableEffect(dependencies) { onDispose { notifications.close(); dependencies.close() } }
+    DisposableEffect(dependencies) { onDispose { piperVoice.detener(); whisperStt.cancelar(); notifications.close(); dependencies.close() } }
     Window(
         onCloseRequest = { if (trayAvailable) windowVisible = false else exitApplication() },
         visible = windowVisible,
@@ -95,7 +97,9 @@ fun main() = application {
         }
         CompositionLocalProvider(LocalWindowControlsInset provides windowControlsInset,
             LocalWindowCaptionHeight provides windowCaptionHeight,
-            LocalWindowHitTestState provides hitTestState) {
+            LocalWindowHitTestState provides hitTestState,
+            org.basadrito.app.feature.tools.LocalConsultantVoice provides piperVoice,
+            org.basadrito.app.feature.tools.LocalConsultantStt provides whisperStt) {
             App(dependencies.container, onDarkChanged = { darkAppearance = it },
                 saveCourseFile = dependencies.courseFiles::save,
                 openCourseFile = dependencies.courseFiles::open,

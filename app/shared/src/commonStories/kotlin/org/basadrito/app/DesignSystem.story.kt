@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.sp
 import basadrito.app.shared.generated.resources.Res
 import basadrito.app.shared.generated.resources.icon_lock
 import basadrito.app.shared.generated.resources.icon_user
+import org.basadrito.app.designsystem.BasadritoMascot
 import org.basadrito.app.designsystem.BasadritoPrimaryButton
 import org.basadrito.app.designsystem.BasadritoTextField
 import org.basadrito.app.designsystem.DeskIconKind
@@ -121,6 +122,25 @@ val `GlassPieces` by story(group = "Design System") {
                 InitialsAvatar("BR", size = 30.dp, fontSize = 12.sp)
                 GlassLabel("Panel flotante estilo escritorio")
             }
+        }
+    }
+}
+
+/** Mascota de Basadrito; el knob cambia el estado de ánimo para revisar cada pose. */
+val `Mascota` by story(group = "Design System") {
+    val dark by parameter(false)
+    val mood by parameter("Idle")
+    StoryGallery(dark) {
+        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+            BasadritoMascot(
+                modifier = Modifier.width(180.dp),
+                mood = when (mood) {
+                    "Thinking" -> org.basadrito.app.designsystem.MascotMood.Thinking
+                    "Listening" -> org.basadrito.app.designsystem.MascotMood.Listening
+                    "Happy" -> org.basadrito.app.designsystem.MascotMood.Happy
+                    else -> org.basadrito.app.designsystem.MascotMood.Idle
+                },
+            )
         }
     }
 }

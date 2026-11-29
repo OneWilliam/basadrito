@@ -24,7 +24,7 @@ enum class DeskIconKind {
     ARROW_LEFT, ARROW_RIGHT, ARROW_UP_RIGHT, CHEVRON_RIGHT, PLUS, CLOSE,
     SEARCH, BELL, HOME, BOOK, GRID, CALENDAR, SETTINGS, HELP, LOGOUT,
     CLOCK, PIN, USER, USERS, CHAT, MAP_PIN, CALCULATOR, TARGET, SPARKLES,
-    LOCK, CHECK_CIRCLE, CHART, VIDEO, FILE_TEXT, LAYERS, ALERT, TREND, SEND, SAVE,
+    LOCK, CHECK_CIRCLE, CHART, VIDEO, FILE_TEXT, LAYERS, ALERT, TREND, SEND, SAVE, MIC, VOICE,
 }
 
 @Composable
@@ -223,6 +223,22 @@ private fun DrawScope.drawDeskIcon(kind: DeskIconKind, color: Color) {
                 CornerRadius(w * .04f), style = Stroke(stroke))
             drawRoundRect(color, Offset(w * .32f, h * .54f), Size(w * .36f, h * .28f),
                 CornerRadius(w * .04f), style = Stroke(stroke))
+        }
+        DeskIconKind.MIC -> {
+            drawRoundRect(color, Offset(w * .38f, h * .14f), Size(w * .24f, h * .40f),
+                CornerRadius(w * .12f), style = Stroke(stroke))
+            drawPath(p(.26f to .44f, .26f to .70f, .74f to .70f, .74f to .44f), color, style = Stroke(stroke, join = StrokeJoin.Round))
+            line(.5f, .72f, .5f, .84f)
+        }
+        DeskIconKind.VOICE -> {
+            drawPath(Path().apply {
+                moveTo(w * .16f, h * .40f); lineTo(w * .32f, h * .40f); lineTo(w * .48f, h * .22f)
+                lineTo(w * .48f, h * .78f); lineTo(w * .32f, h * .60f); lineTo(w * .16f, h * .60f); close()
+            }, color)
+            drawArc(color, -46f, 92f, useCenter = false, topLeft = Offset(w * .42f, h * .28f),
+                size = Size(w * .26f, h * .44f), style = Stroke(stroke, cap = StrokeCap.Round))
+            drawArc(color, -46f, 92f, useCenter = false, topLeft = Offset(w * .58f, h * .18f),
+                size = Size(w * .30f, h * .64f), style = Stroke(stroke, cap = StrokeCap.Round))
         }
     }
 }

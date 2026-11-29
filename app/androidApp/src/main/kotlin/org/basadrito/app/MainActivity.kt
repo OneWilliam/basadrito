@@ -35,6 +35,13 @@ class MainActivity : ComponentActivity() {
                 if (android.os.Build.VERSION.SDK_INT >= 33) notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             }
             val systemNotifications = remember { AndroidSystemNotifications(this, dependencies.diagnostics) { requestNotificationPermission.value() } }
+            val consultantVoice = remember { AndroidConsultantVoice(this) }
+            androidx.compose.runtime.DisposableEffect(consultantVoice) {
+                onDispose { consultantVoice.liberar() }
+            }
+            androidx.compose.runtime.CompositionLocalProvider(
+                org.basadrito.app.feature.tools.LocalConsultantVoice provides consultantVoice,
+            ) {
             App(dependencies.container, saveCourseFile = { account, course, name, mime, bytes ->
                 AndroidCourseFiles(this).save(account, course, name, mime, bytes)
             }, openCourseFile = { account, course, file ->
@@ -61,6 +68,7 @@ class MainActivity : ComponentActivity() {
                     onConfirmed = onConfirmed,
                     onSignOut = onSignOut,
                 )
+            }
             }
         }
     }
