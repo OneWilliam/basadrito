@@ -190,14 +190,17 @@ private fun ParameterControl(parameter: StoryParameter<*>) {
         Text(parameter.label ?: parameter.name, color = Color(0xFF8D8D94), fontSize = 10.sp)
         Spacer(Modifier.height(4.dp))
         if (presetValues != null && presetValues.isNotEmpty()) {
+            // Un parámetro de lista guarda el ÍNDICE en state (StoryListParameterDelegate);
+            // escribir el valor aqui provoca ClassCastException al leerlo el story.
+            val selectedIndex = state.value as? Int ?: -1
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                presetValues.forEach { value ->
-                    val selected = state.value == value
+                presetValues.forEachIndexed { index, value ->
+                    val selected = index == selectedIndex
                     Text(
                         value.toString(),
                         Modifier.clip(Rounded)
                             .background(if (selected) Color(0xFF5A5CD3) else Color(0xFF1F1F23))
-                            .clickable { state.value = value }
+                            .clickable { state.value = index }
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                         color = Color.White, fontSize = 11.sp,
                     )

@@ -7,6 +7,13 @@ plugins {
     alias(libs.plugins.hotswanCompiler)
 }
 
+// La recarga desktop ya la cubre Compose Hot Reload (bundled con CMP, sin IDE):
+// apagamos la pata desktop de HotSwan para no instrumentar el target JVM de shared
+// ni reservar el puerto 8621 en cada ventana de escritorio o de la galería.
+hotSwanCompiler {
+    desktopEnabled = false
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_11
