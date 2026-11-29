@@ -63,7 +63,7 @@ internal fun MainNavigationScaffold(
                 profileInitials, onBack, backLabel, content)
         } else {
             // En compacto la cabecera es de cada pantalla (FeatureHeader); el shell solo aporta
-            // la barra inferior flotante y los insets.
+            // la barra inferior flotante, los insets y la franja de controles nativos si existen.
             CompactShell(selected, onSelect, content)
         }
     }
@@ -71,11 +71,14 @@ internal fun MainNavigationScaffold(
 
 @Composable
 private fun CompactShell(selected: AppDestination, onSelect: (MainSection) -> Unit, content: @Composable () -> Unit) {
+    // En escritorio compacto los botones nativos de la ventana se dibujan sobre el
+    // contenido: se reserva su franja superior. caption = 0 en Android, así que no afecta.
+    val caption = LocalWindowCaptionHeight.current
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier.fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                .padding(bottom = 92.dp),
+                .padding(top = caption, bottom = 92.dp),
         ) { content() }
         MainBottomBar(
             selected,

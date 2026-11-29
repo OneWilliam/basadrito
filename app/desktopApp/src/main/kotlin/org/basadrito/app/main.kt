@@ -48,7 +48,6 @@ fun main() = application {
     var darkAppearance by remember { mutableStateOf(false) }
     var windowControlsInset by remember { mutableStateOf(0.dp) }
     var windowCaptionHeight by remember { mutableStateOf(0.dp) }
-    SideEffect { titleBar?.putProperty("controls.dark", darkAppearance) }
     DisposableEffect(dependencies) { onDispose { piperVoice.detener(); whisperStt.cancelar(); notifications.close(); dependencies.close() } }
     Window(
         onCloseRequest = { if (trayAvailable) windowVisible = false else exitApplication() },
@@ -58,9 +57,12 @@ fun main() = application {
         icon = icon,
         undecorated = false,
     ) {
-        DisposableEffect(window, decorations, titleBar) {
+        // JBR lee las propiedades del título al adjuntarlo: cada cambio de tema
+        // debe volver a adjuntar para que los botones nativos se pinten claros u oscuros.
+        DisposableEffect(darkAppearance, window, decorations, titleBar) {
             window.minimumSize = Dimension(720, 520)
             if (decorations != null && titleBar != null) {
+                titleBar.putProperty("controls.dark", darkAppearance)
                 decorations.setCustomTitleBar(window, titleBar)
                 windowControlsInset = titleBar.rightInset.dp
                 windowCaptionHeight = titleBar.height.dp
