@@ -1265,28 +1265,8 @@ internal fun UnitComparisonStrip(
     metrics: DashMetrics = DashMetrics.Expanded,
     modifier: Modifier = Modifier,
 ) {
-    if (metrics.breakpoint == DashBreakpoint.Compact) {
-        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            UnitNoteCard(
-                title = "Nota de Unidad 1",
-                value = unitOne,
-                unitValues = points.map { it.u1 },
-                closed = unitOneClosed,
-                labelWidth = 104.dp,
-                valueWidth = 72.dp,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            UnitNoteCard(
-                title = "Nota de Unidad 2",
-                value = unitTwo,
-                unitValues = points.map { it.u2 },
-                closed = unitTwoClosed,
-                labelWidth = 104.dp,
-                valueWidth = 72.dp,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    } else {
+    if (metrics.breakpoint == DashBreakpoint.Expanded) {
+        // 604 + 23 + 604 dentro del contenedor de rendimiento.
         Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(23.dp)) {
             UnitNoteCard(
                 title = "Nota de Unidad 1",
@@ -1303,6 +1283,33 @@ internal fun UnitComparisonStrip(
                 modifier = Modifier.weight(604f),
             )
         }
+    } else {
+        // Tableta y móvil no llegan a 604: cada nota ocupa el ancho del
+        // contenedor. En móvil se omiten las mini barras, que no caben con la
+        // etiqueta, la cifra y el chip.
+        val compact = metrics.breakpoint == DashBreakpoint.Compact
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            UnitNoteCard(
+                title = "Nota de Unidad 1",
+                value = unitOne,
+                unitValues = points.map { it.u1 },
+                closed = unitOneClosed,
+                labelWidth = if (compact) 96.dp else 140.dp,
+                valueWidth = if (compact) 64.dp else 94.dp,
+                showBars = !compact,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            UnitNoteCard(
+                title = "Nota de Unidad 2",
+                value = unitTwo,
+                unitValues = points.map { it.u2 },
+                closed = unitTwoClosed,
+                labelWidth = if (compact) 96.dp else 140.dp,
+                valueWidth = if (compact) 64.dp else 94.dp,
+                showBars = !compact,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -1316,6 +1323,7 @@ private fun UnitNoteCard(
     modifier: Modifier = Modifier,
     labelWidth: Dp = 140.dp,
     valueWidth: Dp = 94.dp,
+    showBars: Boolean = true,
 ) {
     val palette = LocalGlassPalette.current
     val courseGrades = unitValues.filterNotNull()
@@ -1347,7 +1355,7 @@ private fun UnitNoteCard(
                 )
                 UnitStatusChip(closed = closed, available = value != null)
                 Spacer(Modifier.weight(1f))
-                if (courseGrades.isNotEmpty()) UnitComparisonBars(courseGrades)
+                if (showBars && courseGrades.isNotEmpty()) UnitComparisonBars(courseGrades)
             }
         }
     }
