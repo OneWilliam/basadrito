@@ -54,13 +54,15 @@ actual fun BasadritoAvatar3D(modifier: Modifier) {
             camera = camera,
             lighting = Lighting(
                 direction = Float3(0.4f, -0.8f, 0.5f),
-                intensity = 90_000f,
-                ambientIntensity = 1.1f,
+                intensity = 12_000f,
+                ambientIntensity = 0.9f,
                 castShadows = true,
             ),
-            // Fondo transparente: el skybox por defecto de SceneView es gris azulado.
-            // Con Color el IBL desaparece y mandan las luces puntuales del propio GLB.
-            environment = EnvironmentSource.Color(0f, 0f, 0f, 0f),
+            // HDRI de estudio azul, equivalente al «blue photo studio» que usa la
+            // escena original en Spline. Con showSkybox = false ilumina y da reflejos
+            // (sin IBL los materiales metálicos, casi negros, se ven planos) pero no
+            // pinta fondo, así que el avatar queda sobre el tema de la app.
+            environment = EnvironmentSource.Hdr("basadrito_studio.hdr", showSkybox = false),
             onError = { error ->
                 println("BasadritoAvatar3D: no se pudo cargar basadrito_avatar.glb -> $error")
                 loadFailed = true
