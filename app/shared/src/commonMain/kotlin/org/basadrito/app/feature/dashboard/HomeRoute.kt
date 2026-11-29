@@ -48,7 +48,9 @@ fun HomeRoute(access: PortalAccess, createViewModel: () -> DashboardViewModel, o
     LaunchedEffect(state.courses, state.updatedAtMillis, academic.isRefreshing) {
         if (!academic.isRefreshing) model.loadGrades(state.courses)
     }
-    if (maxWidth >= 840.dp) {
+    // En escritorio manda la plataforma, no el ancho: Windows/macOS/Linux siempre
+    // usan riel + topbar de escritorio. El umbral solo aplica en móvil/tablet.
+    if (isDesktopPlatform || maxWidth >= 840.dp) {
         val palette = LocalGlassPalette.current
         Column(Modifier.fillMaxSize()) {
             if (state.errorMessage != null || state.refreshFailed || access.mode == AccessMode.LOCAL_ONLY) {
