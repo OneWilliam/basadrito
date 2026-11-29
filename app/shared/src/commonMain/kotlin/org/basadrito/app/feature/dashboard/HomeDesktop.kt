@@ -158,7 +158,7 @@ internal data class DashMetrics(
             attendanceHeight = 260.dp,
             peopleHeight = 170.dp,
             todayHeight = 430.dp,
-            averageHeight = 236.dp,
+            averageHeight = 264.dp,
             gradesHeight = 300.dp,
             creditHeight = 236.dp,
             weekNumber = 36.sp,
@@ -275,6 +275,12 @@ private val dashTintSky = Color(0xFF122431)
 private val dashTintAmber = Color(0xFF2C2419)
 private val dashSurfaceInset = Color(0xFF0C0D17)
 private val dashMint = Color(0xFF90E4C1)
+
+/* Degradado del resumen de promedio (nodo 1064:2658): card-bottom #090a13,
+ * glow/mid #302047 al 65 % y glow/highlight #7254b7 al pie. */
+private val averageGradientStart = Color(0xFF090A13)
+private val averageGradientMid = Color(0xFF302047)
+private val averageGradientEnd = Color(0xFF7254B7)
 
 /**
  * Home de escritorio del diseño "03 - Home v2". Reproduce el dashboard en tres
@@ -1373,30 +1379,53 @@ internal fun AverageCard(
     modifier: Modifier = Modifier,
     metrics: DashMetrics = DashMetrics.Expanded,
 ) {
-    val onCard = Color.White
-    // Resumen del diseño: 324 x 264, radio 16 (no 22), padding 19.25; título
-    // 14/20, cifra 40/48 y chip píldora.
-    DesktopAccentCard(modifier, radius = 16.dp) {
+    val palette = LocalGlassPalette.current
+    // Resumen del diseño: 324 x 264, radio 16, padding 19.25, borde 0.75 y
+    // degradado vertical #090a13 → 65 % #302047 → #7254b7.
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier.clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    0f to averageGradientStart,
+                    0.65f to averageGradientMid,
+                    1f to averageGradientEnd,
+                ),
+            )
+            .border(BorderStroke(0.75.dp, palette.cardBorder), shape)
+            .padding(19.25.dp),
+    ) {
         Text(
-            "Promedio ponderado del semestre", color = onCard.copy(alpha = 0.82f), fontSize = 14.sp,
+            "Promedio ponderado del semestre", color = palette.muted, fontSize = 14.sp,
             lineHeight = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 average?.let { decimalDot(it, 2) } ?: "—",
-                color = onCard, fontSize = 40.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                color = palette.info, fontSize = 40.sp, lineHeight = 48.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1,
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                "/ 20", color = onCard.copy(alpha = 0.65f), fontSize = 12.sp, lineHeight = 16.sp,
+                "/ 20", color = palette.muted, fontSize = 12.sp, lineHeight = 16.sp,
                 modifier = Modifier.padding(bottom = 6.dp),
             )
         }
         Spacer(Modifier.height(8.dp))
         if (delta != null) {
-            DashChip(background = Color.White.copy(alpha = 0.18f), verticalPadding = 4.dp) {
-                DashChipText("${signedDecimal(delta, 2)} vs. Unidad 1", onCard)
+            // Chip del volcado: degradado de tarjeta y radio 999.
+            Row(
+                Modifier.clip(RoundedCornerShape(50))
+                    .background(Brush.verticalGradient(listOf(palette.cardTop, palette.cardBottom)))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "${signedDecimal(delta, 2)} vs. Unidad 1", color = palette.muted,
+                    fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                )
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -1412,16 +1441,16 @@ internal fun AverageCard(
             )
             Spacer(Modifier.height(18.dp))
             Row(Modifier.fillMaxWidth()) {
-                Text("Sem. 1", color = onCard.copy(alpha = 0.68f), fontSize = 10.sp, lineHeight = 12.sp,
+                Text("Sem. 1", color = palette.muted, fontSize = 10.sp, lineHeight = 12.sp,
                     fontWeight = FontWeight.Medium)
                 Spacer(Modifier.weight(1f))
-                Text("Sem. 9", color = onCard.copy(alpha = 0.68f), fontSize = 10.sp, lineHeight = 12.sp,
+                Text("Sem. 9", color = palette.muted, fontSize = 10.sp, lineHeight = 12.sp,
                     fontWeight = FontWeight.Medium)
             }
         } else {
             Text(
                 if (average == null) "Promedio sin calificaciones finales." else "Sin comparación por unidad.",
-                color = onCard.copy(alpha = 0.62f), fontSize = 12.sp, lineHeight = 16.sp,
+                color = palette.muted.copy(alpha = 0.72f), fontSize = 12.sp, lineHeight = 16.sp,
             )
         }
     }
@@ -1429,6 +1458,7 @@ internal fun AverageCard(
 
 @Composable
 internal fun AverageSparkline(from: Double, to: Double, modifier: Modifier = Modifier) {
+    val accent = LocalGlassPalette.current.info
     Canvas(modifier) {
         val stroke = 2.dp.toPx()
         val startY = size.height * (1f - (from / 20.0).toFloat().coerceIn(0f, 1f))
@@ -1447,14 +1477,13 @@ internal fun AverageSparkline(from: Double, to: Double, modifier: Modifier = Mod
         drawPath(
             path = area,
             brush = Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.02f)),
+                listOf(accent.copy(alpha = 0.30f), accent.copy(alpha = 0.02f)),
                 startY = 0f,
                 endY = size.height,
             ),
         )
-        drawPath(path = line, color = Color.White.copy(alpha = 0.9f),
-            style = Stroke(stroke, cap = StrokeCap.Round))
-        drawCircle(Color.White, 4.dp.toPx(), Offset(size.width, endY))
+        drawPath(path = line, color = accent, style = Stroke(stroke, cap = StrokeCap.Round))
+        drawCircle(accent, 4.dp.toPx(), Offset(size.width, endY))
     }
 }
 
