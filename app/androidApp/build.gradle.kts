@@ -3,6 +3,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
+    // Recarga en caliente en el dispositivo Android: solo afecta a los builds debug.
+    alias(libs.plugins.hotswanCompiler)
 }
 
 kotlin {
