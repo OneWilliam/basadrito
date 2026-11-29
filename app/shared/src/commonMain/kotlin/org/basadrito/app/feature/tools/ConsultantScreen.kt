@@ -236,7 +236,7 @@ private fun HomeView(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(0.8f))
-        BasadritoMascot(Modifier.size(150.dp), mood = MascotMood.Idle)
+        BasadritoAvatar3D(Modifier.size(170.dp))
         Spacer(Modifier.height(20.dp))
         Text("Hola, soy tu consultor", color = palette.strong, fontSize = 26.sp, lineHeight = 32.sp,
             fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -331,7 +331,7 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
                         .clip(CircleShape).border(BorderStroke(1.5.dp, palette.accent), CircleShape),
                 )
             }
-            BasadritoMascot(Modifier.size(170.dp), mood = if (escuchandoUi) MascotMood.Listening else MascotMood.Idle)
+            BasadritoAvatar3D(Modifier.size(170.dp))
         }
         Spacer(Modifier.height(26.dp))
         Text(

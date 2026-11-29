@@ -18,6 +18,7 @@ composeMultiplatform = "1.12.0"
 composeAndroid = "1.12.1"
 storytale = "0.0.7"
 hotswan = "2.3.0"
+sceneview = "4.76.0"
 junit = "4.13.2"
 kotlin = "2.4.20"
 kotlin-wrappers = "2026.9.1"
@@ -69,6 +70,7 @@ ktor-serverStatusPages = { module = "io.ktor:ktor-server-status-pages", version.
 ktor-serverCallLogging = { module = "io.ktor:ktor-server-call-logging", version.ref = "ktor" }
 ktor-serverTestHost = { module = "io.ktor:ktor-server-test-host-jvm", version.ref = "ktor" }
 wrappers-browser = { module = "org.jetbrains.kotlin-wrappers:kotlin-browser", version.ref = "kotlin-wrappers" }
+sceneview-compose = { module = "io.github.sceneview:sceneview-compose", version.ref = "sceneview" }
 
 # -- Multiplatform
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }

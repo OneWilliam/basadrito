@@ -69,6 +69,12 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
+            // Render 3D del avatar con Filament (solo Android; el resto usa la mascota 2D).
+            implementation(libs.sceneview.compose)
+        }
+        jvmMain.dependencies {
+            // Mismo render 3D que Android también en escritorio (Filament KMP, JDK 21+).
+            implementation(libs.sceneview.compose)
         }
         commonMain.dependencies {
             implementation(project(":core:domain"))
