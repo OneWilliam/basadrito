@@ -10,6 +10,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import kotlin.time.Clock
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -162,6 +168,9 @@ private fun AcademicNavigation(access: PortalAccess, authState: AuthUiState, cre
         profileName = access.student.fullName.trim(),
         profileInitials = access.student.fullName.trim().split(Regex("\\s+")).filter(String::isNotBlank)
             .take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString(""),
+        accounts = authState.localAccounts,
+        currentAccountId = access.accountId.value,
+        onSwitchAccount = onSwitchAccount,
         onBack = if (backStack.size > 1) navigator::back else null,
         backLabel = backDestination?.label(),
         backgroundGradient = backgroundGradient,
@@ -169,6 +178,12 @@ private fun AcademicNavigation(access: PortalAccess, authState: AuthUiState, cre
         NavDisplay(
             backStack = backStack,
             onBack = navigator::back,
+            transitionSpec = {
+                (fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 18 }) togetherWith fadeOut(tween(120))
+            },
+            popTransitionSpec = {
+                fadeIn(tween(140)) togetherWith (fadeOut(tween(140)) + slideOutHorizontally(tween(170)) { it / 18 })
+            },
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),

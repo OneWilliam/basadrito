@@ -1,26 +1,28 @@
 package org.basadrito.app.navigation
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -31,12 +33,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import basadrito.app.shared.generated.resources.*
 import org.basadrito.app.designsystem.*
+import org.basadrito.app.domain.auth.AccountIdentity
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
 /**
  * Navegación compartida. En escritorio el diseño usa rieles flotantes y una cabecera
- * propia; en compacto se conserva la barra inferior nativa.
+ * propia; en compacto cada pantalla dibuja su FeatureHeader y el shell solo aporta
+ * la barra inferior flotante.
  */
 @Composable
 internal fun MainNavigationScaffold(
@@ -49,6 +53,9 @@ internal fun MainNavigationScaffold(
     onSignOut: () -> Unit = {},
     profileName: String = "",
     profileInitials: String = "",
+    accounts: List<AccountIdentity> = emptyList(),
+    currentAccountId: String = "",
+    onSwitchAccount: (String) -> Unit = {},
     onBack: (() -> Unit)? = null,
     backLabel: String? = null,
     backgroundGradient: Boolean = false,
@@ -59,8 +66,8 @@ internal fun MainNavigationScaffold(
         val wide = maxWidth >= 840.dp
         MeshBackdrop(Modifier.matchParentSize(), enabled = backgroundGradient)
         if (wide) {
-            DesktopShell(selected, onSelect, onProfile, onSearch, onThemeToggle, onThemeSelected, onSignOut, profileName,
-                profileInitials, onBack, backLabel, content)
+            DesktopShell(selected, onSelect, onProfile, onSearch, onThemeSelected, onSignOut, profileName,
+                profileInitials, accounts, currentAccountId, onSwitchAccount, onBack, backLabel, content)
         } else {
             // En compacto la cabecera es de cada pantalla (FeatureHeader); el shell solo aporta
             // la barra inferior flotante, los insets y la franja de controles nativos si existen.
@@ -96,11 +103,13 @@ private fun DesktopShell(
     onSelect: (MainSection) -> Unit,
     onProfile: () -> Unit,
     onSearch: () -> Unit,
-    onThemeToggle: () -> Unit,
     onThemeSelected: (Boolean) -> Unit,
     onSignOut: () -> Unit,
     profileName: String,
     profileInitials: String,
+    accounts: List<AccountIdentity>,
+    currentAccountId: String,
+    onSwitchAccount: (String) -> Unit,
     onBack: (() -> Unit)?,
     backLabel: String?,
     content: @Composable () -> Unit,
@@ -110,20 +119,20 @@ private fun DesktopShell(
     if (help) AlertDialog(
         onDismissRequest = { help = false },
         title = { Text("Ayuda") },
-        text = { Text("Basadrito reúne tus cursos, tareas y calendario académico. Usa los rieles de la izquierda para cambiar de sección y elige el tema con los iconos de sol y luna.") },
+        text = { Text("Basadrito reúne tus cursos, tareas y calendario académico. Usa los rieles de la izquierda para cambiar de sección y el botón de sol y luna de la cabecera para cambiar el tema.") },
         confirmButton = { TextButton({ help = false }) { Text("Entendido") } },
     )
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalShellBackAvailable provides (onBack != null)) {
             Column(Modifier.fillMaxSize()) {
-                DesktopHeader(onSearch, onProfile, profileName, profileInitials, center?.unread ?: 0,
+                DesktopHeader(onSearch, onProfile, onThemeSelected, onSignOut, profileName, profileInitials,
+                    accounts, currentAccountId, onSwitchAccount, center?.unread ?: 0,
                     onNotifications = center?.let { { it.open = true } }, onBack = onBack, backLabel = backLabel)
                 Row(
                     Modifier.weight(1f).fillMaxWidth().padding(start = 26.dp, end = 26.dp, bottom = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(26.dp),
                 ) {
-                    DesktopRails(selected, onSelect, onThemeSelected, onSignOut, { help = true },
-                        Modifier.align(Alignment.CenterVertically))
+                    DesktopRails(selected, onSelect, { help = true }, Modifier.align(Alignment.CenterVertically))
                     Box(Modifier.weight(1f).fillMaxHeight()) { content() }
                 }
             }
@@ -137,14 +146,20 @@ private val HeaderPillRadius = 14.dp
 private fun DesktopHeader(
     onSearch: () -> Unit,
     onProfile: () -> Unit,
+    onThemeSelected: (Boolean) -> Unit,
+    onSignOut: () -> Unit,
     profileName: String,
     profileInitials: String,
+    accounts: List<AccountIdentity>,
+    currentAccountId: String,
+    onSwitchAccount: (String) -> Unit,
     unread: Int,
     onNotifications: (() -> Unit)?,
     onBack: (() -> Unit)?,
     backLabel: String?,
 ) {
     val palette = LocalGlassPalette.current
+    val dark = LocalDarkAppearance.current
     val caption = LocalWindowCaptionHeight.current
     val controlsInset = LocalWindowControlsInset.current
     val barHeight = if (caption > 0.dp) caption else 88.dp
@@ -167,35 +182,156 @@ private fun DesktopHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val searchShape = RoundedCornerShape(12.dp)
-            Box(
-                Modifier.size(36.dp).clip(searchShape).background(palette.pill)
-                    .border(BorderStroke(1.dp, palette.panelBorder), searchShape)
-                    .clickable(onClick = onSearch)
-                    .semantics { contentDescription = "Buscar cursos, tareas y docentes" },
-                contentAlignment = Alignment.Center,
-            ) { SearchIcon(Modifier.size(15.dp), palette.strong) }
-            GlassPill(Modifier.width(172.dp).semantics { contentDescription = "Perfil y notificaciones" },
-                height = 46.dp, radius = HeaderPillRadius) {
-                BadgeBox(unread, size = 13.dp, fontSize = 8.sp, offsetX = 17.dp, offsetY = (-3).dp) {
-                    Box(Modifier.size(28.dp).clip(CircleShape).background(palette.glow), contentAlignment = Alignment.Center) {
-                        IconButton(onClick = { onNotifications?.invoke() }, enabled = onNotifications != null,
-                            modifier = Modifier.size(28.dp)) {
-                            BellIcon(Modifier.size(15.dp), palette.strong)
-                        }
+            HeaderIconButton(
+                description = if (dark) "Cambiar a tema claro" else "Cambiar a tema oscuro",
+                onClick = { onThemeSelected(!dark) },
+            ) { if (dark) SunIcon(Modifier.size(15.dp), palette.strong) else MoonIcon(Modifier.size(15.dp), palette.strong) }
+            HeaderIconButton(description = "Buscar cursos, tareas y docentes", onClick = onSearch) {
+                SearchIcon(Modifier.size(15.dp), palette.strong)
+            }
+            ProfilePill(onProfile, onSignOut, profileName, profileInitials, accounts, currentAccountId,
+                onSwitchAccount, unread, onNotifications)
+            WindowControlGroup()
+        }
+    }
+}
+
+@Composable
+private fun HeaderIconButton(description: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    val palette = LocalGlassPalette.current
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier.size(36.dp).clip(shape).background(palette.pill)
+            .border(BorderStroke(1.dp, palette.panelBorder), shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) { icon() }
+}
+
+@Composable
+private fun ProfilePill(
+    onProfile: () -> Unit,
+    onSignOut: () -> Unit,
+    profileName: String,
+    profileInitials: String,
+    accounts: List<AccountIdentity>,
+    currentAccountId: String,
+    onSwitchAccount: (String) -> Unit,
+    unread: Int,
+    onNotifications: (() -> Unit)?,
+) {
+    val palette = LocalGlassPalette.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        GlassPill(Modifier.windowHitRegion("header-profile"), height = 46.dp, radius = HeaderPillRadius) {
+            BadgeBox(unread, size = 13.dp, fontSize = 8.sp, offsetX = 17.dp, offsetY = (-3).dp) {
+                Box(Modifier.size(28.dp).clip(CircleShape).background(palette.glow), contentAlignment = Alignment.Center) {
+                    IconButton(onClick = { onNotifications?.invoke() }, enabled = onNotifications != null,
+                        modifier = Modifier.size(28.dp)) {
+                        BellIcon(Modifier.size(15.dp), palette.strong)
                     }
                 }
-                Spacer(Modifier.width(7.dp))
+            }
+            Spacer(Modifier.width(7.dp))
+            Row(
+                Modifier.clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button) { open = true }
+                    .semantics { contentDescription = "Cuenta y sesión" }
+                    .padding(horizontal = 2.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 InitialsAvatar(profileInitials.ifBlank { "B" }, size = 28.dp, fontSize = 11.sp)
                 Spacer(Modifier.width(6.dp))
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f, fill = false)) {
                     Text(profileName.ifBlank { "Mi cuenta" }, color = palette.strong, fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
-                IconButton(onClick = onProfile, modifier = Modifier.size(22.dp)) { ChevronDownIcon(Modifier.size(12.dp)) }
+                Spacer(Modifier.width(4.dp))
+                ChevronDownIcon(Modifier.size(12.dp))
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (accounts.isNotEmpty()) {
+                Text("Cuentas", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                accounts.forEach { account ->
+                    val current = account.id.value == currentAccountId
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                account.universityCode.value + if (current) "  ·  actual" else "",
+                                fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        },
+                        onClick = { open = false; onSwitchAccount(account.id.value) },
+                    )
+                }
+                HorizontalDivider()
+            }
+            DropdownMenuItem(text = { Text("Ajustes de cuenta") },
+                onClick = { open = false; onProfile() })
+            DropdownMenuItem(text = { Text("Cerrar sesión") },
+                onClick = { open = false; onSignOut() })
+        }
+    }
+}
+
+/** Controles de ventana dibujados en Compose: contenedor para minimizar/maximizar y cierre aparte. */
+@Composable
+private fun WindowControlGroup() {
+    val controls = LocalWindowControls.current ?: return
+    val palette = LocalGlassPalette.current
+    val shape = RoundedCornerShape(HeaderPillRadius)
+    Row(
+        Modifier.windowHitRegion("header-window-controls").height(46.dp).clip(shape)
+            .background(palette.pill).border(BorderStroke(1.dp, palette.panelBorder), shape)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        WindowControlButton("Minimizar", controls.minimize) { color ->
+            Canvas(Modifier.size(12.dp)) {
+                drawLine(color, Offset(0f, size.height / 2), Offset(size.width, size.height / 2),
+                    strokeWidth = 1.4.dp.toPx(), cap = StrokeCap.Round)
+            }
+        }
+        WindowControlButton(if (controls.isMaximized()) "Restaurar" else "Maximizar", controls.toggleMaximize) { color ->
+            Canvas(Modifier.size(11.dp)) { drawRect(color, style = Stroke(1.3.dp.toPx())) }
+        }
+        WindowControlButton(
+            description = "Cerrar ventana",
+            onClick = controls.close,
+            accentWhenActive = true,
+        ) { color ->
+            Canvas(Modifier.size(12.dp)) {
+                val stroke = 1.6.dp.toPx()
+                drawLine(color, Offset.Zero, Offset(size.width, size.height), stroke, StrokeCap.Round)
+                drawLine(color, Offset(size.width, 0f), Offset(0f, size.height), stroke, StrokeCap.Round)
             }
         }
     }
+}
+
+@Composable
+private fun WindowControlButton(
+    description: String,
+    onClick: () -> Unit,
+    accentWhenActive: Boolean = false,
+    icon: @Composable (Color) -> Unit,
+) {
+    val palette = LocalGlassPalette.current
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val active = accentWhenActive && (hovered || pressed)
+    Box(
+        Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (active) palette.accent else Color.Transparent)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) { icon(if (active) Color.White else palette.strong) }
 }
 
 @Composable
@@ -239,27 +375,17 @@ private fun BadgeBox(
 private fun DesktopRails(
     selected: AppDestination,
     onSelect: (MainSection) -> Unit,
-    onThemeSelected: (Boolean) -> Unit,
-    onSignOut: () -> Unit,
     onHelp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalGlassPalette.current
-    Column(modifier.width(77.dp), verticalArrangement = Arrangement.spacedBy(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        RailPanel {
-            RailCircle(selected = !LocalDarkAppearance.current, description = "Tema claro", onClick = { onThemeSelected(false) }) { color ->
-                SunIcon(Modifier.size(20.dp), color)
-            }
-            RailCircle(selected = LocalDarkAppearance.current, description = "Tema oscuro", onClick = { onThemeSelected(true) }) { color ->
-                MoonIcon(Modifier.size(20.dp), color)
-            }
-        }
+    Column(modifier.width(64.dp), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         RailPanel {
             MainSection.entries.forEach { section ->
                 val enabled = section.destination != null
                 val isSelected = section.isSelectedIn(selected)
                 Box(
-                    Modifier.size(48.dp).clip(CircleShape)
+                    Modifier.size(42.dp).clip(RoundedCornerShape(HeaderPillRadius))
                         .background(if (isSelected) palette.accent else Color.Transparent)
                         .selectable(isSelected, enabled = enabled, role = Role.Tab, onClick = { onSelect(section) })
                         .semantics { contentDescription = if (enabled) section.label else "${section.label}, próximamente" }
@@ -267,14 +393,13 @@ private fun DesktopRails(
                     contentAlignment = Alignment.Center,
                 ) {
                     val tint = if (isSelected) Color.White else palette.strong
-                    if (section == MainSection.TOOLS) GridIcon(Modifier.size(22.dp), tint)
-                    else Icon(painterResource(section.icon()), null, Modifier.size(22.dp), tint = tint)
+                    if (section == MainSection.TOOLS) GridIcon(Modifier.size(19.dp), tint)
+                    else Icon(painterResource(section.icon()), null, Modifier.size(19.dp), tint = tint)
                 }
             }
         }
         RailPanel {
-            RailCircle(selected = false, description = "Ayuda", onClick = onHelp) { color -> HelpIcon(Modifier.size(20.dp), color) }
-            RailCircle(selected = false, description = "Cerrar sesión", onClick = onSignOut) { color -> LogoutIcon(Modifier.size(20.dp), color) }
+            RailCircle(selected = false, description = "Ayuda", onClick = onHelp) { color -> HelpIcon(Modifier.size(18.dp), color) }
         }
     }
 }
@@ -282,12 +407,12 @@ private fun DesktopRails(
 @Composable
 private fun RailPanel(content: @Composable ColumnScope.() -> Unit) {
     val palette = LocalGlassPalette.current
-    val shape = RoundedCornerShape(60.dp)
+    val shape = RoundedCornerShape(HeaderPillRadius)
     Column(
         Modifier.clip(shape).background(palette.pill).border(BorderStroke(1.dp, palette.panelBorder), shape)
-            .padding(vertical = 18.dp, horizontal = 14.dp),
+            .padding(vertical = 10.dp, horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,
     )
 }
@@ -296,13 +421,14 @@ private fun RailPanel(content: @Composable ColumnScope.() -> Unit) {
 private fun RailCircle(selected: Boolean, description: String, onClick: () -> Unit, icon: @Composable (Color) -> Unit) {
     val palette = LocalGlassPalette.current
     Box(
-        Modifier.size(44.dp).clip(CircleShape)
+        Modifier.size(42.dp).clip(RoundedCornerShape(HeaderPillRadius))
             .background(if (selected) palette.accent else Color.Transparent)
             .selectable(selected, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) { icon(if (selected) Color.White else palette.strong) }
 }
+
 /** Barra inferior flotante del layout compacto: píldora compacta con selección circular, como el riel de escritorio. */
 @Composable
 internal fun MainBottomBar(selected: AppDestination, onSelect: (MainSection) -> Unit, modifier: Modifier = Modifier) {

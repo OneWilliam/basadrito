@@ -18,13 +18,17 @@ import com.jetbrains.WindowDecorations
 import java.awt.AWTEvent
 import java.awt.Color
 import java.awt.Dimension
+import java.awt.Frame
 import java.awt.Toolkit
 import java.awt.event.AWTEventListener
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import java.awt.event.MouseEvent
 import javax.swing.SwingUtilities
 import org.basadrito.app.designsystem.LocalWindowControlsInset
 import org.basadrito.app.designsystem.LocalWindowCaptionHeight
 import org.basadrito.app.designsystem.LocalWindowHitTestState
+import org.basadrito.app.designsystem.WindowControls
 import org.basadrito.app.designsystem.WindowHitTestState
 
 fun main() = application {
@@ -48,6 +52,7 @@ fun main() = application {
     var darkAppearance by remember { mutableStateOf(false) }
     var windowControlsInset by remember { mutableStateOf(0.dp) }
     var windowCaptionHeight by remember { mutableStateOf(0.dp) }
+    var maximized by remember { mutableStateOf(false) }
     DisposableEffect(dependencies) { onDispose { piperVoice.detener(); whisperStt.cancelar(); notifications.close(); dependencies.close() } }
     Window(
         onCloseRequest = { if (trayAvailable) windowVisible = false else exitApplication() },
@@ -70,6 +75,27 @@ fun main() = application {
             onDispose { if (decorations != null) decorations.setCustomTitleBar(window, null) }
         }
         SideEffect { window.background = if (darkAppearance) Color(0x0C0C0C) else Color(0xF4F1F1) }
+        DisposableEffect(window) {
+            val listener = object : ComponentAdapter() {
+                override fun componentResized(event: ComponentEvent) {
+                    maximized = window.extendedState and Frame.MAXIMIZED_BOTH != 0
+                }
+            }
+            window.addComponentListener(listener)
+            onDispose { window.removeComponentListener(listener) }
+        }
+        val windowControls = remember(window) {
+            WindowControls(
+                minimize = { window.isMinimized = true },
+                toggleMaximize = {
+                    val nowMaximized = window.extendedState and Frame.MAXIMIZED_BOTH != 0
+                    window.extendedState =
+                        if (nowMaximized) Frame.NORMAL else Frame.MAXIMIZED_BOTH
+                },
+                close = { if (trayAvailable) windowVisible = false else exitApplication() },
+                isMaximized = { maximized },
+            )
+        }
         // Compose dibuja también sobre la franja de botones nativos. JBR conserva el arrastre
         // en el resto de la barra y cede el hit-test a Compose solo sobre los controles propios.
         DisposableEffect(window, titleBar, hitTestState) {
@@ -100,6 +126,7 @@ fun main() = application {
         CompositionLocalProvider(LocalWindowControlsInset provides windowControlsInset,
             LocalWindowCaptionHeight provides windowCaptionHeight,
             LocalWindowHitTestState provides hitTestState,
+            org.basadrito.app.designsystem.LocalWindowControls provides windowControls,
             org.basadrito.app.feature.tools.LocalConsultantVoice provides piperVoice,
             org.basadrito.app.feature.tools.LocalConsultantStt provides whisperStt) {
             App(dependencies.container, onDarkChanged = { darkAppearance = it },
@@ -115,7 +142,8 @@ fun main() = application {
 internal fun createDesktopTitleBar(decorations: WindowDecorations): WindowDecorations.CustomTitleBar =
     decorations.createCustomTitleBar().apply {
         height = 88f
-        putProperty("controls.visible", true)
+        // Los controles se dibujan en Compose dentro de la cabecera (mockup del usuario).
+        putProperty("controls.visible", false)
         putProperty("controls.background.normal", Color(0, 0, 0, 0))
         putProperty("controls.background.inactive", Color(0, 0, 0, 0))
     }
