@@ -13,10 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,6 +22,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -72,6 +70,15 @@ private val dashCardRadius = 24.dp
 private val dashCardPadding = 23.dp
 private val dashGridGap = 24.dp
 
+/* Tintes de la franja "Tu semana" (nodo 1064:2702): cada día con actividad usa su
+ * propio tinte y el día activo va en violeta. El verde mint de Figma
+ * (--accent/support/mint) es la serie "Unidad 2" del gráfico de notas. */
+private val dashTintLavender = Color(0xFF201B38)
+private val dashTintSky = Color(0xFF122431)
+private val dashTintAmber = Color(0xFF2C2419)
+private val dashSurfaceInset = Color(0xFF0C0D17)
+private val dashMint = Color(0xFF90E4C1)
+
 /**
  * Home de escritorio del diseño "03 - Home v2". Reproduce el dashboard en tres
  * bloques: avance y semana, notas por unidad y promedio, clases y pendientes.
@@ -112,6 +119,10 @@ internal fun HomeDesktop(
     val globalAttendance = remember(attendanceRows) { globalAttendance(attendanceRows) }
     val pending = remember(feed.snapshot.tasks) {
         feed.snapshot.tasks?.filter { it.pending == true }?.sortedBy { it.dueAtEpochSeconds ?: Long.MAX_VALUE }
+    }
+    // Franja de 7 días del diseño: clases del horario y tareas pendientes por fecha.
+    val weekDays = remember(courses, feed.snapshot.classes, feed.snapshot.tasks, date) {
+        weeklyAgenda(feed.snapshot.classes, feed.snapshot.tasks, courses, date)
     }
 
     val weekLabel = week?.let { "Semana ${it.first} de ${it.second}" } ?: "Semana —"
@@ -171,6 +182,8 @@ internal fun HomeDesktop(
                 now = now,
                 onCalendar = onCalendar,
                 modifier = Modifier.weight(895f).fillMaxHeight(),
+                weekDays = weekDays,
+                weekRange = weekRangeLabel(weekDays),
             )
             TodayClassesCard(
                 date = date,
@@ -487,8 +500,8 @@ internal fun GradesCard(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LegendDot(palette.accent, "Unidad 1")
-            LegendDot(palette.info, "Unidad 2")
+            LegendDot(palette.info, "Unidad 1")
+            LegendDot(dashMint, "Unidad 2")
             if (period != null) {
                 Spacer(Modifier.weight(1f))
                 Text("Semestre $period", color = palette.faint, fontSize = 11.sp, lineHeight = 14.sp,
@@ -524,8 +537,10 @@ private fun LegendDot(color: Color, label: String) {
 @Composable
 internal fun UnitLineChart(points: List<UnitPerformance>, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
-    val firstColor = palette.accent
-    val secondColor = palette.info
+    // Serie del diseño: Unidad 1 en violeta --text/accent #B8A5FF y Unidad 2 en
+    // verde mint --accent/support/mint #90E4C1.
+    val firstColor = palette.info
+    val secondColor = dashMint
     val ringColor = palette.base
     val description = remember(points) {
         points.joinToString("; ") { item ->
@@ -793,8 +808,9 @@ internal fun AverageCard(
     modifier: Modifier = Modifier,
 ) {
     val onCard = Color.White
-    // Resumen del diseño: 324 x 264, padding 19.25; título 14/20, cifra 40/48.
-    DesktopAccentCard(modifier) {
+    // Resumen del diseño: 324 x 264, radio 16 (no 22), padding 19.25; título
+    // 14/20, cifra 40/48 y chip píldora.
+    DesktopAccentCard(modifier, radius = 16.dp) {
         Text(
             "Promedio ponderado del semestre", color = onCard.copy(alpha = 0.82f), fontSize = 14.sp,
             lineHeight = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1,
@@ -998,13 +1014,15 @@ internal fun TodayClassesCard(
 internal fun FocusClassCard(row: AcademicClass, now: Instant) {
     val status = classStatus(row, now)
     val palette = LocalGlassPalette.current
-    // Bloque "Próxima clase": 122 px, radio 20, padding 16, gap 8.
+    // Bloque "Próxima clase": 122 px, radio 20, padding 16, gap 8 y borde 0.75.
+    // Degradado vertical del volcado: arriba --surface/card-bottom #090A13, abajo
+    // --tint/lavender #201B38 (se aclara hacia abajo, no al revés).
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-            .background(palette.accentSoft)
-            .border(BorderStroke(1.dp, palette.cardBorder), RoundedCornerShape(20.dp))
+        Modifier.fillMaxWidth().height(122.dp).clip(RoundedCornerShape(20.dp))
+            .background(Brush.verticalGradient(listOf(palette.cardBottom, palette.accentSoft)))
+            .border(BorderStroke(0.75.dp, palette.cardBorder), RoundedCornerShape(20.dp))
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DashChip(background = palette.card.copy(alpha = 0.65f), verticalPadding = 5.dp) {
@@ -1101,90 +1119,195 @@ internal fun PendingCard(
     now: Instant,
     onCalendar: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Los 7 días de la semana actual; vacío en las stories que solo prueban pendientes. */
+    weekDays: List<WeekDayCell> = emptyList(),
+    weekRange: String? = null,
 ) {
     val palette = LocalGlassPalette.current
-    var filter by remember { mutableStateOf("Todo") }
-    val academic = filter != "Mis eventos"
-    val limit = if (classRow != null) 3 else 4
-    val shownTasks = if (academic) tasks?.take(limit).orEmpty() else emptyList()
+    // Dos columnas del diseño: 411 px de pendientes y 412 px de trabajo en equipo.
+    // Con la franja de días caben 2 tareas + la clase de hoy (3 x 56 + 2 x gaps).
+    val limit = if (classRow != null) 2 else 3
+    val shownTasks = tasks?.take(limit).orEmpty()
+    val personalCount = tasks?.size ?: 0
+    val eventCount = if (classRow != null) 1 else 0
+    val counts = buildString {
+        append(personalCount).append(if (personalCount == 1) " personal" else " personales")
+        append(" · ").append(eventCount).append(if (eventCount == 1) " evento" else " eventos")
+        if (partial) append(" · lista parcial")
+    }
 
-    // Tarjeta del diseño: 895 x 478, cabecera 20/28 + 14/20, filas de 56 px.
+    // Tarjeta del diseño: 895 x 478, radio 24, contenido a 23.25; franja de días de
+    // 100 px (7 x 113 + 9 de separación) y 18 px hasta el título de 16/24.
     DesktopCard(modifier, radius = dashCardRadius, padding = dashCardPadding) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 DashCardTitle("Tu semana")
                 Text(
-                    if (partial) "Lista parcial · Moodle, Intranet y universidad"
-                    else "Moodle, Intranet y universidad",
+                    weekRange?.let { "$it · Entregas, eventos y trabajo en equipo" }
+                        ?: if (partial) "Lista parcial · Moodle, Intranet y universidad"
+                        else "Moodle, Intranet y universidad",
                     color = palette.muted, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(Modifier.width(12.dp))
-            DashChip(verticalPadding = 4.dp) {
-                DashChipText(
-                    tasks?.let { "${it.size}${if (partial) "+" else ""} por hacer" } ?: "Sin datos",
-                )
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-        DashSectionTitle("Mis pendientes y eventos")
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Todo", "Académico", "Universidad", "Mis eventos").forEach { tab ->
-                val enabled = tab != "Universidad"
-                DesktopPill(
-                    label = tab,
-                    selected = filter == tab,
-                    enabled = enabled,
-                    height = 24.dp,
-                    onClick = if (enabled) ({ filter = tab }) else null,
-                )
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        when {
-            tasks == null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
-                DesktopEmpty("Las tareas aún no están disponibles.")
-            }
-            !academic -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
-                DesktopEmpty("Los eventos personales se administran en el Calendario.")
-            }
-            shownTasks.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
-                DesktopEmpty(
-                    if (partial) "No se pudo confirmar la lista completa."
-                    else "No hay tareas pendientes.",
-                )
-            }
-            else -> Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                shownTasks.forEachIndexed { index, task ->
-                    PendingRow(
-                        task = task,
-                        course = courses.firstOrNull { it.id == task.courseId },
-                        now = now,
-                        accent = when {
-                            task.dueAtEpochSeconds?.let { it <= now.epochSeconds } == true -> palette.warning
-                            else -> desktopCourseAccent(index)
-                        },
+            Row(
+                Modifier
+                    .clickable(role = Role.Button, onClick = onCalendar)
+                    .semantics { contentDescription = "Ver calendario" },
+            ) {
+                DashChip(verticalPadding = 4.dp) {
+                    DashChipText(
+                        tasks?.let { "${it.size}${if (partial) "+" else ""} por hacer" } ?: "Sin datos",
                     )
                 }
-                if (academic && classRow != null) {
-                    ClassAgendaRow(classRow, now)
-                }
             }
         }
-        Row(
-            Modifier
-                .clickable(role = Role.Button, onClick = onCalendar)
-                .semantics { contentDescription = "Ver calendario" }
-                .padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text("Ver calendario", color = palette.muted, fontSize = 12.sp, lineHeight = 16.sp,
-                fontWeight = FontWeight.Medium)
-            DeskIcon(DeskIconKind.ARROW_RIGHT, Modifier.size(12.dp), palette.muted)
+        Spacer(Modifier.height(22.dp))
+        if (weekDays.isNotEmpty()) {
+            WeekStrip(weekDays)
+            Spacer(Modifier.height(18.dp))
         }
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Column(Modifier.weight(411f).fillMaxHeight()) {
+                DashSectionTitle("Mis pendientes y eventos")
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    counts,
+                    color = palette.muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(10.dp))
+                when {
+                    tasks == null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
+                        DesktopEmpty("Las tareas aún no están disponibles.")
+                    }
+                    shownTasks.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
+                        DesktopEmpty(
+                            if (partial) "No se pudo confirmar la lista completa."
+                            else "No hay tareas pendientes.",
+                        )
+                    }
+                    else -> Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        shownTasks.forEachIndexed { index, task ->
+                            PendingRow(
+                                task = task,
+                                course = courses.firstOrNull { it.id == task.courseId },
+                                now = now,
+                                accent = when {
+                                    task.dueAtEpochSeconds?.let { it <= now.epochSeconds } == true -> palette.warning
+                                    else -> desktopCourseAccent(index)
+                                },
+                            )
+                        }
+                        if (classRow != null) {
+                            ClassAgendaRow(classRow, now)
+                        }
+                    }
+                }
+            }
+            GroupPendingColumn(Modifier.weight(412f).fillMaxHeight())
+        }
+    }
+}
+
+/**
+ * Columna "Pendientes grupales" del diseño (412 x 252, radio 24): sin fuente de
+ * equipos, el estado vacío es explícito y no inventa nombres ni pendientes.
+ */
+@Composable
+private fun GroupPendingColumn(modifier: Modifier = Modifier) {
+    val palette = LocalGlassPalette.current
+    // En el volcado la columna es un contenedor de 412 x 252 sin relleno: el
+    // título arranca 6 px por debajo del de la izquierda y el cuerpo a 26.
+    Column(modifier.padding(top = 6.dp)) {
+        Text(
+            "Pendientes grupales",
+            color = palette.strong, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text("0 por coordinar", color = palette.muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1)
+        Spacer(Modifier.height(26.dp))
+        DesktopEmpty("Sin equipos conectados. Este panel no recibe trabajo en equipo todavía.")
+    }
+}
+
+/* ------------------------------ Franja de la semana ---------------------------- */
+
+/** Un día de la franja: 113 x 100, radio 16, padding vertical 8 y gap interno 2. */
+internal data class WeekDayCell(
+    val date: String,
+    val label: String,
+    val day: String,
+    val caption: String,
+    val activities: Int,
+    val isToday: Boolean,
+    val isWeekend: Boolean,
+    val tint: Color,
+)
+
+@Composable
+private fun WeekStrip(days: List<WeekDayCell>, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().height(100.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        days.forEach { day -> WeekDayCard(day, Modifier.weight(1f).fillMaxHeight()) }
+    }
+}
+
+@Composable
+private fun WeekDayCard(day: WeekDayCell, modifier: Modifier = Modifier) {
+    val palette = LocalGlassPalette.current
+    // Día activo: violeta sólido del tema y texto blanco. Día con actividad: su
+    // tinte del volcado en degradado vertical. Fin de semana sin datos: inset.
+    val background = when {
+        day.isToday -> SolidColor(palette.accent)
+        day.activities > 0 -> Brush.verticalGradient(listOf(day.tint, palette.cardBottom))
+        else -> SolidColor(dashSurfaceInset)
+    }
+    val labelColor = when {
+        day.isToday -> palette.onAccent
+        day.isWeekend && day.activities == 0 -> palette.faint
+        else -> palette.muted
+    }
+    val numberColor = when {
+        day.isToday -> palette.onAccent
+        day.isWeekend && day.activities == 0 -> palette.faint
+        else -> palette.strong
+    }
+    val captionColor = when {
+        day.isToday -> palette.onAccent
+        day.activities == 0 -> palette.faint
+        else -> palette.muted
+    }
+    Column(
+        modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(background)
+            .semantics { contentDescription = "${day.label} ${day.day}, ${day.caption}" }
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            day.label, color = labelColor, fontSize = 12.sp, lineHeight = 16.sp,
+            fontWeight = FontWeight.Medium, maxLines = 1,
+        )
+        Text(
+            day.day, color = numberColor, fontSize = 24.sp, lineHeight = 32.sp,
+            fontWeight = FontWeight.Bold, maxLines = 1,
+        )
+        if (day.activities > 0) {
+            Box(
+                Modifier.size(5.dp).clip(CircleShape)
+                    .background(if (day.isToday) palette.onAccent else palette.info),
+            )
+        }
+        Text(
+            day.caption, color = captionColor, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1,
+        )
     }
 }
 
@@ -1277,6 +1400,84 @@ internal fun SourceChip(label: String) {
 }
 
 /* ------------------------------------ Datos ----------------------------------- */
+
+private val weekDayLabels = listOf("LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM")
+private val monthNames = listOf(
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+)
+
+/**
+ * Tinte de cada día de la franja según el volcado (nodo 1064:2702): lavanda para
+ * lunes y martes, azul cielo para el miércoles, ámbar para el viernes y el inset
+ * del tema para jueves, sábado y domingo.
+ */
+private fun weekDayTint(offset: Int): Color = when (offset) {
+    0, 1 -> dashTintLavender
+    2 -> dashTintSky
+    4 -> dashTintAmber
+    else -> dashSurfaceInset
+}
+
+/** Lunes de la semana civil de [today], restando el índice del día (0 = lunes). */
+private fun weekStart(today: String): String {
+    val epoch = runCatching { Instant.parse("${today}T00:00:00Z").epochSeconds }.getOrNull() ?: return today
+    val mondayIndex = (((epoch / 86_400L + 3) % 7 + 7) % 7)
+    return Instant.fromEpochSeconds(epoch - mondayIndex * 86_400L).toString().take(10)
+}
+
+/**
+ * Los 7 días de la semana actual derivados de [today]: se cuentan las clases del
+ * horario y las tareas pendientes por fecha civil de la institución. Sin horario
+ * ni tareas el día queda en "Sin pendientes"; no se rellenan datos.
+ */
+internal fun weeklyAgenda(
+    classes: List<AcademicClass>?,
+    tasks: List<AcademicTask>?,
+    courses: List<CourseSummary>,
+    today: String,
+): List<WeekDayCell> {
+    val start = runCatching { Instant.parse("${weekStart(today)}T00:00:00Z").epochSeconds }.getOrNull()
+        ?: return emptyList()
+    val dueDates = tasks.orEmpty()
+        .filter { it.pending == true }
+        .mapNotNull { task -> task.dueAtEpochSeconds?.let(::institutionDate) }
+    return (0..6).map { offset ->
+        val date = Instant.fromEpochSeconds(start + offset * 86_400L).toString().take(10)
+        val classCount = if (classes == null) 0 else classesForDate(classes, courses, date).size
+        val taskCount = if (tasks == null) 0 else dueDates.count { it == date }
+        val total = classCount + taskCount
+        WeekDayCell(
+            date = date,
+            label = weekDayLabels[offset],
+            day = date.takeLast(2).trimStart('0').ifEmpty { "0" },
+            caption = when (total) {
+                0 -> "Sin pendientes"
+                1 -> "1 actividad"
+                else -> "$total actividades"
+            },
+            activities = total,
+            isToday = date == today,
+            isWeekend = offset >= 5,
+            tint = weekDayTint(offset),
+        )
+    }
+}
+
+/** Rango del diseño ("9-15 de noviembre"); cambia de mes cuando la semana lo cruza. */
+internal fun weekRangeLabel(days: List<WeekDayCell>): String? {
+    val first = days.firstOrNull()?.date ?: return null
+    val last = days.lastOrNull()?.date ?: return null
+    val from = CalendarMonth.containing(first)
+    val to = CalendarMonth.containing(last)
+    val fromDay = first.takeLast(2).toInt()
+    val toDay = last.takeLast(2).toInt()
+    return if (from.year == to.year && from.month == to.month) {
+        "$fromDay-$toDay de ${monthNames[from.month - 1]}"
+    } else {
+        "$fromDay de ${monthNames[from.month - 1]} - $toDay de ${monthNames[to.month - 1]}"
+    }
+}
 
 private fun classesForDate(
     rows: List<AcademicClass>?,
