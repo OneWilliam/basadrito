@@ -115,18 +115,16 @@ internal fun HomeDesktop(
             greeting = greeting,
             name = name,
             subtitle = subtitle,
-            isRefreshing = feed.isRefreshing,
-            canRefresh = canRefresh,
-            onRefresh = onRefresh,
             palette = palette,
         )
 
         Spacer(Modifier.height(16.dp))
 
-        // ── Fila 1: KPI strip (3 chips compactos) ───────────────────────────
+        // ── Fila 1: KPIs (4 tarjetas compactas) ─────────────────────────────
         KpiStrip(
             credits = feed.snapshot.credits,
             week = week,
+            average = average.value,
             pendingCount = pending?.size,
             pendingPartial = feed.tasksPartial || feed.hasUnknownTaskStatus,
             tasksKnown = feed.snapshot.tasks != null,
@@ -141,16 +139,37 @@ internal fun HomeDesktop(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            // Columna izquierda: notas + asistencia
+            // Columna izquierda: notas, unidades (dos tarjetas compactas) y asistencia
             Column(Modifier.weight(1.6f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 GradesCard(
                     grades = grades,
                     points = chartData,
                     period = period,
-                    modifier = Modifier.fillMaxWidth().height(280.dp),
+                    modifier = Modifier.fillMaxWidth().height(250.dp),
                 )
                 Row(
-                    Modifier.fillMaxWidth().height(200.dp),
+                    Modifier.fillMaxWidth().height(132.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    UnitCard(
+                        title = "Nota de Unidad 1",
+                        value = unitDetail?.units?.getOrNull(0)?.let { gradeValue(it.total) },
+                        unit = unitDetail?.units?.getOrNull(0),
+                        course = unitDetail?.courseName,
+                        closed = true,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                    UnitCard(
+                        title = "Nota de Unidad 2",
+                        value = unitDetail?.units?.getOrNull(1)?.let { gradeValue(it.total) },
+                        unit = unitDetail?.units?.getOrNull(1),
+                        course = unitDetail?.courseName,
+                        closed = false,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+                Row(
+                    Modifier.fillMaxWidth().height(190.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     AverageCard(
@@ -187,7 +206,7 @@ internal fun HomeDesktop(
                     classRow = focusClass,
                     now = now,
                     onCalendar = onCalendar,
-                    modifier = Modifier.fillMaxWidth().height(208.dp),
+                    modifier = Modifier.fillMaxWidth().height(336.dp),
                 )
             }
         }
@@ -203,9 +222,6 @@ private fun HomeHeader(
     greeting: String,
     name: String,
     subtitle: String,
-    isRefreshing: Boolean,
-    canRefresh: Boolean,
-    onRefresh: () -> Unit,
     palette: GlassPalette,
 ) {
     Row(
@@ -237,21 +253,6 @@ private fun HomeHeader(
             palette = palette,
             modifier = Modifier.weight(1.1f),
         )
-        if (canRefresh) {
-            DesktopOutlinePill(
-                label = if (isRefreshing) "Actualizando…" else "Actualizar",
-                onClick = onRefresh,
-                enabled = !isRefreshing,
-                modifier = Modifier
-                    .semantics { contentDescription = "Actualizar datos académicos" }
-                    .align(Alignment.CenterVertically),
-                leading = {
-                    if (isRefreshing) CircularProgressIndicator(
-                        Modifier.size(14.dp), strokeWidth = 2.dp, color = palette.muted,
-                    ) else DeskIcon(DeskIconKind.TREND, Modifier.size(14.dp), palette.muted)
-                },
-            )
-        }
     }
 }
 
@@ -323,6 +324,7 @@ private fun AssistantCta(
 private fun KpiStrip(
     credits: CreditProgress?,
     week: Pair<Int, Int>?,
+    average: Double?,
     pendingCount: Int?,
     pendingPartial: Boolean,
     tasksKnown: Boolean,
@@ -366,6 +368,27 @@ private fun KpiStrip(
             )
             Text(
                 week?.let { "${(it.first * 100.0 / it.second).roundToInt()} % del semestre" } ?: "Sin fechas",
+                color = palette.muted,
+                fontSize = 9.5.sp,
+                lineHeight = 12.sp,
+                maxLines = 1,
+            )
+        }
+
+        KpiChip(
+            label = "Promedio",
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+        ) {
+            Text(
+                average?.let { decimalDot(it, 2) } ?: "—",
+                color = palette.strong,
+                fontSize = 20.sp,
+                lineHeight = 24.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            Text(
+                if (average != null) "sobre 20" else "Sin notas",
                 color = palette.muted,
                 fontSize = 9.5.sp,
                 lineHeight = 12.sp,

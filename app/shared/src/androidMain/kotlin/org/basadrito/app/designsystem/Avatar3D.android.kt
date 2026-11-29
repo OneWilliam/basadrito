@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -43,6 +46,7 @@ actual fun BasadritoAvatar3D(modifier: Modifier) {
         azimuth = -30f,
         elevation = 18f,
     )
+    var loadFailed by remember { mutableStateOf(false) }
     Box(modifier, contentAlignment = Alignment.Center) {
         SceneViewer(
             model = ModelSource.Asset("basadrito_avatar.glb"),
@@ -55,6 +59,13 @@ actual fun BasadritoAvatar3D(modifier: Modifier) {
                 castShadows = true,
             ),
             environment = EnvironmentSource.Default,
+            onError = { error ->
+                println("BasadritoAvatar3D: no se pudo cargar basadrito_avatar.glb -> $error")
+                loadFailed = true
+            },
         )
+        if (loadFailed) {
+            BasadritoMascot(Modifier.fillMaxSize(), mood = MascotMood.Idle)
+        }
     }
 }
