@@ -82,6 +82,7 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.androidx.navigation3.ui)
             implementation(libs.androidx.lifecycle.viewmodelNavigation3)
+            implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {
@@ -93,10 +94,27 @@ kotlin {
         }
         // La galería desktop necesita la nativa de Skiko del sistema actual,
         // igual que el desktopApp; sin ella jvmStoriesRun no puede abrir ventana.
-        getByName("jvmStories").dependencies {
-            implementation(compose.desktop.currentOs)
+        getByName("jvmStories").apply {
+            dependencies {
+                implementation(compose.desktop.currentOs)
+            }
+            // El plugin reemplaza los srcDirs de esta compilación por los suyos
+            // (solo el Main generado); re-agregamos el nuestro para GalleryWindow.
+            kotlin.srcDir("src/jvmStories/kotlin")
         }
     }
+}
+
+// Galería propia: canvas completo, código colapsado y parámetros a un lado.
+// Corre la misma compilación de stories pero con nuestro Main (GalleryWindow).
+tasks.register("jvmGalleryRun", JavaExec::class) {
+    group = "storytale"
+    description = "Abre la galería propia de Basadrito (canvas completo)"
+    mainClass = "org.basadrito.app.gallery.GalleryWindowKt"
+    val storiesCompilation = kotlin.jvm().compilations.named("Stories")
+    dependsOn(storiesCompilation.map { it.compileTaskProvider })
+    classpath = files(storiesCompilation.map { it.output.allOutputs + it.runtimeDependencyFiles })
+    doFirst { println("GALLERY CLASSPATH: " + classpath.asPath) }
 }
 
 dependencies {
