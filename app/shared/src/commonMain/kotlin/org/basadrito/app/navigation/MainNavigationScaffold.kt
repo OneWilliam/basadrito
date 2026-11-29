@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -421,9 +422,12 @@ private fun DesktopRails(
 @Composable
 private fun RailPanel(content: @Composable ColumnScope.() -> Unit) {
     val palette = LocalGlassPalette.current
-    val shape = RoundedCornerShape(HeaderPillRadius)
+    // Figma: riel como píldora completa (rounded-60 sobre 72 px), con el mismo
+    // gradiente de las tarjetas y sin contorno.
+    val shape = RoundedCornerShape(percent = 50)
     Column(
-        Modifier.clip(shape).background(palette.pill).border(BorderStroke(1.dp, palette.panelBorder), shape)
+        Modifier.clip(shape)
+            .background(Brush.verticalGradient(listOf(palette.pillTop, palette.pillBottom)))
             .padding(vertical = 10.dp, horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
