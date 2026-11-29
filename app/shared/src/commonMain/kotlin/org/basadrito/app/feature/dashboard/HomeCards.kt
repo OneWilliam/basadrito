@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.basadrito.app.designsystem.*
 import org.basadrito.app.domain.academic.*
 import org.basadrito.app.domain.courses.CourseSummary
 import kotlin.time.Instant
@@ -47,29 +48,30 @@ import kotlin.math.roundToInt
 @Composable internal fun CompactAcademicOverview(feed: AcademicFeed, courses: List<CourseSummary>) {
     val credits = feed.snapshot.credits
     val progress = academicWeek(courses, kotlin.time.Clock.System.now().epochSeconds)
+    val palette = LocalGlassPalette.current
     Row(Modifier.fillMaxWidth().heightIn(min = 116.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Avance curricular", fontSize = 11.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Avance curricular", fontSize = 11.sp, lineHeight = 14.sp, color = palette.faint)
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                val track = MaterialTheme.colorScheme.outlineVariant
-                val ink = MaterialTheme.colorScheme.onSurface
+                val track = palette.track.copy(alpha = 0.55f)
+                val ink = palette.accent
                 Canvas(Modifier.fillMaxSize()) {
                     drawCircle(track, radius = size.minDimension / 2 - 2.dp.toPx(), style = Stroke(3.dp.toPx()))
                     credits?.let { drawArc(ink, -90f, it.fraction.toFloat() * 360f, false, style = Stroke(3.dp.toPx())) }
                 }
-                Text(credits?.let { "${academicNumber(it.fraction * 100)} %" } ?: "—", fontSize = 9.sp, lineHeight = 14.sp)
+                Text(credits?.let { "${academicNumber(it.fraction * 100)} %" } ?: "—", fontSize = 9.sp, lineHeight = 14.sp, color = palette.strong)
             }
             Text(credits?.let { "${academicNumber(it.approved)} / ${academicNumber(it.total)} créditos" } ?: if (feed.isRefreshing) "Consultando créditos" else "Créditos sin datos",
-                fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text("Aprobados / malla", fontSize = 9.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, color = palette.strong)
+            Text("Aprobados / malla", fontSize = 9.sp, lineHeight = 12.sp, color = palette.faint)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Semana académica", fontSize = 11.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(progress?.let { "Semana ${it.first}" } ?: "Por confirmar", fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Semana académica", fontSize = 11.sp, lineHeight = 14.sp, color = palette.faint)
+            Text(progress?.let { "Semana ${it.first}" } ?: "Por confirmar", fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = palette.strong)
             LinearProgressIndicator(progress = { progress?.let { it.first.toFloat() / it.second } ?: 0f },
-                modifier = Modifier.fillMaxWidth().height(16.dp), color = Color(0xFF6FBBE3), trackColor = MaterialTheme.colorScheme.outlineVariant, drawStopIndicator = {})
+                modifier = Modifier.fillMaxWidth().height(16.dp), color = palette.info, trackColor = palette.track, drawStopIndicator = {})
             Text(progress?.let { "Progreso: ${(it.first * 100.0 / it.second).roundToInt()} %\n${it.first} de ${it.second} semanas" }
-                ?: "Fechas del período\nno disponibles", fontSize = 9.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ?: "Fechas del período\nno disponibles", fontSize = 9.sp, lineHeight = 16.sp, color = palette.faint)
         }
     }
 }
