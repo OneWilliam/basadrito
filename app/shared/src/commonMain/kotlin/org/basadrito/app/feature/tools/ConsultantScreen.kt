@@ -306,25 +306,11 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
     }
 
     val escuchandoUi = escuchando || simulada
+    val nivel = stt.nivel.collectAsState().value
 
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            DesktopIconCircle(description = "Volver al chat", onClick = onClose, size = 40.dp) {
-                DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(17.dp), palette.muted)
-            }
-            Spacer(Modifier.weight(1f))
-            DesktopIconCircle(description = "Cancelar escucha", onClick = { stt.cancelar(); onClose() }, size = 40.dp) {
-                DeskIcon(DeskIconKind.CLOSE, Modifier.size(17.dp), palette.muted)
-            }
-        }
-        val nivel = stt.nivel.collectAsState().value
-        Box(
-            Modifier.weight(1f).fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
+    Box(Modifier.fillMaxSize()) {
+        // Capa 0: el avatar ocupa todo el fondo. Los controles flotan encima.
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             // Anillos que respiran mientras escucha y crecen con el nivel del micrófono:
             // feedback inmediato de "te estoy escuchando", antes de que haya palabras.
             val rings = rememberInfiniteTransition(label = "anillos")
@@ -333,121 +319,135 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
             val impulso = 1f + 0.30f * nivel
             listOf(ring, ring2).forEach { phase ->
                 Box(
-                    Modifier.fillMaxHeight(((0.88f + 0.09f * phase) * impulso).coerceIn(0.2f, 1f))
+                    Modifier.fillMaxHeight(((0.80f + 0.08f * phase) * impulso).coerceIn(0.2f, 1f))
                         .aspectRatio(1f).alpha(((1f - phase) * (0.35f + 0.45f * nivel)))
                         .clip(CircleShape).border(BorderStroke(1.5.dp, palette.accent), CircleShape),
                 )
             }
-            BasadritoAvatar3D(Modifier.fillMaxHeight(0.80f).aspectRatio(1f))
+            BasadritoAvatar3D(Modifier.fillMaxHeight(0.74f).aspectRatio(1f))
         }
-        Spacer(Modifier.height(18.dp))
-        Text(
-            when {
-                procesando -> "Transcribiendo…"
-                escuchandoUi -> "Escuchando…"
-                else -> "Pulsa para hablar"
-            },
-            color = palette.strong, fontSize = 22.sp, fontWeight = FontWeight.Bold,
-        )
-        Spacer(Modifier.height(8.dp))
-        // Lo que whisper reconoce en vivo mientras dura la sesión; se corrige solo.
-        val vivo = stt.textoVivo.collectAsState().value
-        if (vivo.isNotBlank()) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                DesktopIconCircle(description = "Volver al chat", onClick = onClose, size = 40.dp) {
+                    DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(17.dp), palette.muted)
+                }
+                Spacer(Modifier.weight(1f))
+                DesktopIconCircle(description = "Cancelar escucha", onClick = { stt.cancelar(); onClose() }, size = 40.dp) {
+                    DeskIcon(DeskIconKind.CLOSE, Modifier.size(17.dp), palette.muted)
+                }
+            }
+            Spacer(Modifier.weight(1f))
             Text(
-                vivo,
-                color = palette.strong, fontSize = 16.sp, lineHeight = 23.sp,
-                maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.widthIn(max = 560.dp),
+                when {
+                    procesando -> "Transcribiendo…"
+                    escuchandoUi -> "Escuchando…"
+                    else -> "Pulsa para hablar"
+                },
+                color = palette.strong, fontSize = 22.sp, fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.height(8.dp))
-        }
-        if (escuchandoUi && faseStt == FaseStt.Lista) {
-            // Barra explícita de qué tan fuerte llegas al micrófono: el anillo solo
-            // confirma que hay sesión; esto confirma que hay VOZ.
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.width(160.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(palette.card)) {
-                    Box(
-                        Modifier.fillMaxWidth((0.04f + nivel).coerceIn(0f, 1f)).fillMaxHeight()
-                            .clip(RoundedCornerShape(3.dp)).background(palette.accent),
-                    )
-                }
+            // Lo que whisper reconoce en vivo mientras dura la sesión; se corrige solo.
+            val vivo = stt.textoVivo.collectAsState().value
+            if (vivo.isNotBlank()) {
                 Text(
-                    when {
-                        nivel < 0.03f -> "te escucho débil: acércate o sube la voz"
-                        nivel > 0.95f -> "se satura: baja un poco"
-                        else -> "te escucho bien"
-                    },
-                    color = palette.faint, fontSize = 11.sp,
+                    vivo,
+                    color = palette.strong, fontSize = 16.sp, lineHeight = 23.sp,
+                    maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.widthIn(max = 560.dp),
                 )
+                Spacer(Modifier.height(8.dp))
             }
-        }
-        Text(
-            when {
-                procesando -> "Whisper corre en tu dispositivo; nada sale a internet."
-                faseStt == FaseStt.Lista && escuchandoUi -> "Las palabras aparecen al reconocerlas; toca de nuevo para terminar."
-                faseStt == FaseStt.Lista -> "Enciende el micro; escribiré lo que escuche aquí mismo."
-                else -> "El reconocimiento de voz correrá localmente en tu dispositivo."
-            },
-            color = palette.faint, fontSize = 12.sp, lineHeight = 17.sp,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        Spacer(Modifier.height(12.dp))
-        if (faseStt != FaseStt.Lista) {
-            ModelStatusChip(
-                model = "Modelo de escucha",
-                fase = faseStt.comoFaseVoz(),
-                progreso = stt.progreso.collectAsState().value,
+            if (escuchandoUi && faseStt == FaseStt.Lista) {
+                // Barra explícita de qué tan fuerte llegas al micrófono: el anillo solo
+                // confirma que hay sesión; esto confirma que hay VOZ.
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.width(160.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(palette.card)) {
+                        Box(
+                            Modifier.fillMaxWidth((0.04f + nivel).coerceIn(0f, 1f)).fillMaxHeight()
+                                .clip(RoundedCornerShape(3.dp)).background(palette.accent),
+                        )
+                    }
+                    Text(
+                        when {
+                            nivel < 0.03f -> "te escucho débil: acércate o sube la voz"
+                            nivel > 0.95f -> "se satura: baja un poco"
+                            else -> "te escucho bien"
+                        },
+                        color = palette.faint, fontSize = 11.sp,
+                    )
+                }
+            }
+            Text(
+                when {
+                    procesando -> "Whisper corre en tu dispositivo; nada sale a internet."
+                    faseStt == FaseStt.Lista && escuchandoUi -> "Las palabras aparecen al reconocerlas; toca de nuevo para terminar."
+                    faseStt == FaseStt.Lista -> "Enciende el micro; escribiré lo que escuche aquí mismo."
+                    else -> "El reconocimiento de voz correrá localmente en tu dispositivo."
+                },
+                color = palette.faint, fontSize = 12.sp, lineHeight = 17.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-        }
-        if (faseStt == FaseStt.NoDescargado) {
-            Spacer(Modifier.height(14.dp))
-            GlassCard(Modifier.widthIn(max = 420.dp), radius = 18.dp) {
-                Column(Modifier.padding(14.dp)) {
-                    Text(
-                        "Toca el micrófono para descargar el modelo de escucha local (~62 MB). Después funciona sin internet.",
-                        color = palette.muted, fontSize = 12.sp, lineHeight = 17.sp,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    DesktopPill("Escribir", height = 32.dp, onClick = onClose)
-                }
-            }
-        } else if (faseStt == FaseStt.NoDisponible) {
-            Spacer(Modifier.height(14.dp))
-            GlassCard(Modifier.widthIn(max = 420.dp), radius = 18.dp) {
-                Column(Modifier.padding(14.dp)) {
-                    Text(
-                        "El modelo de escucha local se integra en una fase posterior. Por ahora, escríbeme.",
-                        color = palette.muted, fontSize = 12.sp, lineHeight = 17.sp,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    DesktopPill("Escribir", height = 32.dp, onClick = onClose)
-                }
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-        Box(
-            Modifier.size(76.dp).clip(CircleShape)
-                .background(if (escuchandoUi) palette.accent else palette.card)
-                .border(
-                    BorderStroke(1.dp, if (escuchandoUi) Color.Transparent else palette.cardBorder),
-                    CircleShape,
+            Spacer(Modifier.height(12.dp))
+            if (faseStt != FaseStt.Lista) {
+                ModelStatusChip(
+                    model = "Modelo de escucha",
+                    fase = faseStt.comoFaseVoz(),
+                    progreso = stt.progreso.collectAsState().value,
                 )
-                .clickable {
-                    when {
-                        faseStt == FaseStt.NoDescargado -> stt.preparar()
-                        faseStt == FaseStt.Lista -> stt.alternarEscucha()
-                        else -> simulada = !simulada // sin motor: animación de ensayo
+            }
+            if (faseStt == FaseStt.NoDescargado) {
+                Spacer(Modifier.height(14.dp))
+                GlassCard(Modifier.widthIn(max = 420.dp), radius = 18.dp) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(
+                            "Toca el micrófono para descargar el modelo de escucha local (~62 MB). Después funciona sin internet.",
+                            color = palette.muted, fontSize = 12.sp, lineHeight = 17.sp,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        DesktopPill("Escribir", height = 32.dp, onClick = onClose)
                     }
                 }
-                .semantics { contentDescription = if (escuchandoUi) "Detener escucha" else "Hablar" },
-            contentAlignment = Alignment.Center,
-        ) {
-            DeskIcon(DeskIconKind.MIC, Modifier.size(28.dp),
-                if (escuchandoUi) palette.onAccent else palette.strong)
+            } else if (faseStt == FaseStt.NoDisponible) {
+                Spacer(Modifier.height(14.dp))
+                GlassCard(Modifier.widthIn(max = 420.dp), radius = 18.dp) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(
+                            "El modelo de escucha local se integra en una fase posterior. Por ahora, escríbeme.",
+                            color = palette.muted, fontSize = 12.sp, lineHeight = 17.sp,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        DesktopPill("Escribir", height = 32.dp, onClick = onClose)
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            Box(
+                Modifier.size(76.dp).clip(CircleShape)
+                    .background(if (escuchandoUi) palette.accent else palette.card)
+                    .border(
+                        BorderStroke(1.dp, if (escuchandoUi) Color.Transparent else palette.cardBorder),
+                        CircleShape,
+                    )
+                    .clickable {
+                        when {
+                            faseStt == FaseStt.NoDescargado -> stt.preparar()
+                            faseStt == FaseStt.Lista -> stt.alternarEscucha()
+                            else -> simulada = !simulada // sin motor: animación de ensayo
+                        }
+                    }
+                    .semantics { contentDescription = if (escuchandoUi) "Detener escucha" else "Hablar" },
+                contentAlignment = Alignment.Center,
+            ) {
+                DeskIcon(DeskIconKind.MIC, Modifier.size(28.dp),
+                    if (escuchandoUi) palette.onAccent else palette.strong)
+            }
+            Spacer(Modifier.height(40.dp))
         }
-        Spacer(Modifier.height(40.dp))
     }
 }
 

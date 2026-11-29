@@ -58,7 +58,9 @@ actual fun BasadritoAvatar3D(modifier: Modifier) {
                 ambientIntensity = 1.1f,
                 castShadows = true,
             ),
-            environment = EnvironmentSource.Default,
+            // Fondo transparente: el skybox por defecto de SceneView es gris azulado.
+            // Con Color el IBL desaparece y mandan las luces puntuales del propio GLB.
+            environment = EnvironmentSource.Color(0f, 0f, 0f, 0f),
             onError = { error ->
                 println("BasadritoAvatar3D: no se pudo cargar basadrito_avatar.glb -> $error")
                 loadFailed = true
