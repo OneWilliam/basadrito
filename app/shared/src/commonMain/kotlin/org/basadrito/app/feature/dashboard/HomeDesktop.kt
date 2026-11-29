@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -1727,18 +1728,37 @@ internal fun PendingCard(
     metrics: DashMetrics = DashMetrics.Expanded,
 ) {
     val palette = LocalGlassPalette.current
-    // Dos columnas del diseño: 411 px de pendientes y 412 px de trabajo en equipo.
-    // Con la franja de días caben 2 tareas + la clase de hoy (3 x 56 + 2 x gaps).
-    // En expandido caben 2 tareas + la clase de hoy; apilado, solo 2 filas
-    // para no sacar la banda de pendientes grupales del alto de la tarjeta.
-    val limit = if (classRow != null || metrics.breakpoint != DashBreakpoint.Expanded) 2 else 3
-    val shownTasks = tasks?.take(limit).orEmpty()
-    val personalCount = tasks?.size ?: 0
-    val eventCount = if (classRow != null) 1 else 0
-    val counts = buildString {
-        append(personalCount).append(if (personalCount == 1) " personal" else " personales")
-        append(" · ").append(eventCount).append(if (eventCount == 1) " evento" else " eventos")
-        if (partial) append(" · lista parcial")
+    // Día elegido en la franja: filtra "Mis pendientes y eventos" en el mismo
+    // sitio y se marca como activo. La franja no navega al calendario.
+    var selectedDay by remember(weekDays) { mutableStateOf<String?>(null) }
+    val todayIso = weekDays.firstOrNull { it.isToday }?.date
+    val selectedLabel = selectedDay?.let { date ->
+        weekDays.firstOrNull { it.date == date }?.let { "${it.label} ${it.day}" }
+    }
+    val visibleTasks = remember(tasks, selectedDay) {
+        if (selectedDay == null) tasks
+        else tasks?.filter { task -> task.dueAtEpochSeconds?.let(::institutionDate) == selectedDay }
+    }
+    val classVisible = classRow != null && (selectedDay == null || selectedDay == todayIso)
+    // En expandido caben 2 tareas + la clase de hoy; filtrado por día y apilado,
+    // 2 filas para no sacar el resto del alto de la tarjeta.
+    val limit = if (classVisible || selectedDay != null ||
+        metrics.breakpoint != DashBreakpoint.Expanded
+    ) 2 else 3
+    val shownTasks = visibleTasks?.take(limit).orEmpty()
+    val personalCount = visibleTasks?.size ?: 0
+    val eventCount = if (classVisible) 1 else 0
+    val counts = if (selectedLabel != null) {
+        buildString {
+            append(personalCount).append(if (personalCount == 1) " pendiente" else " pendientes")
+            append(" · ").append(selectedLabel)
+        }
+    } else {
+        buildString {
+            append(personalCount).append(if (personalCount == 1) " personal" else " personales")
+            append(" · ").append(eventCount).append(if (eventCount == 1) " evento" else " eventos")
+            if (partial) append(" · lista parcial")
+        }
     }
 
     // Tarjeta del diseño: 895 x 478, radio 24, contenido a 23.25; franja de días de
@@ -1770,22 +1790,29 @@ internal fun PendingCard(
         }
         Spacer(Modifier.height(22.dp))
         if (weekDays.isNotEmpty()) {
-            WeekStrip(weekDays, onCalendar)
+            WeekStrip(
+                days = weekDays,
+                selectedDate = selectedDay,
+                onSelect = { date -> selectedDay = if (selectedDay == date) null else date },
+            )
             Spacer(Modifier.height(18.dp))
         }
         // En expandido la tarjeta es de dos columnas (411 + 412); en compacto y
         // medio las listas se apilan para no comprimir las filas.
+        val listClass = if (classVisible) classRow else null
         if (metrics.breakpoint == DashBreakpoint.Expanded) {
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 PendingListColumn(
-                    tasks = tasks,
+                    tasks = visibleTasks,
                     shownTasks = shownTasks,
                     counts = counts,
                     partial = partial,
                     courses = courses,
-                    classRow = classRow,
+                    classRow = listClass,
                     now = now,
                     rowHeight = metrics.listRowHeight,
+                    dayLabel = selectedLabel,
+                    onClearDay = { selectedDay = null },
                     modifier = Modifier.weight(411f).fillMaxHeight(),
                 )
                 GroupPendingColumn(Modifier.weight(412f).fillMaxHeight())
@@ -1793,14 +1820,16 @@ internal fun PendingCard(
         } else {
             Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 PendingListColumn(
-                    tasks = tasks,
+                    tasks = visibleTasks,
                     shownTasks = shownTasks,
                     counts = counts,
                     partial = partial,
                     courses = courses,
-                    classRow = classRow,
+                    classRow = listClass,
                     now = now,
                     rowHeight = metrics.listRowHeight,
+                    dayLabel = selectedLabel,
+                    onClearDay = { selectedDay = null },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 GroupPendingColumn(Modifier.fillMaxWidth())
@@ -1821,10 +1850,26 @@ private fun PendingListColumn(
     now: Instant,
     rowHeight: Dp,
     modifier: Modifier = Modifier,
+    /** Etiqueta del día filtrado ("VIE 22"); null muestra la semana completa. */
+    dayLabel: String? = null,
+    onClearDay: (() -> Unit)? = null,
 ) {
     val palette = LocalGlassPalette.current
     Column(modifier) {
-        DashSectionTitle("Mis pendientes y eventos")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            DashSectionTitle("Mis pendientes y eventos", Modifier.weight(1f))
+            if (dayLabel != null && onClearDay != null) {
+                // Vuelve a la lista de toda la semana sin salir de la tarjeta.
+                DashChip(
+                    modifier = Modifier
+                        .clickable(role = Role.Button, onClick = onClearDay)
+                        .semantics { contentDescription = "Ver toda la semana" },
+                    verticalPadding = 4.dp,
+                ) {
+                    DashChipText("Ver toda la semana")
+                }
+            }
+        }
         Spacer(Modifier.height(4.dp))
         Text(
             counts,
@@ -1835,7 +1880,11 @@ private fun PendingListColumn(
         when {
             tasks == null -> DesktopEmpty("Las tareas aún no están disponibles.")
             shownTasks.isEmpty() -> DesktopEmpty(
-                if (partial) "No se pudo confirmar la lista completa." else "No hay tareas pendientes.",
+                when {
+                    dayLabel != null -> "Sin pendientes para ${dayLabel.lowercase()}."
+                    partial -> "No se pudo confirmar la lista completa."
+                    else -> "No hay tareas pendientes."
+                },
             )
             else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 shownTasks.forEachIndexed { index, task ->
@@ -1895,25 +1944,38 @@ internal data class WeekDayCell(
 )
 
 @Composable
-private fun WeekStrip(days: List<WeekDayCell>, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun WeekStrip(
+    days: List<WeekDayCell>,
+    selectedDate: String?,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier.fillMaxWidth().height(100.dp),
         horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         days.forEach { day ->
-            WeekDayCard(day, onClick, Modifier.weight(1f).fillMaxHeight())
+            WeekDayCard(
+                day = day,
+                // El día de hoy se marca si no hay otro filtro; el elegido, siempre.
+                active = day.date == selectedDate || (selectedDate == null && day.isToday),
+                onSelect = { onSelect(day.date) },
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
         }
     }
 }
 
 /**
- * Tarjeta de día pulsable: abre el calendario con [onClick]. Mantiene los tintes
- * del diseño y añade un velo blanco al pasar el puntero y al pulsar.
+ * Tarjeta de día pulsable: no navega, filtra "Mis pendientes y eventos" al día
+ * con [onSelect]. Mantiene los tintes del diseño, marca el día activo y añade un
+ * velo blanco al pasar el puntero y al pulsar.
  */
 @Composable
 private fun WeekDayCard(
     day: WeekDayCell,
-    onClick: () -> Unit,
+    active: Boolean,
+    onSelect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalGlassPalette.current
@@ -1924,22 +1986,22 @@ private fun WeekDayCard(
     // Día activo: violeta sólido del tema y texto blanco. Día con actividad: su
     // tinte del volcado en degradado vertical. Fin de semana sin datos: inset.
     val background = when {
-        day.isToday -> SolidColor(palette.accent)
+        active -> SolidColor(palette.accent)
         day.activities > 0 -> Brush.verticalGradient(listOf(day.tint, palette.cardBottom))
         else -> SolidColor(dashSurfaceInset)
     }
     val labelColor = when {
-        day.isToday -> palette.onAccent
+        active -> palette.onAccent
         day.isWeekend && day.activities == 0 -> palette.faint
         else -> palette.muted
     }
     val numberColor = when {
-        day.isToday -> palette.onAccent
+        active -> palette.onAccent
         day.isWeekend && day.activities == 0 -> palette.faint
         else -> palette.strong
     }
     val captionColor = when {
-        day.isToday -> palette.onAccent
+        active -> palette.onAccent
         day.activities == 0 -> palette.faint
         else -> palette.muted
     }
@@ -1952,12 +2014,13 @@ private fun WeekDayCard(
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Button,
-                onClickLabel = "Abrir calendario",
-                onClick = onClick,
+                onClickLabel = "Filtrar pendientes del día",
+                onClick = onSelect,
             )
             .semantics {
-                contentDescription = "Ver el calendario del ${institutionDateLabel(day.date).lowercase()}, " +
-                    "${day.caption}"
+                contentDescription = "${day.label} ${day.day}, ${day.caption}. " +
+                    "Filtrar los pendientes de este día"
+                selected = active
             },
     ) {
         if (hovered || pressed) {
@@ -1982,7 +2045,7 @@ private fun WeekDayCard(
             if (day.activities > 0) {
                 Box(
                     Modifier.size(5.dp).clip(CircleShape)
-                        .background(if (day.isToday) palette.onAccent else palette.info),
+                        .background(if (active) palette.onAccent else palette.info),
                 )
             }
             Text(
