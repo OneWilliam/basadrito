@@ -155,7 +155,7 @@ internal data class DashMetrics(
             unitWidth = 348.dp,
             rowOneHeight = 213.5.dp,
             rowTwoHeight = 520.dp,
-            attendanceHeight = 230.dp,
+            attendanceHeight = 260.dp,
             peopleHeight = 170.dp,
             todayHeight = 430.dp,
             averageHeight = 236.dp,
@@ -317,7 +317,11 @@ internal fun HomeDesktop(
         todayClasses.firstOrNull { isCurrentOrUpcoming(it, now) } ?: todayClasses.lastOrNull()
     }
     val attendanceRows = feed.snapshot.attendance
-    val attendance = remember(attendanceRows) { attendanceSummaries(attendanceRows, limit = 5) }
+    // Sin registros de Intranet la tarjeta lista los cursos del período con "—"
+    // y 0 faltas, en vez de declararse vacía.
+    val attendance = remember(attendanceRows, courses) {
+        attendanceSummaries(attendanceRows, limit = 5, courses = courses)
+    }
     val globalAttendance = remember(attendanceRows) { globalAttendance(attendanceRows) }
     val pending = remember(feed.snapshot.tasks) {
         feed.snapshot.tasks?.filter { it.pending == true }?.sortedBy { it.dueAtEpochSeconds ?: Long.MAX_VALUE }
@@ -1385,12 +1389,12 @@ internal fun AttendanceCard(
                 DesktopEmpty("Asistencias sin datos.")
             }
             rows.isEmpty() -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
-                DesktopEmpty("Sin registros de asistencia.")
+                DesktopEmpty("Sin cursos del período para mostrar asistencia.")
             }
             else -> Column(Modifier.fillMaxWidth().weight(1f)) {
                 rows.forEachIndexed { index, row ->
                     Row(
-                        Modifier.fillMaxWidth().height(28.dp),
+                        Modifier.fillMaxWidth().height(metrics.attendanceRowHeight),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -1404,8 +1408,8 @@ internal fun AttendanceCard(
                         DesktopProgress(
                             fraction = ((row.percentage ?: 0.0) / 100.0).toFloat(),
                             color = desktopCourseAccent(index),
-                            height = 8.dp,
-                            modifier = Modifier.width(96.dp),
+                            height = metrics.attendanceBarHeight,
+                            modifier = Modifier.width(metrics.attendanceBarWidth),
                         )
                         Text(
                             row.percentage?.let { "${decimalDot(it, 1)} %" } ?: "—",
@@ -1414,7 +1418,9 @@ internal fun AttendanceCard(
                             fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1,
                         )
                         Text(
-                            if (row.dictated > 0) "${row.absences} faltas" else "—",
+                            // Con registros se cuentan las faltas reales; sin
+                            // clases dictadas el curso sigue en 0 faltas.
+                            if (row.hasRecords) "${row.absences} faltas" else "0 faltas",
                             Modifier.width(44.dp),
                             color = palette.muted, fontSize = 11.sp, lineHeight = 14.sp,
                             textAlign = TextAlign.End, maxLines = 1,

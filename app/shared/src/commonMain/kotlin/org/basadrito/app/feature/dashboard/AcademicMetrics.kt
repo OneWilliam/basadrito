@@ -2,6 +2,7 @@ package org.basadrito.app.feature.dashboard
 
 import org.basadrito.app.domain.academic.CourseAttendance
 import org.basadrito.app.domain.academic.CourseGradeDetail
+import org.basadrito.app.domain.courses.CourseSummary
 
 /**
  * Métricas derivadas del Intranet. Ninguna función inventa valores: cuando el dato
@@ -55,17 +56,41 @@ data class AttendanceSummary(
     val dictated: Int,
 ) {
     val absences: Int get() = (dictated - attended).coerceAtLeast(0)
+
+    /** Solo hay porcentaje y faltas cuando Intranet reportó clases dictadas. */
+    val hasRecords: Boolean get() = dictated > 0
 }
 
-internal fun attendanceSummaries(rows: List<CourseAttendance>?, limit: Int = 3): List<AttendanceSummary> =
-    rows.orEmpty().take(limit).map { row ->
+/**
+ * Filas de asistencia. Si Intranet no reporta registros, la tarjeta no se declara
+ * vacía: se listan los cursos del período con porcentaje desconocido y cero
+ * faltas, que es lo que el alumno ve mientras no hay clases dictadas.
+ */
+internal fun attendanceSummaries(
+    rows: List<CourseAttendance>?,
+    limit: Int = 3,
+    courses: List<CourseSummary> = emptyList(),
+): List<AttendanceSummary> {
+    val current = rows.orEmpty()
+    if (current.isNotEmpty()) {
+        return current.take(limit).map { row ->
+            AttendanceSummary(
+                course = courseDisplayName(row.course),
+                percentage = row.percentage,
+                attended = row.attended,
+                dictated = row.dictated,
+            )
+        }
+    }
+    return courses.take(limit).map { course ->
         AttendanceSummary(
-            course = courseDisplayName(row.course),
-            percentage = row.percentage,
-            attended = row.attended,
-            dictated = row.dictated,
+            course = courseDisplayName(course.name),
+            percentage = null,
+            attended = 0,
+            dictated = 0,
         )
     }
+}
 
 /** Asistencia global ponderada por clases dictadas; la media simple de cursos engaña. */
 internal fun globalAttendance(rows: List<CourseAttendance>?): Double? {
