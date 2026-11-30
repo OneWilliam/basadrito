@@ -1,0 +1,55 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:AuthRepositoryImpl.kt:AuthRepositoryImpl$pending.isNotEmpty() &amp;&amp; previous != null &amp;&amp; (previous.universityCode == null || pending.any { it.account.universityCode.value == previous.universityCode })</ID>
+    <ID>ComplexCondition:IntranetHtmlParser.kt:IntranetHtmlParser$insideTable &amp;&amp; cells.size >= 6 &amp;&amp; cells[0].length > 3 &amp;&amp; cells[0].contains(".")</ID>
+    <ID>ComplexCondition:MoodleClient.kt:MoodleClient$parsed is JsonObject &amp;&amp; ("exception" in parsed || "errorcode" in parsed || "error" in parsed)</ID>
+    <ID>CyclomaticComplexMethod:AcademicIntegrationTest.kt:AcademicIntegrationTest$@Test fun providerDataReachesAcademicAndCalendarContractsAndPartialFailureKeepsCredits</ID>
+    <ID>CyclomaticComplexMethod:AcademicRepositoryImpl.kt:AcademicRepositoryImpl$@OptIn(kotlin.uuid.ExperimentalUuidApi::class) private suspend fun update</ID>
+    <ID>CyclomaticComplexMethod:AgendaRepositories.kt:CalendarRepositoryImpl$@OptIn(ExperimentalCoroutinesApi::class) override fun observe: Flow&lt;CalendarFeed></ID>
+    <ID>CyclomaticComplexMethod:AuthRepositoryImpl.kt:AuthRepositoryImpl$override suspend fun restoreSession: Result&lt;PortalAccess?></ID>
+    <ID>CyclomaticComplexMethod:GradeDetailParser.kt:GradeDetailParser$private fun parseUnits: List&lt;UnitGradeDetail></ID>
+    <ID>CyclomaticComplexMethod:IntranetHtmlParser.kt:IntranetHtmlParser$fun parseGrades: List&lt;IntranetGrade></ID>
+    <ID>CyclomaticComplexMethod:SessionCookieStorage.kt:SessionCookieStorage$override suspend fun addCookie</ID>
+    <ID>LongMethod:AcademicIntegrationTest.kt:AcademicIntegrationTest$@Test fun providerDataReachesAcademicAndCalendarContractsAndPartialFailureKeepsCredits</ID>
+    <ID>LongMethod:AcademicRepositoryImpl.kt:AcademicRepositoryImpl$@OptIn(kotlin.uuid.ExperimentalUuidApi::class) private suspend fun update</ID>
+    <ID>LongMethod:AgendaRepositories.kt:CalendarRepositoryImpl$@OptIn(ExperimentalCoroutinesApi::class) override fun observe: Flow&lt;CalendarFeed></ID>
+    <ID>LongMethod:AgendaRepositories.kt:CalendarRepositoryImpl$override suspend fun refresh</ID>
+    <ID>LongMethod:AuthRepositoryImpl.kt:AuthRepositoryImpl$override suspend fun restoreSession: Result&lt;PortalAccess?></ID>
+    <ID>LongMethod:AuthRepositoryImpl.kt:AuthRepositoryImpl$override suspend fun signIn: Result&lt;PortalAccess></ID>
+    <ID>LongMethod:CoursesRepositoryImpl.kt:CoursesRepositoryImpl$private suspend fun fetchSnapshot: Result&lt;CourseSnapshot?></ID>
+    <ID>LongMethod:IntranetDataSource.kt:IntranetDataSource$suspend fun getAttendance: Result&lt;AttendanceHistory></ID>
+    <ID>LoopWithTooManyJumpStatements:GradeDetailParser.kt:GradeDetailParser$for</ID>
+    <ID>LoopWithTooManyJumpStatements:IntranetHtmlParser.kt:IntranetHtmlParser$for</ID>
+    <ID>MatchingDeclarationName:HttpSupport.kt:HttpStatusFailure : IllegalStateException</ID>
+    <ID>NestedBlockDepth:AuthRepositoryImpl.kt:AuthRepositoryImpl$override suspend fun restoreSession: Result&lt;PortalAccess?></ID>
+    <ID>ReturnCount:AcademicSession.kt:AcademicSession$internal fun activate: Boolean</ID>
+    <ID>ReturnCount:AcademicSession.kt:AcademicSession$private suspend fun persist: Boolean</ID>
+    <ID>ReturnCount:AuthRepositoryImpl.kt:AuthRepositoryImpl$override suspend fun deleteCurrentAccountData: Result&lt;Unit></ID>
+    <ID>ReturnCount:AuthRepositoryImpl.kt:AuthRepositoryImpl$override suspend fun restoreSession: Result&lt;PortalAccess?></ID>
+    <ID>ReturnCount:AuthRepositoryImpl.kt:AuthRepositoryImpl$override suspend fun signIn: Result&lt;PortalAccess></ID>
+    <ID>ReturnCount:CourseCacheRepositoryTest.kt:CourseCacheRepositoryTest.Cache$override suspend fun replace: Boolean</ID>
+    <ID>ReturnCount:CoursesRepositoryImpl.kt:CoursesRepositoryImpl$override suspend fun getSnapshot: Result&lt;CourseSnapshot?></ID>
+    <ID>ReturnCount:CoursesRepositoryImpl.kt:CoursesRepositoryImpl$private suspend fun coordinatedRefresh: Result&lt;CourseSnapshot?></ID>
+    <ID>ReturnCount:CoursesRepositoryImpl.kt:CoursesRepositoryImpl$private suspend fun fetchSnapshot: Result&lt;CourseSnapshot?></ID>
+    <ID>ReturnCount:Dates.kt:fun parseIsoDate: Triple&lt;Int, Int, Int>?</ID>
+    <ID>ThrowsCount:AuthRepositoryImpl.kt:AuthRepositoryImpl$override suspend fun restoreSession: Result&lt;PortalAccess?></ID>
+    <ID>ThrowsCount:AuthRepositoryImpl.kt:AuthRepositoryImpl$override suspend fun signIn: Result&lt;PortalAccess></ID>
+    <ID>TooGenericExceptionCaught:AcademicSession.kt:AcademicSession$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:AndroidSessionStore.kt:AndroidSessionStore$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:AuthRepositoryImpl.kt:AuthRepositoryImpl$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:AuthRepositoryImpl.kt:AuthRepositoryImpl$storageError: Exception</ID>
+    <ID>TooGenericExceptionCaught:CoursesRepositoryImpl.kt:CoursesRepositoryImpl$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:HttpSupport.kt:e: Exception</ID>
+    <ID>TooGenericExceptionCaught:IntranetDataSource.kt:IntranetDataSource$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:IntranetLoginClient.kt:IntranetLoginClient$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:MoodleDataSource.kt:MoodleDataSource$error: Exception</ID>
+    <ID>TooManyFunctions:AcademicRepositoryImpl.kt:AcademicRepositoryImpl : AcademicRepository</ID>
+    <ID>TooManyFunctions:AcademicSession.kt:AcademicSession</ID>
+    <ID>TooManyFunctions:Dates.kt:org.basadrito.app.data.intranet.format.Dates.kt</ID>
+    <ID>TooManyFunctions:IntranetDataSource.kt:IntranetDataSource</ID>
+    <ID>TooManyFunctions:MoodleClient.kt:MoodleClient</ID>
+    <ID>TooManyFunctions:MoodleDataSource.kt:MoodleDataSource</ID>
+  </CurrentIssues>
+</SmellBaseline>

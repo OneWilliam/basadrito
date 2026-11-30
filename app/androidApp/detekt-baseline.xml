@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>EmptyFunctionBlock:AndroidConsultantVoice.kt:AndroidConsultantVoice${}</ID>
+    <ID>LongMethod:MainActivity.kt:MainActivity$override fun onCreate</ID>
+    <ID>ReturnCount:AndroidSystemNotifications.kt:AndroidSystemNotifications$private fun showReminder: Boolean</ID>
+    <ID>TooGenericExceptionCaught:AndroidCourseFiles.kt:AndroidCourseFiles$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:AndroidSystemNotifications.kt:AndroidSystemNotifications$error: Exception</ID>
+  </CurrentIssues>
+</SmellBaseline>

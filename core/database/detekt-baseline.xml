@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:AcademicOverviewDao.kt:AcademicOverviewDao$incomingTasks != null &amp;&amp; !data.tasksPartial &amp;&amp; taskTimestamp != null &amp;&amp; taskTimestamp != previous?.updatedAtMillis?.get(AcademicSection.TASKS)</ID>
+    <ID>LongMethod:AcademicMigrationTest.kt:AcademicMigrationTest$@Test fun newSchemaScopesAgendaToAccounts</ID>
+    <ID>LongMethod:AcademicOverviewDao.kt:AcademicGraph$fun toSnapshot: AcademicSnapshot</ID>
+    <ID>LongMethod:AcademicOverviewDao.kt:AcademicOverviewDao$@Transaction open suspend fun replace: Boolean</ID>
+    <ID>ThrowsCount:AccountIdentityDao.kt:AccountIdentityDao$@OptIn(kotlin.uuid.ExperimentalUuidApi::class) @Transaction open suspend fun resolve: AccountIdentity</ID>
+    <ID>TooManyFunctions:AcademicOverviewDao.kt:AcademicOverviewDao</ID>
+  </CurrentIssues>
+</SmellBaseline>

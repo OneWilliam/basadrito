@@ -1,0 +1,30 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:DesktopWhisperStt.kt:DesktopWhisperStt$!enVuelo.get() &amp;&amp; maduro &amp;&amp; ahora - ultimoParcial > 400 &amp;&amp; hasta - cursor >= 16_000</ID>
+    <ID>CyclomaticComplexMethod:DesktopWhisperStt.kt:DesktopWhisperStt$private fun sesion</ID>
+    <ID>CyclomaticComplexMethod:main.kt:fun main</ID>
+    <ID>LongMethod:DesktopWhisperStt.kt:DesktopWhisperStt$private fun sesion</ID>
+    <ID>LongMethod:main.kt:fun main</ID>
+    <ID>LoopWithTooManyJumpStatements:DesktopPiperVoice.kt:DesktopPiperVoice$while</ID>
+    <ID>LoopWithTooManyJumpStatements:DesktopWhisperStt.kt:DesktopWhisperStt$for</ID>
+    <ID>LoopWithTooManyJumpStatements:DesktopWhisperStt.kt:DesktopWhisperStt$while</ID>
+    <ID>NestedBlockDepth:DesktopPiperVoice.kt:DesktopPiperVoice$private fun descargarConProgreso</ID>
+    <ID>NestedBlockDepth:DesktopWhisperStt.kt:DesktopWhisperStt$private fun descargarConProgreso</ID>
+    <ID>NestedBlockDepth:DesktopWhisperStt.kt:DesktopWhisperStt$private fun sesion</ID>
+    <ID>ReturnCount:DesktopPiperVoice.kt:DesktopPiperVoice$override fun preparar</ID>
+    <ID>ReturnCount:DesktopSystemNotifications.kt:DesktopSystemNotifications$override fun show: Boolean</ID>
+    <ID>ReturnCount:DesktopWhisperStt.kt:DesktopWhisperStt$override fun alternarEscucha</ID>
+    <ID>ReturnCount:DesktopWhisperStt.kt:DesktopWhisperStt$override fun preparar</ID>
+    <ID>ReturnCount:DesktopWhisperStt.kt:DesktopWhisperStt$private fun asegurarServidor: Boolean</ID>
+    <ID>ReturnCount:DesktopWhisperStt.kt:DesktopWhisperStt$private fun extraerTexto: String?</ID>
+    <ID>SwallowedException:DesktopWhisperStt.kt:DesktopWhisperStt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DesktopCourseFiles.kt:DesktopCourseFiles$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:DesktopPiperVoice.kt:DesktopPiperVoice$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:DesktopSystemNotifications.kt:DesktopSystemNotifications$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:DesktopWhisperStt.kt:DesktopWhisperStt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DesktopWhisperStt.kt:DesktopWhisperStt$error: Exception</ID>
+    <ID>TooManyFunctions:DesktopWhisperStt.kt:DesktopWhisperStt : ConsultantStt</ID>
+  </CurrentIssues>
+</SmellBaseline>

@@ -36,6 +36,10 @@ mcp = "2.2.0"
 spotless = "8.12.0"
 ktfmt = "0.64"
 
+# -- Análisis estático
+# 2.0.0-alpha.7 lleva el compilador de Kotlin 2.4 (la 1.23.8 no parsea Kotlin 2.4).
+detekt = "2.0.0-alpha.7"
+
 [libraries]
 log4k = { module = "io.github.smyrgeorge:log4k", version.ref = "log4k" }
 flocon = { module = "io.github.openflocon:flocon", version.ref = "flocon" }
@@ -110,4 +114,5 @@ kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 ktor = { id = "io.ktor.plugin", version.ref = "ktor" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }
 kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

@@ -1,0 +1,182 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:AuthViewModel.kt:AuthViewModel$previous.intranetRequirement == null || !access.intranetAvailable || access.intranetRequirement != null || access.student != previous.student</ID>
+    <ID>ComplexCondition:TargetPlanning.kt:!requirement.reachable || requirement.required == null || currentEC == null || totalPercent &lt;= 0 || epPercent &lt;= 0</ID>
+    <ID>CyclomaticComplexMethod:AcademicComponents.kt:@Composable internal fun PendingTasks</ID>
+    <ID>CyclomaticComplexMethod:AppNavigation.kt:@Composable private fun AcademicNavigation</ID>
+    <ID>CyclomaticComplexMethod:AveragesScreen.kt:@Composable fun CourseTargetScreen</ID>
+    <ID>CyclomaticComplexMethod:AveragesScreen.kt:@Composable private fun ResultBand</ID>
+    <ID>CyclomaticComplexMethod:AveragesScreen.kt:@Composable private fun TargetGoalPanel</ID>
+    <ID>CyclomaticComplexMethod:CalendarRoute.kt:@Composable fun CalendarRoute</ID>
+    <ID>CyclomaticComplexMethod:CalendarRoute.kt:@Composable private fun DesktopDayCell</ID>
+    <ID>CyclomaticComplexMethod:CampusMapScreen.kt:@Composable private fun CampusMapPanel</ID>
+    <ID>CyclomaticComplexMethod:ConsultantScreen.kt:@Composable internal fun ConsultantScreen</ID>
+    <ID>CyclomaticComplexMethod:ConsultantScreen.kt:@Composable private fun ListenView</ID>
+    <ID>CyclomaticComplexMethod:ConsultantScreen.kt:private fun consultantReply: ConsultantReply</ID>
+    <ID>CyclomaticComplexMethod:CourseCard.kt:@Composable internal fun CourseCard</ID>
+    <ID>CyclomaticComplexMethod:CourseDetailDesktop.kt:@Composable internal fun CourseDetailDesktop</ID>
+    <ID>CyclomaticComplexMethod:CourseDetailDesktop.kt:@Composable private fun DeliveriesCard</ID>
+    <ID>CyclomaticComplexMethod:CourseDetailDesktop.kt:@Composable private fun VirtualClassroom</ID>
+    <ID>CyclomaticComplexMethod:CourseDetailDesktop.kt:internal fun fileIconKind: DeskIconKind?</ID>
+    <ID>CyclomaticComplexMethod:CourseDetailDesktop.kt:private fun activityIconKind: DeskIconKind?</ID>
+    <ID>CyclomaticComplexMethod:CourseDetailRoute.kt:@Composable @OptIn(ExperimentalMaterial3Api::class) internal fun CourseDetailScreen</ID>
+    <ID>CyclomaticComplexMethod:DashboardScreen.kt:@Composable fun DashboardScreen</ID>
+    <ID>CyclomaticComplexMethod:DashboardScreen.kt:@Composable private fun CourseGridCard</ID>
+    <ID>CyclomaticComplexMethod:DashboardScreen.kt:@Composable private fun CourseListRow</ID>
+    <ID>CyclomaticComplexMethod:DashboardScreen.kt:@Composable private fun SemesterSummary</ID>
+    <ID>CyclomaticComplexMethod:DeskIcons.kt:private fun DrawScope.drawDeskIcon</ID>
+    <ID>CyclomaticComplexMethod:HomeCards.kt:@Composable internal fun CompactPendingTasks</ID>
+    <ID>CyclomaticComplexMethod:HomeCards.kt:@Composable internal fun HomeCourseCard</ID>
+    <ID>CyclomaticComplexMethod:HomeDesktop.kt:@Composable internal fun HomeDesktop</ID>
+    <ID>CyclomaticComplexMethod:HomeDesktop.kt:@Composable internal fun PendingCard</ID>
+    <ID>CyclomaticComplexMethod:HomeDesktop.kt:@Composable private fun WeekDayCard</ID>
+    <ID>CyclomaticComplexMethod:HomeNotifications.kt:@Composable private fun NotificationsPanel</ID>
+    <ID>CyclomaticComplexMethod:HomeNotifications.kt:internal fun homeNotices: List&lt;HomeNotice></ID>
+    <ID>CyclomaticComplexMethod:HomeRoute.kt:@Composable fun HomeRoute</ID>
+    <ID>CyclomaticComplexMethod:IntranetEvaluationPanel.kt:@SuppressLint("SetJavaScriptEnabled") @Composable private fun AssistedEvaluationBrowser</ID>
+    <ID>CyclomaticComplexMethod:MainNavigationScaffold.kt:@Composable internal fun MainBottomBar</ID>
+    <ID>CyclomaticComplexMethod:MoreToolsSheet.kt:@Composable internal fun QuickAccessSheet</ID>
+    <ID>CyclomaticComplexMethod:TargetPlanning.kt:fun requiredEvidence: List&lt;Double?>?</ID>
+    <ID>CyclomaticComplexMethod:TaskDetailDesktop.kt:@Composable internal fun TaskDetailDesktop</ID>
+    <ID>CyclomaticComplexMethod:TaskDetailDesktop.kt:@Composable private fun SubmissionBody</ID>
+    <ID>EmptyFunctionBlock:ConsultantStt.kt:ConsultantSttNulo${}</ID>
+    <ID>EmptyFunctionBlock:ConsultantVoice.kt:ConsultantVoiceNula${}</ID>
+    <ID>LongMethod:App.kt:@Composable fun App</ID>
+    <ID>LongMethod:AppNavigation.kt:@Composable private fun AcademicNavigation</ID>
+    <ID>LongMethod:AveragesScreen.kt:@Composable fun AveragesScreen</ID>
+    <ID>LongMethod:AveragesScreen.kt:@Composable fun CourseTargetScreen</ID>
+    <ID>LongMethod:AveragesScreen.kt:@Composable private fun EvidenceCard</ID>
+    <ID>LongMethod:AveragesScreen.kt:@Composable private fun RepartoCard</ID>
+    <ID>LongMethod:AveragesScreen.kt:@Composable private fun ResultBand</ID>
+    <ID>LongMethod:AveragesScreen.kt:@Composable private fun SemesterGoalCard</ID>
+    <ID>LongMethod:AveragesScreen.kt:@Composable private fun TargetGoalPanel</ID>
+    <ID>LongMethod:BasadritoTextField.kt:@Composable fun BasadritoTextField</ID>
+    <ID>LongMethod:CalendarRoute.kt:@Composable fun CalendarRoute</ID>
+    <ID>LongMethod:CalendarRoute.kt:@Composable private fun CalendarDesktop</ID>
+    <ID>LongMethod:CalendarRoute.kt:@Composable private fun DesktopDayCell</ID>
+    <ID>LongMethod:CampusMapScreen.kt:@Composable internal fun CampusMapScreen</ID>
+    <ID>LongMethod:CampusMapScreen.kt:@Composable private fun CampusMapPanel</ID>
+    <ID>LongMethod:CampusMapScreen.kt:@Composable private fun NearbyPlacesCard</ID>
+    <ID>LongMethod:CampusMapScreen.kt:@Composable private fun SelectedPlaceCard</ID>
+    <ID>LongMethod:ConsultantScreen.kt:@Composable internal fun ConsultantScreen</ID>
+    <ID>LongMethod:ConsultantScreen.kt:@Composable private fun ChatView</ID>
+    <ID>LongMethod:ConsultantScreen.kt:@Composable private fun HomeView</ID>
+    <ID>LongMethod:ConsultantScreen.kt:@Composable private fun ListenView</ID>
+    <ID>LongMethod:ConsultantScreen.kt:@Composable private fun MessageBubble</ID>
+    <ID>LongMethod:ConsultantScreen.kt:private fun consultantReply: ConsultantReply</ID>
+    <ID>LongMethod:CourseCard.kt:@Composable internal fun CourseCard</ID>
+    <ID>LongMethod:CourseDetailDesktop.kt:@Composable internal fun CourseDetailDesktop</ID>
+    <ID>LongMethod:CourseDetailDesktop.kt:@Composable private fun AverageCard</ID>
+    <ID>LongMethod:CourseDetailDesktop.kt:@Composable private fun ClassroomPanel</ID>
+    <ID>LongMethod:CourseDetailDesktop.kt:@Composable private fun DeliveriesCard</ID>
+    <ID>LongMethod:CourseDetailDesktop.kt:@Composable private fun RecentNoticesCard</ID>
+    <ID>LongMethod:CourseDetailDesktop.kt:@Composable private fun VirtualClassroom</ID>
+    <ID>LongMethod:CourseDetailRoute.kt:@Composable @OptIn(ExperimentalMaterial3Api::class) internal fun CourseDetailScreen</ID>
+    <ID>LongMethod:CourseDetailRoute.kt:@Composable fun CourseDetailRoute</ID>
+    <ID>LongMethod:DashboardScreen.kt:@Composable fun DashboardScreen</ID>
+    <ID>LongMethod:DashboardScreen.kt:@Composable private fun CourseGridCard</ID>
+    <ID>LongMethod:DashboardScreen.kt:@Composable private fun CourseListRow</ID>
+    <ID>LongMethod:DashboardScreen.kt:@Composable private fun CoursesDesktop</ID>
+    <ID>LongMethod:DashboardScreen.kt:@Composable private fun SemesterSummary</ID>
+    <ID>LongMethod:DeskIcons.kt:private fun DrawScope.drawDeskIcon</ID>
+    <ID>LongMethod:FeatureHeader.kt:@Composable fun FeatureHeader</ID>
+    <ID>LongMethod:HomeCards.kt:@Composable internal fun CompactAcademicOverview</ID>
+    <ID>LongMethod:HomeCards.kt:@Composable internal fun CompactPendingTasks</ID>
+    <ID>LongMethod:HomeCards.kt:@Composable internal fun ExpandedAcademicOverview</ID>
+    <ID>LongMethod:HomeCards.kt:@Composable internal fun HomeCourseCard</ID>
+    <ID>LongMethod:HomeDesktop.kt:@Composable internal fun AttendanceCard</ID>
+    <ID>LongMethod:HomeDesktop.kt:@Composable internal fun AverageCard</ID>
+    <ID>LongMethod:HomeDesktop.kt:@Composable internal fun CreditCard</ID>
+    <ID>LongMethod:HomeDesktop.kt:@Composable internal fun FocusClassCard</ID>
+    <ID>LongMethod:HomeDesktop.kt:@Composable internal fun HomeDesktop</ID>
+    <ID>LongMethod:HomeDesktop.kt:@Composable internal fun PendingCard</ID>
+    <ID>LongMethod:HomeDesktop.kt:@Composable internal fun UnitLineChart</ID>
+    <ID>LongMethod:HomeDesktop.kt:@Composable internal fun WeekCard</ID>
+    <ID>LongMethod:HomeDesktop.kt:@Composable private fun PerformanceCard</ID>
+    <ID>LongMethod:HomeDesktop.kt:@Composable private fun WeekDayCard</ID>
+    <ID>LongMethod:HomeNotifications.kt:@Composable internal fun HomeNotifications</ID>
+    <ID>LongMethod:HomeNotifications.kt:@Composable private fun NoticeRow</ID>
+    <ID>LongMethod:HomeNotifications.kt:@Composable private fun NotificationsPanel</ID>
+    <ID>LongMethod:HomeNotifications.kt:internal fun homeNotices: List&lt;HomeNotice></ID>
+    <ID>LongMethod:HomeRoute.kt:@Composable fun HomeRoute</ID>
+    <ID>LongMethod:IntranetEvaluationPanel.kt:@Composable fun IntranetEvaluationPanel</ID>
+    <ID>LongMethod:IntranetEvaluationPanel.kt:@SuppressLint("SetJavaScriptEnabled") @Composable private fun AssistedEvaluationBrowser</ID>
+    <ID>LongMethod:IntranetEvaluationScripts.kt:internal fun evaluationAutomationScript: String</ID>
+    <ID>LongMethod:LoginScreen.kt:@Composable fun LoginScreen</ID>
+    <ID>LongMethod:LoginScreen.kt:@Composable private fun DesktopLogin</ID>
+    <ID>LongMethod:LoginScreen.kt:@Composable private fun LoginHero</ID>
+    <ID>LongMethod:MainNavigationScaffold.kt:@Composable private fun ProfilePill</ID>
+    <ID>LongMethod:MoreToolsSheet.kt:@Composable internal fun QuickAccessSheet</ID>
+    <ID>LongMethod:OnboardingScreen.kt:@Composable private fun CompactOnboarding</ID>
+    <ID>LongMethod:OnboardingScreen.kt:@Composable private fun WelcomeIllustration</ID>
+    <ID>LongMethod:OnboardingScreen.kt:@Composable private fun WideOnboarding</ID>
+    <ID>LongMethod:PersonalItemEditor.kt:@Composable fun PersonalItemEditor</ID>
+    <ID>LongMethod:PersonalItemEditor.kt:@Composable private fun ColumnScope.EditorFields</ID>
+    <ID>LongMethod:PersonalItemEditor.kt:@Composable private fun EditorPreview</ID>
+    <ID>LongMethod:SettingsScreen.kt:@Composable fun SettingsScreen</ID>
+    <ID>LongMethod:SettingsScreen.kt:@Composable private fun DataCard</ID>
+    <ID>LongMethod:SettingsScreen.kt:@Composable private fun LinkedAccountsCard</ID>
+    <ID>LongMethod:SettingsScreen.kt:@Composable private fun ProfilePanel</ID>
+    <ID>LongMethod:SettingsScreen.kt:@Composable private fun SettingsDesktop</ID>
+    <ID>LongMethod:TaskDetailDesktop.kt:@Composable internal fun TaskDetailDesktop</ID>
+    <ID>LongMethod:TaskDetailDesktop.kt:@Composable private fun SubmissionBody</ID>
+    <ID>LongMethod:ToolsScreens.kt:@Composable internal fun ToolsScreen</ID>
+    <ID>LongMethod:ToolsScreens.kt:@Composable private fun AveragesPreview</ID>
+    <ID>LongMethod:ToolsScreens.kt:@Composable private fun ShortcutsCard</ID>
+    <ID>LongMethod:ToolsScreens.kt:@Composable private fun ToolCard</ID>
+    <ID>LoopWithTooManyJumpStatements:IntranetEvaluationPanel.kt:while</ID>
+    <ID>MatchingDeclarationName:BasadritoMascot.kt:MascotMood</ID>
+    <ID>MatchingDeclarationName:Colors.kt:BasadritoColors</ID>
+    <ID>MatchingDeclarationName:DesignTokens.kt:BasadritoTokens</ID>
+    <ID>MatchingDeclarationName:DeskIcons.kt:DeskIconKind</ID>
+    <ID>MatchingDeclarationName:Glass.kt:GlassPalette</ID>
+    <ID>MatchingDeclarationName:WindowChrome.kt:WindowHitTestState</ID>
+    <ID>ReturnCount:AcademicMetrics.kt:internal fun gradeValue: Double?</ID>
+    <ID>ReturnCount:AssignmentDraftController.kt:AssignmentDraftController$fun save</ID>
+    <ID>ReturnCount:AuthViewModel.kt:AuthViewModel$fun signIn: Job?</ID>
+    <ID>ReturnCount:AveragesScreen.kt:private fun formulaText: String</ID>
+    <ID>ReturnCount:CalendarRoute.kt:private fun CalendarEvent.desktopStatus: Pair&lt;String, Color></ID>
+    <ID>ReturnCount:CourseDetailDesktop.kt:private fun epTarget: EpTarget?</ID>
+    <ID>ReturnCount:CourseDetailRoute.kt:internal fun coursePeriod: String?</ID>
+    <ID>ReturnCount:DashboardViewModel.kt:DashboardViewModel$fun loadGrades</ID>
+    <ID>ReturnCount:HomeCards.kt:internal fun courseWeek: Pair&lt;Int, Int>?</ID>
+    <ID>ReturnCount:HomeDesktop.kt:internal fun weekRangeLabel: String?</ID>
+    <ID>ReturnCount:HomeDesktop.kt:private fun classStatus: String</ID>
+    <ID>ReturnCount:HomeDesktop.kt:private fun compactCourseLabel: String</ID>
+    <ID>ReturnCount:TargetPlanning.kt:fun courseAverage: Double?</ID>
+    <ID>ReturnCount:TargetPlanning.kt:fun requiredEvidence: List&lt;Double?>?</ID>
+    <ID>ReturnCount:TargetPlanning.kt:fun requiredUnit2: UnitRequirement</ID>
+    <ID>ReturnCount:TaskDetailController.kt:TaskDetailController$fun saveDraft</ID>
+    <ID>ReturnCount:ToolsData.kt:private fun dayGap: Long</ID>
+    <ID>SwallowedException:AuthViewModel.kt:AuthViewModel$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:AssignmentDraftController.kt:AssignmentDraftController$failure: Exception</ID>
+    <ID>TooGenericExceptionCaught:AuthViewModel.kt:AuthViewModel$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:CourseDownloadCoordinator.kt:CourseDownloadCoordinator$cleanup: Exception</ID>
+    <ID>TooGenericExceptionCaught:CourseDownloadCoordinator.kt:CourseDownloadCoordinator$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:CourseFilesController.kt:CourseFilesController$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:DashboardViewModel.kt:DashboardViewModel$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:TaskDetailController.kt:TaskDetailController$failure: Exception</ID>
+    <ID>TooManyFunctions:AuthViewModel.kt:AuthViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:AveragesScreen.kt:org.basadrito.app.feature.averages.AveragesScreen.kt</ID>
+    <ID>TooManyFunctions:CalendarRoute.kt:org.basadrito.app.feature.calendar.CalendarRoute.kt</ID>
+    <ID>TooManyFunctions:ConsultantScreen.kt:org.basadrito.app.feature.tools.ConsultantScreen.kt</ID>
+    <ID>TooManyFunctions:CourseDetailDesktop.kt:org.basadrito.app.feature.dashboard.CourseDetailDesktop.kt</ID>
+    <ID>TooManyFunctions:DashboardScreen.kt:org.basadrito.app.feature.dashboard.DashboardScreen.kt</ID>
+    <ID>TooManyFunctions:DashboardViewModel.kt:DashboardViewModel : ViewModel</ID>
+    <ID>TooManyFunctions:DesktopUi.kt:org.basadrito.app.designsystem.DesktopUi.kt</ID>
+    <ID>TooManyFunctions:Glass.kt:org.basadrito.app.designsystem.Glass.kt</ID>
+    <ID>TooManyFunctions:HomeDesktop.kt:org.basadrito.app.feature.dashboard.HomeDesktop.kt</ID>
+    <ID>TooManyFunctions:MainNavigationScaffold.kt:org.basadrito.app.navigation.MainNavigationScaffold.kt</ID>
+    <ID>TooManyFunctions:PersonalItemEditor.kt:org.basadrito.app.feature.agenda.PersonalItemEditor.kt</ID>
+    <ID>TooManyFunctions:SettingsScreen.kt:org.basadrito.app.feature.settings.SettingsScreen.kt</ID>
+    <ID>TooManyFunctions:TaskDetailDesktop.kt:org.basadrito.app.feature.dashboard.TaskDetailDesktop.kt</ID>
+    <ID>TooManyFunctions:ToolsData.kt:org.basadrito.app.feature.tools.ToolsData.kt</ID>
+    <ID>TopLevelPropertyNaming:Glass.kt:private const val MeshResolutionScale = 0.28f</ID>
+    <ID>TopLevelPropertyNaming:SettingsScreen.kt:private const val AppearanceSubtitle = "Tema, color de acento e idioma"</ID>
+    <ID>TopLevelPropertyNaming:SettingsScreen.kt:private const val LanguagePending = "Por ahora la aplicación solo está disponible en español."</ID>
+    <ID>TopLevelPropertyNaming:SettingsScreen.kt:private const val PalettePending = "La paleta de acento estará disponible más adelante."</ID>
+    <ID>TopLevelPropertyNaming:SettingsScreen.kt:private const val SilentHoursPending = "El horario silencioso se aplicará cuando el sistema de notificaciones lo admita."</ID>
+  </CurrentIssues>
+</SmellBaseline>
