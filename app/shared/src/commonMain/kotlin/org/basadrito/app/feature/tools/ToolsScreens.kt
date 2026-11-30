@@ -56,6 +56,7 @@ internal fun ToolsScreen(
     onCourses: () -> Unit,
     onCalendar: () -> Unit,
     onCourse: (Int) -> Unit,
+    onBack: () -> Unit,
 ) {
     val palette = LocalGlassPalette.current
     val gradeList = grades?.getOrNull().orEmpty()
@@ -146,37 +147,15 @@ internal fun ToolsScreen(
         Spacer(Modifier.height(8.dp))
     }
     } else {
-        // Compacto: una columna, sin laterales; las tarjetas de herramientas van apiladas.
-        FeatureScreen("Más herramientas", subtitle = "Promedios, mapa, comunidades y consultor") {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Spacer(Modifier.height(70.dp))
-                Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally)
-                    .padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CompactToolCard("Promedios", "Calcula y proyecta",
-                        "Calcula tu promedio ponderado y simula notas para aprobar el semestre.",
-                        DeskIconKind.CALCULATOR, palette.accent, enabled = true, onClick = onAverages)
-                    CompactToolCard("Mapa AR", "Campus UNJBG",
-                        "Ubica aulas, laboratorios y servicios del campus. La realidad aumentada se abre desde el celular.",
-                        DeskIconKind.MAP_PIN, palette.indigo, enabled = true, onClick = onMap)
-                    CompactToolCard("Comunidades", "Grupos de interés",
-                        "Únete a grupos de interés y conversa con compañeros de tu escuela.",
-                        DeskIconKind.USERS, palette.indigo, enabled = false, onClick = {})
-                    CompactToolCard("Consultor", "Dudas UNJBG",
-                        "Resuelve tus dudas con los datos disponibles en tu cuenta.",
-                        DeskIconKind.CHAT, palette.info, enabled = true, onClick = onConsultant)
-                    ShortcutsCard(
-                        gradeCourses = gradeList.size,
-                        globalAttendance = globalAttendance,
-                        creditsFraction = credits?.fraction,
-                        todayClasses = todayClasses,
-                        scheduleAvailable = academic.snapshot.classes != null,
-                        onCourses = onCourses,
-                        onCalendar = onCalendar,
-                    )
-                    RecentsCard(recents, now, onCourse)
-                    Spacer(Modifier.height(12.dp))
-                }
-            }
+        // Compacto: diseño "05. Acceso rápido" (Figma 478:1524). La hoja es la pantalla;
+        // detrás queda el contenido atenuado y la cabecera de FeatureScreen.
+        FeatureScreen("Más herramientas", onBack = onBack, subtitle = "Acceso rápido a tus extras") {
+            QuickAccessSheet(
+                onAverages = onAverages,
+                onMap = onMap,
+                onConsultant = onConsultant,
+                onClose = onBack,
+            )
         }
     }
     }
@@ -196,48 +175,6 @@ private fun SurfaceCard(
         borderColor = palette.panelBorder,
         content = content,
     )
-}
-
-/** Tarjeta de herramienta para el layout compacto: icono, título, chip y descripción en una fila. */
-@Composable
-private fun CompactToolCard(
-    title: String,
-    chip: String,
-    description: String,
-    icon: DeskIconKind,
-    tint: Color,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val palette = LocalGlassPalette.current
-    val shape = RoundedCornerShape(20.dp)
-    Row(
-        Modifier.fillMaxWidth().clip(shape).background(palette.panel)
-            .border(BorderStroke(1.dp, palette.panelBorder), shape)
-            .then(if (enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .semantics {
-                contentDescription = if (enabled) "$title. $description" else "$title. $description Próximamente."
-            }
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) { DeskIcon(icon, Modifier.size(22.dp), tint) }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, color = palette.strong, fontSize = 14.sp, lineHeight = 18.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(chip, color = tint, fontSize = 9.sp, lineHeight = 12.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1)
-            }
-            Text(description, color = palette.faint, fontSize = 11.sp, lineHeight = 15.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        if (!enabled) Text("Próximamente", color = palette.faint, fontSize = 9.sp, maxLines = 1)
-    }
 }
 
 @Composable

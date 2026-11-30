@@ -209,7 +209,8 @@ private fun AcademicNavigation(access: PortalAccess, authState: AuthUiState, cre
                         onConsultant = { navigator.open(AppDestination.Consultant) },
                         onCourses = { navigator.select(MainSection.COURSES) },
                         onCalendar = { navigator.select(MainSection.CALENDAR) },
-                        onCourse = navigator::openCourse)
+                        onCourse = navigator::openCourse,
+                        onBack = navigator::back)
                 }
                 entry<AppDestination.Averages> {
                     val grades by notificationModel.grades.collectAsStateWithLifecycle()
