@@ -80,6 +80,7 @@ ktor-serverCallLogging = { module = "io.ktor:ktor-server-call-logging", version.
 ktor-serverTestHost = { module = "io.ktor:ktor-server-test-host-jvm", version.ref = "ktor" }
 wrappers-browser = { module = "org.jetbrains.kotlin-wrappers:kotlin-browser", version.ref = "kotlin-wrappers" }
 sceneview-compose = { module = "io.github.sceneview:sceneview-compose", version.ref = "sceneview" }
+hotswan-runtime = { module = "com.github.skydoves.compose.hotswan:interpreter-runtime-core", version.ref = "hotswan" }
 
 # -- Multiplatform
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
