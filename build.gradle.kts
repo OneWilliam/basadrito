@@ -1,4 +1,5 @@
 import com.diffplug.gradle.spotless.SpotlessExtension
+import org.gradle.api.tasks.testing.Test
 
 plugins {
     // this is necessary to avoid the plugins to be loaded multiple times
@@ -48,4 +49,10 @@ subprojects {
     extensions.configure<SpotlessExtension> { formatoKotlin() }
     // `check` pasa a incluir el formato sin quitar ninguna dependencia previa.
     tasks.matching { it.name == "check" }.configureEach { dependsOn("spotlessCheck") }
+    // Tercer consumidor de memoria: los tests corren en su propio proceso y no
+    // heredaban límite (el pico real es Gradle + Kotlin + tests).
+    tasks.withType<Test>().configureEach {
+        maxHeapSize = "768m"
+        maxParallelForks = 1
+    }
 }
