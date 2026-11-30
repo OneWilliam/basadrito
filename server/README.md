@@ -1,0 +1,151 @@
+# Servidor MCP académico
+
+Servidor [MCP](https://modelcontextprotocol.io) de escritorio que expone, en **solo lectura**, los datos
+académicos que Basadrito ya sincronizó en su base local. Habla **stdio** únicamente: no abre puertos,
+no expone red y no consulta Intranet ni Moodle.
+
+| Pieza | Ubicación |
+|---|---|
+| Entry point | `server/src/main/kotlin/org/basadrito/app/mcp/StdioMain.kt` (`org.basadrito.app.mcp.StdioMainKt`) |
+| Registro de herramientas | `server/src/main/kotlin/org/basadrito/app/mcp/McpTools.kt` |
+| Acceso a datos | `server/src/main/kotlin/org/basadrito/app/mcp/LocalAcademicStore.kt` |
+| Dependencia | `io.modelcontextprotocol.sdk:mcp` 2.2.0 (`gradle/libs.versions.toml`, alias `mcp-sdk`) |
+
+El servidor Ktor existente (`org.basadrito.app.ApplicationKt`) no cambia: el MCP es otro entry point
+del mismo módulo `:server`.
+
+```
+# herramientas: promedio, proxima_clase, tareas_pendientes, asistencia, creditos, fecha_calendario
+```
+
+## Separación transporte / herramientas
+
+`McpTools` construye la lista de `SyncToolSpecification` (nombre, título, descripción, JSON Schema de
+entrada y handler). No conoce stdio. `StdioMain` solo crea el transporte y monta ese registro:
+
+```kotlin
+McpServer.sync(transport)
+    .serverInfo(McpTools.SERVER_NAME, McpTools.SERVER_VERSION)
+    .tools(McpTools(store).specifications())
+    .build()
+```
+
+Montar las mismas herramientas sobre otro transporte (por ejemplo Streamable HTTP) no exige tocar
+`McpTools`.
+
+## Herramientas
+
+Todas devuelven JSON estructurado en `content[0].text` y en `structuredContent`. Cuando una fuente no
+está sincronizada responden `isError = true` con `{"error":{"codigo","mensaje"}}`; nunca inventan datos.
+
+| Herramienta | Entrada (JSON Schema) | Salida principal |
+|---|---|---|
+| `promedio` | `{"type":"object","properties":{},"additionalProperties":false}` | Error controlado: las calificaciones no se guardan en local (ver limitaciones). |
+| `proxima_clase` | `{"type":"object","properties":{},"additionalProperties":false}` | `clase`: curso, aula, día, fecha, horaInicio/horaFin, minutosParaInicio; `clase: null` si no hay más clases. |
+| `tareas_pendientes` | `limite`: entero 1..100 (por defecto 20) | `totalPendientes`, `tareasSinConfirmar`, `estadoParcial`, `tareas[]` (id, nombre, curso, estado, venceEn, venceFecha). |
+| `asistencia` | `{"type":"object","properties":{},"additionalProperties":false}` | `porcentajeGlobal`, `clasesAsistidas`, `clasesDictadas`, `cursos[]` con porcentaje por curso. |
+| `creditos` | `{"type":"object","properties":{},"additionalProperties":false}` | `aprobados`, `total`, `faltantes`, `porcentaje`. |
+| `fecha_calendario` | `fecha`: cadena `AAAA-MM-DD` (opcional; por defecto hoy) | `fecha`, `eventos[]` (clase, entrega, tarea/evento/examen propios) y `fuentes` con qué está descargado. |
+
+Las fechas civiles y las horas usan la zona institucional UTC-05, igual que el resto de la app. Las
+marcas `actualizadoEn` son instantes UTC en ISO-8601.
+
+## Cómo se lanza
+
+Requiere el mismo JDK 25 que el resto del proyecto.
+
+```powershell
+$env:JAVA_HOME="D:\DevData\Gradle\jdks\jetbrains_s_r_o_-25-amd64-windows.2"
+.\gradlew.bat -p D:\Library\Kotlin\basadrito --no-daemon --quiet --console=plain :server:runMcpStdio
+```
+
+`--quiet` y `--no-daemon` importan: stdout pertenece al protocolo JSON-RPC y Gradle no debe escribir
+ahí. Los logs del SDK van a stderr (`src/main/resources/logback-mcp.xml`). El proceso termina cuando
+el cliente cierra stdin.
+
+La primera ejecución compila; si el cliente corta por timeout, ejecuta antes
+`.\gradlew.bat :server:classes` para dejar el build en caché.
+
+### OpenCode (`opencode.json`)
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "basadrito-academico": {
+        "type": "local",
+        "command": [
+          "cmd", "/c",
+          "D:\\Library\\Kotlin\\basadrito\\gradlew.bat",
+          "-p", "D:\\Library\\Kotlin\\basadrito",
+          "--no-daemon", "--quiet", "--console=plain", ":server:runMcpStdio"
+        ],
+        "enabled": true
+      }
+    }
+  }
+}
+```
+
+### Claude Desktop (`claude_desktop_config.json`)
+
+```json
+{
+  "mcpServers": {
+    "basadrito-academico": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "D:\\Library\\Kotlin\\basadrito\\gradlew.bat",
+        "-p", "D:\\Library\\Kotlin\\basadrito",
+        "--no-daemon", "--quiet", "--console=plain", ":server:runMcpStdio"
+      ]
+    }
+  }
+}
+```
+
+En Linux/macOS se usa el `gradlew` del repo con los mismos argumentos, sin `cmd /c`.
+
+## De dónde salen los datos
+
+- Base Room de escritorio: `%LOCALAPPDATA%\Basadrito\academic-cache.db`.
+- Se puede apuntar otra copia con la variable de entorno `BASADRITO_DB_PATH`.
+- Se reutilizan los adaptadores de `:core:database` (`RoomAcademicCache`, `RoomCourseCache`,
+  `RoomAgendaCache`) y los modelos de `:core:domain`: no hay SQL nuevo.
+- La única agregación propia de este módulo es el porcentaje global de asistencia
+  (asistidas sobre dictadas, con la misma regla de la app), calculado sobre campos de dominio ya
+  validados.
+- Si el archivo de la base no existe, no se crea uno vacío: las herramientas responden
+  `sin_datos_locales`.
+- Sin sesión web no hay "cuenta activa": se usa la cuenta local con la instantánea más reciente. Es una
+  regla nueva y acotada de este módulo; no se exponen códigos universitarios ni se acepta un ID de
+  cuenta por parámetro.
+
+## Limitaciones de datos
+
+1. **`promedio` no puede responder con datos locales.** El esquema Room (versión 8) guarda créditos,
+   horario, asistencia, docentes, tareas y agenda, pero **no** las calificaciones: `courseGrades()`
+   las pide en línea a Intranet y no las persiste. La herramienta devuelve un error controlado
+   (`calificaciones_no_persistidas`) en lugar de fabricar un promedio. Para cerrarlo haría falta una
+   tabla de notas por período y que el repositorio académico las guarde al consultar Promedios.
+2. **Horario mensual:** `fecha_calendario` lee el mes descargado por Calendario. Si ese mes nunca se
+   abrió en la app, la respuesta lo advierte (`fuentes.horarioDescargado = false`) y sigue devolviendo
+   entregas y agenda propia.
+3. **Tareas:** se descartan las de estado desconocido como "pendientes" y se informan en
+   `tareasSinConfirmar`, respetando la regla de la app.
+4. La base debe corresponder al esquema que compiló este módulo (v8). Una app más nueva exige recompilar.
+5. **Concurrencia:** Room KMP no expone apertura en solo lectura, así que la conexión es de escritura
+   aunque este proceso solo ejecute SELECT. No se ha probado leyendo mientras la app escribe una
+   sincronización; si SQLite responde bloqueado, la herramienta devuelve `almacenamiento_local`.
+
+## Qué faltaría para la variante HTTP (no implementada)
+
+No hay HTTP hoy: ni puerto, ni endpoints. Para montar este mismo registro sobre Streamable HTTP haría falta:
+
+- un `McpServerTransportProvider` HTTP (servlet o Reactor) con `McpServer.sync(...)` igual que stdio;
+- **autenticación por sesión**: los datos son académicos de un estudiante, así que no se pueden exponer
+  sin credenciales (token por sesión u OAuth), además de validar `Origin`, limitar tasa y auditar accesos;
+- por defecto, escuchar solo en `127.0.0.1`; para acceso remoto, TLS y una política de sesión explícita.
+
+Sin ese trabajo, este servidor debe quedarse en stdio.
