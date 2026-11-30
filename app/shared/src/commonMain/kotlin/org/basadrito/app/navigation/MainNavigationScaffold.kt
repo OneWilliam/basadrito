@@ -525,7 +525,10 @@ internal fun MainBottomBar(
 
 /** Los destinos internos pertenecen a la sección de su entrada; se comparte entre riel y barra inferior. */
 internal fun MainSection.isSelectedIn(selected: AppDestination): Boolean = when (this) {
-    MainSection.COURSES -> selected is AppDestination.CourseDetail || selected is AppDestination.CourseTarget
+    // La sección Cursos abarca el listado y sus pantallas hijas; antes solo
+    // contemplaba las hijas, así que en el listado no se marcaba nada.
+    MainSection.COURSES -> selected == AppDestination.Courses ||
+        selected is AppDestination.CourseDetail || selected is AppDestination.CourseTarget
     MainSection.TOOLS -> selected in setOf(
         AppDestination.Tools, AppDestination.Averages, AppDestination.CampusMap, AppDestination.Consultant,
     )
