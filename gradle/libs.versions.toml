@@ -32,6 +32,10 @@ flocon = "1.10.0"
 log4k = "2.5.0"
 mcp = "2.2.0"
 
+# -- Formato
+spotless = "8.12.0"
+ktfmt = "0.64"
+
 [libraries]
 log4k = { module = "io.github.smyrgeorge:log4k", version.ref = "log4k" }
 flocon = { module = "io.github.openflocon:flocon", version.ref = "flocon" }
@@ -105,4 +109,5 @@ hotswanCompiler = { id = "com.github.skydoves.compose.hotswan.compiler", version
 kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 ktor = { id = "io.ktor.plugin", version.ref = "ktor" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
