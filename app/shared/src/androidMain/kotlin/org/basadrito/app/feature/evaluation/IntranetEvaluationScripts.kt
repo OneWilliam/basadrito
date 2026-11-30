@@ -5,7 +5,8 @@ import org.json.JSONObject
 internal fun evaluationFillScript(rating: Int, comment: String): String {
     require(rating in 1..5)
     require(comment.isNotBlank() && comment.length <= 500)
-    val commentLiteral = JSONObject.quote(comment).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    val commentLiteral =
+        JSONObject.quote(comment).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     return """
         (() => {
           if (location.origin !== 'https://intranet.unjbg.edu.pe' ||
@@ -38,7 +39,8 @@ internal fun evaluationFillScript(rating: Int, comment: String): String {
           }
           return filled;
         })();
-    """.trimIndent()
+    """
+        .trimIndent()
 }
 
 internal fun evaluationAutomationScript(
@@ -133,5 +135,6 @@ internal fun evaluationAutomationScript(
           }
           return result('STOP', 'page');
         })();
-    """.trimIndent()
+    """
+        .trimIndent()
 }

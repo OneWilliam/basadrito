@@ -18,9 +18,11 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SessionRecoveryScreen(state: AuthUiState, onRetry: () -> Unit, onSignIn: () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        ) {
             if (state.isLoading) {
                 CircularProgressIndicator()
                 Text("Recuperando acceso…")

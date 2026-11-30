@@ -1,9 +1,5 @@
 package org.basadrito.app
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import org.basadrito.app.feature.tools.ConsultantVoice
-import org.basadrito.app.feature.tools.FaseVoz
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
@@ -12,22 +8,28 @@ import java.nio.file.StandardCopyOption
 import java.util.concurrent.atomic.AtomicReference
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.Clip
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.basadrito.app.feature.tools.ConsultantVoice
+import org.basadrito.app.feature.tools.FaseVoz
 
 /**
- * Voz del consultor en escritorio con piper: TTS neuronal 100 % local.
- * La primera vez que se pide, descarga el binario de piper para Windows y una
- * voz española de baja latencia (~90 MB en total) hacia el perfil del usuario;
- * de ahí en adelante no hay red. Hablar genera un WAV temporal y lo reproduce
- * con javax.sound; detener mata el proceso y el clip.
+ * Voz del consultor en escritorio con piper: TTS neuronal 100 % local. La primera vez que se pide,
+ * descarga el binario de piper para Windows y una voz española de baja latencia (~90 MB en total)
+ * hacia el perfil del usuario; de ahí en adelante no hay red. Hablar genera un WAV temporal y lo
+ * reproduce con javax.sound; detener mata el proceso y el clip.
  */
 class DesktopPiperVoice : ConsultantVoice {
     // El orden importa: raiz debe existir antes de que _fase evalue archivosListos().
-    private val raiz: File = File(
-        System.getenv("APPDATA") ?: System.getProperty("user.home"),
-        if (System.getenv("APPDATA") != null) "basadrito${File.separator}voz" else ".basadrito${File.separator}voz",
-    )
+    private val raiz: File =
+        File(
+            System.getenv("APPDATA") ?: System.getProperty("user.home"),
+            if (System.getenv("APPDATA") != null) "basadrito${File.separator}voz"
+            else ".basadrito${File.separator}voz",
+        )
 
-    private val _fase = MutableStateFlow(if (archivosListos()) FaseVoz.Lista else FaseVoz.NoDescargado)
+    private val _fase =
+        MutableStateFlow(if (archivosListos()) FaseVoz.Lista else FaseVoz.NoDescargado)
     override val fase: StateFlow<FaseVoz> = _fase
 
     private val _progreso = MutableStateFlow<Float?>(null)
@@ -39,8 +41,11 @@ class DesktopPiperVoice : ConsultantVoice {
     private val bytesTotales = java.util.concurrent.atomic.AtomicLong(0)
 
     private fun archivosListos(): Boolean = binario().isFile && modelo().isFile && config().isFile
+
     private fun binario() = File(raiz, "piper${File.separator}piper.exe")
+
     private fun modelo() = File(raiz, VOZ)
+
     private fun config() = File(raiz, "$VOZ.json")
 
     override fun preparar() {
@@ -52,15 +57,19 @@ class DesktopPiperVoice : ConsultantVoice {
         }
         if (_fase.value != FaseVoz.NoDescargado) return
         _fase.value = FaseVoz.Descargando
-        Thread({
-            try {
-                descargarTodo()
-                _fase.value = FaseVoz.Lista
-            } catch (error: Exception) {
-                println("voz desktop: descarga falló — ${error.message}")
-                _fase.value = FaseVoz.NoDescargado
-            }
-        }, "consultor-voz-descarga").start()
+        Thread(
+                {
+                    try {
+                        descargarTodo()
+                        _fase.value = FaseVoz.Lista
+                    } catch (error: Exception) {
+                        println("voz desktop: descarga falló — ${error.message}")
+                        _fase.value = FaseVoz.NoDescargado
+                    }
+                },
+                "consultor-voz-descarga",
+            )
+            .start()
     }
 
     private fun descargarTodo() {
@@ -136,38 +145,51 @@ class DesktopPiperVoice : ConsultantVoice {
     override fun hablar(texto: String) {
         if (_fase.value != FaseVoz.Lista || texto.isBlank()) return
         detener()
-        Thread({
-            try {
-                val wav = File.createTempFile("consultor", ".wav")
-                // El log de piper a un archivo: así el stream fusionado no llena el
-                // buffer de la tubería (el proceso se colgaría) y queda evidencia si falla.
-                val log = File.createTempFile("consultor-piper", ".log")
-                val procesoLocal = ProcessBuilder(
-                    binario().absolutePath,
-                    "--model", modelo().absolutePath,
-                    "--config", config().absolutePath,
-                    "--output_file", wav.absolutePath,
-                ).directory(binario().parentFile)
-                    .apply {
-                        redirectErrorStream(true)
-                        redirectOutput(log)
+        Thread(
+                {
+                    try {
+                        val wav = File.createTempFile("consultor", ".wav")
+                        // El log de piper a un archivo: así el stream fusionado no llena el
+                        // buffer de la tubería (el proceso se colgaría) y queda evidencia si falla.
+                        val log = File.createTempFile("consultor-piper", ".log")
+                        val procesoLocal =
+                            ProcessBuilder(
+                                    binario().absolutePath,
+                                    "--model",
+                                    modelo().absolutePath,
+                                    "--config",
+                                    config().absolutePath,
+                                    "--output_file",
+                                    wav.absolutePath,
+                                )
+                                .directory(binario().parentFile)
+                                .apply {
+                                    redirectErrorStream(true)
+                                    redirectOutput(log)
+                                }
+                                .start()
+                        proceso.set(procesoLocal)
+                        procesoLocal.outputStream.use { salida ->
+                            salida.write(texto.toByteArray(Charsets.UTF_8))
+                        }
+                        val codigo = procesoLocal.waitFor()
+                        proceso.set(null)
+                        if (codigo != 0 || wav.length() == 0L) {
+                            println(
+                                "voz desktop: piper falló (código $codigo, ${wav.length()} bytes) — ${log.readText().take(600)}"
+                            )
+                        } else {
+                            reproducir(wav)
+                        }
+                        wav.delete()
+                        log.delete()
+                    } catch (error: Exception) {
+                        println("voz desktop: habla falló — ${error.message}")
                     }
-                    .start()
-                proceso.set(procesoLocal)
-                procesoLocal.outputStream.use { salida -> salida.write(texto.toByteArray(Charsets.UTF_8)) }
-                val codigo = procesoLocal.waitFor()
-                proceso.set(null)
-                if (codigo != 0 || wav.length() == 0L) {
-                    println("voz desktop: piper falló (código $codigo, ${wav.length()} bytes) — ${log.readText().take(600)}")
-                } else {
-                    reproducir(wav)
-                }
-                wav.delete()
-                log.delete()
-            } catch (error: Exception) {
-                println("voz desktop: habla falló — ${error.message}")
-            }
-        }, "consultor-voz-habla").start()
+                },
+                "consultor-voz-habla",
+            )
+            .start()
     }
 
     private fun reproducir(wav: File) {

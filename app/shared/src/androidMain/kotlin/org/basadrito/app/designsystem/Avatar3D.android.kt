@@ -25,39 +25,43 @@ import io.github.sceneview.compose.SceneViewer
 import io.github.sceneview.compose.rememberCameraState
 
 /**
- * Avatar 3D con cámara isométrica 3/4 (azimut -30°, elevación 18°), luz de estudio
- * por defecto y una flotación suave. El GLB ya trae los materiales PBR por nodo.
+ * Avatar 3D con cámara isométrica 3/4 (azimut -30°, elevación 18°), luz de estudio por defecto y
+ * una flotación suave. El GLB ya trae los materiales PBR por nodo.
  */
 @Composable
 actual fun BasadritoAvatar3D(modifier: Modifier) {
     val float = rememberInfiniteTransition(label = "avatar-float")
-    val bob by float.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "avatar-bob",
-    )
-    val camera = rememberCameraState(
-        target = Float3(0f, -0.05f, 0f),
-        distance = 3.5f,
-        azimuth = -30f,
-        elevation = 18f,
-    )
+    val bob by
+        float.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec =
+                infiniteRepeatable(
+                    animation = tween(2400, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse,
+                ),
+            label = "avatar-bob",
+        )
+    val camera =
+        rememberCameraState(
+            target = Float3(0f, -0.05f, 0f),
+            distance = 3.5f,
+            azimuth = -30f,
+            elevation = 18f,
+        )
     var loadFailed by remember { mutableStateOf(false) }
     Box(modifier, contentAlignment = Alignment.Center) {
         SceneViewer(
             model = ModelSource.Asset("basadrito_avatar.glb"),
             modifier = Modifier.fillMaxSize().offset(y = (bob * 6f).dp),
             camera = camera,
-            lighting = Lighting(
-                direction = Float3(0.4f, -0.8f, 0.5f),
-                intensity = 6_000f,
-                ambientIntensity = 0.5f,
-                castShadows = true,
-            ),
+            lighting =
+                Lighting(
+                    direction = Float3(0.4f, -0.8f, 0.5f),
+                    intensity = 6_000f,
+                    ambientIntensity = 0.5f,
+                    castShadows = true,
+                ),
             // HDRI de estudio azul, equivalente al «blue photo studio» que usa la
             // escena original en Spline. Con showSkybox = false ilumina y da reflejos
             // (sin IBL los materiales metálicos, casi negros, se ven planos) pero no

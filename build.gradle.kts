@@ -40,6 +40,7 @@ val formatoKotlin: SpotlessExtension.() -> Unit = {
 }
 
 spotless.apply(formatoKotlin)
+
 tasks.matching { it.name == "check" }.configureEach { dependsOn("spotlessCheck") }
 
 subprojects {

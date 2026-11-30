@@ -25,17 +25,21 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import kotlinx.coroutines.delay
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 /** Estados de ánimo de la mascota; cada pantalla elige según lo que esté haciendo el consultor. */
-enum class MascotMood { Idle, Thinking, Listening, Happy }
+enum class MascotMood {
+    Idle,
+    Thinking,
+    Listening,
+    Happy,
+}
 
 /**
- * Mascota de Basadrito: bolita clara con ojos y birrete rojo, dibujada con
- * primitivas nativas como DarkBrandMark. Los colores son parámetros con el
- * default de marca; las pantallas no fijan hex, pero un tema puede variarlos.
- * La caja de dibujo es 100 × 100 y todo se expresa en esas unidades.
+ * Mascota de Basadrito: bolita clara con ojos y birrete rojo, dibujada con primitivas nativas como
+ * DarkBrandMark. Los colores son parámetros con el default de marca; las pantallas no fijan hex,
+ * pero un tema puede variarlos. La caja de dibujo es 100 × 100 y todo se expresa en esas unidades.
  */
 @Composable
 fun BasadritoMascot(
@@ -47,29 +51,39 @@ fun BasadritoMascot(
     highlight: Color = Color.White,
 ) {
     // Flotación continua: la amplitud y la velocidad cambian con el estado.
-    val floatSpec = when (mood) {
-        MascotMood.Idle -> 1.6f to 3200
-        MascotMood.Thinking -> 1.0f to 4200
-        MascotMood.Listening -> 2.2f to 2200
-        MascotMood.Happy -> 2.8f to 1500
-    }
+    val floatSpec =
+        when (mood) {
+            MascotMood.Idle -> 1.6f to 3200
+            MascotMood.Thinking -> 1.0f to 4200
+            MascotMood.Listening -> 2.2f to 2200
+            MascotMood.Happy -> 2.8f to 1500
+        }
     val transition = rememberInfiniteTransition(label = "mascota-flotar")
-    val wave by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * kotlin.math.PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = floatSpec.second, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "mascota-onda",
-    )
+    val wave by
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * kotlin.math.PI).toFloat(),
+            animationSpec =
+                infiniteRepeatable(
+                    animation = tween(durationMillis = floatSpec.second, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart,
+                ),
+            label = "mascota-onda",
+        )
     // Latido para escuchar y salto para contento; en reposo queda en 1.
-    val beat by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = if (mood == MascotMood.Listening) 1.025f else if (mood == MascotMood.Happy) 1.04f else 1f,
-        animationSpec = infiniteRepeatable(tween(if (mood == MascotMood.Happy) 700 else 1200), RepeatMode.Reverse),
-        label = "mascota-latido",
-    )
+    val beat by
+        transition.animateFloat(
+            initialValue = 1f,
+            targetValue =
+                if (mood == MascotMood.Listening) 1.025f
+                else if (mood == MascotMood.Happy) 1.04f else 1f,
+            animationSpec =
+                infiniteRepeatable(
+                    tween(if (mood == MascotMood.Happy) 700 else 1200),
+                    RepeatMode.Reverse,
+                ),
+            label = "mascota-latido",
+        )
     // Parpadeo: ciclo disparado por tiempo, no por estado.
     val blink = remember { Animatable(1f) }
     var blinkTarget by remember { mutableStateOf(1f) }
@@ -87,7 +101,9 @@ fun BasadritoMascot(
     Canvas(modifier) {
         scale(size.width / 100f, size.height / 100f, pivot = Offset.Zero) {
             translate(0f, sin(wave) * floatSpec.first) {
-                scale(beat, pivot = Offset(44f, 60f)) { drawMascotBody(mood, body, eye, tassel, highlight, blink.value, wave) }
+                scale(beat, pivot = Offset(44f, 60f)) {
+                    drawMascotBody(mood, body, eye, tassel, highlight, blink.value, wave)
+                }
             }
         }
     }
@@ -111,10 +127,24 @@ private fun DrawScope.drawMascotBody(
     when (mood) {
         MascotMood.Happy -> {
             val arc = Size(9f, 7f)
-            drawArc(eye, 180f, 180f, useCenter = false, topLeft = Offset(26f, eyeY), size = arc,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(2.6f, cap = StrokeCap.Round))
-            drawArc(eye, 180f, 180f, useCenter = false, topLeft = Offset(43f, eyeY), size = arc,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(2.6f, cap = StrokeCap.Round))
+            drawArc(
+                eye,
+                180f,
+                180f,
+                useCenter = false,
+                topLeft = Offset(26f, eyeY),
+                size = arc,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(2.6f, cap = StrokeCap.Round),
+            )
+            drawArc(
+                eye,
+                180f,
+                180f,
+                useCenter = false,
+                topLeft = Offset(43f, eyeY),
+                size = arc,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(2.6f, cap = StrokeCap.Round),
+            )
         }
         else -> {
             val ry = 7.5f * blinkScale
@@ -124,7 +154,10 @@ private fun DrawScope.drawMascotBody(
     }
 
     // Birrete: placa romboidal con el degradado angular de la marca, más borla.
-    rotate(degrees = 42f + (if (mood == MascotMood.Thinking) sin(wave) * 2.5f else 0f), pivot = Offset(63f, 22f)) {
+    rotate(
+        degrees = 42f + (if (mood == MascotMood.Thinking) sin(wave) * 2.5f else 0f),
+        pivot = Offset(63f, 22f),
+    ) {
         drawRoundRect(
             Brush.sweepGradient(
                 0f to Color(0xFF0A0A0B),

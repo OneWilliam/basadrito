@@ -10,17 +10,18 @@ import kotlin.system.exitProcess
 import tools.jackson.databind.json.JsonMapper
 
 /**
- * Entry point del servidor MCP por stdio: JSON-RPC por stdin/stdout, sin puerto ni
- * exposición de red. El registro de herramientas vive en [McpTools] y no depende
- * de este transporte; aquí solo se monta sobre [StdioServerTransportProvider].
+ * Entry point del servidor MCP por stdio: JSON-RPC por stdin/stdout, sin puerto ni exposición de
+ * red. El registro de herramientas vive en [McpTools] y no depende de este transporte; aquí solo se
+ * monta sobre [StdioServerTransportProvider].
  */
 fun main() {
     val closed = CountDownLatch(1)
-    val transport = StdioServerTransportProvider(
-        JacksonMcpJsonMapper(JsonMapper.builder().build()),
-        EofInputStream(System.`in`, closed),
-        System.out,
-    )
+    val transport =
+        StdioServerTransportProvider(
+            JacksonMcpJsonMapper(JsonMapper.builder().build()),
+            EofInputStream(System.`in`, closed),
+            System.out,
+        )
     val store = AcademicLocalStore.open()
     try {
         McpServer.sync(transport)
@@ -44,7 +45,8 @@ fun main() {
 private const val SHUTDOWN_GRACE_MILLIS = 150L
 
 /** Delata el cierre de la entrada estándar, que es la señal de fin de sesión MCP. */
-private class EofInputStream(private val source: InputStream, private val closed: CountDownLatch) : InputStream() {
+private class EofInputStream(private val source: InputStream, private val closed: CountDownLatch) :
+    InputStream() {
     override fun read(): Int = source.read().also { if (it == -1) closed.countDown() }
 
     override fun read(bytes: ByteArray, offset: Int, length: Int): Int =

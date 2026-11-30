@@ -41,8 +41,7 @@ import kotlin.math.PI
 import kotlin.math.roundToInt
 
 /**
- * Roles de la home de escritorio.
- * Las pantallas consumen roles, nunca los hex directos del archivo.
+ * Roles de la home de escritorio. Las pantallas consumen roles, nunca los hex directos del archivo.
  */
 data class GlassPalette(
     val base: Color,
@@ -76,76 +75,81 @@ data class GlassPalette(
 )
 
 /**
- * Tokens de Figma «Basadrito — Diseño del producto» (nodo 1064:2420, tema oscuro).
- * fondo #060b14 · tarjeta #10111a→#090a13 · borde #28364a · acento #6d4aff.
+ * Tokens de Figma «Basadrito — Diseño del producto» (nodo 1064:2420, tema oscuro). fondo #060b14 ·
+ * tarjeta #10111a→#090a13 · borde #28364a · acento #6d4aff.
  */
-val DarkGlass = GlassPalette(
-    base = Color(0xFF05060F),
-    panel = Color(0xFF10111A),
-    panelBorder = Color(0xFF28364A),
-    pill = Color(0xFF10111A),
-    card = Color(0xFF10111A),
-    cardBorder = Color(0xFF2B2D3A),
-    strong = Color(0xFFF7F9FC),
-    muted = Color(0xFF9AA9BF),
-    faint = Color(0xFF6C7A92),
-    accent = Color(0xFF6D4AFF),
-    accentSoft = Color(0xFF201B38),
-    info = Color(0xFFB8A5FF),
-    indigo = Color(0xFF5537D9),
-    track = Color(0xFF28364A),
-    warning = Color(0xFFFF6B5E),
-    warningSoft = Color(0xFFFF6B5E).copy(alpha = 0.18f),
-    meshWarm = Color(0xFF2A1B4D),
-    meshRed = Color(0xFF1B2340),
-    meshDeep = Color(0xFF05060F),
-    onAccent = Color.White,
-    glow = Color(0xFF7254B7).copy(alpha = 0.25f),
-    cardTop = Color(0xFF10111A),
-    cardBottom = Color(0xFF090A13),
-    cardBorderTop = Color(0xFF2B2D3A),
-    cardBorderBottom = Color(0xFF171923),
-    pillTop = Color(0xFF10111A),
-    pillBottom = Color(0xFF090A13),
-)
+val DarkGlass =
+    GlassPalette(
+        base = Color(0xFF05060F),
+        panel = Color(0xFF10111A),
+        panelBorder = Color(0xFF28364A),
+        pill = Color(0xFF10111A),
+        card = Color(0xFF10111A),
+        cardBorder = Color(0xFF2B2D3A),
+        strong = Color(0xFFF7F9FC),
+        muted = Color(0xFF9AA9BF),
+        faint = Color(0xFF6C7A92),
+        accent = Color(0xFF6D4AFF),
+        accentSoft = Color(0xFF201B38),
+        info = Color(0xFFB8A5FF),
+        indigo = Color(0xFF5537D9),
+        track = Color(0xFF28364A),
+        warning = Color(0xFFFF6B5E),
+        warningSoft = Color(0xFFFF6B5E).copy(alpha = 0.18f),
+        meshWarm = Color(0xFF2A1B4D),
+        meshRed = Color(0xFF1B2340),
+        meshDeep = Color(0xFF05060F),
+        onAccent = Color.White,
+        glow = Color(0xFF7254B7).copy(alpha = 0.25f),
+        cardTop = Color(0xFF10111A),
+        cardBottom = Color(0xFF090A13),
+        cardBorderTop = Color(0xFF2B2D3A),
+        cardBorderBottom = Color(0xFF171923),
+        pillTop = Color(0xFF10111A),
+        pillBottom = Color(0xFF090A13),
+    )
 
 /** Mismos tokens en claro (nodo 932:2453): fondo #f7f9fc · tarjeta #ffffff · acento #6d4aff. */
-val LightGlass = GlassPalette(
-    base = Color(0xFFF7F9FC),
-    panel = Color(0xFFFFFFFF),
-    panelBorder = Color(0xFFE0E0E4),
-    pill = Color(0xFFFFFFFF),
-    card = Color(0xFFFFFFFF),
-    cardBorder = Color(0xFFE8ECF2),
-    strong = Color(0xFF111827),
-    muted = Color(0xFF667085),
-    faint = Color(0xFF8A94A6),
-    accent = Color(0xFF6D4AFF),
-    accentSoft = Color(0xFFE9E5FF),
-    info = Color(0xFF5537D9),
-    indigo = Color(0xFF5537D9),
-    track = Color(0xFFE3E3E0),
-    warning = Color(0xFFFF6B5E),
-    warningSoft = Color(0xFFFF6B5E).copy(alpha = 0.12f),
-    meshWarm = Color(0xFFE9E5FF),
-    meshRed = Color(0xFFF2ECFF),
-    meshDeep = Color(0xFFEAF0FA),
-    onAccent = Color.White,
-    glow = Color(0xFF6D4AFF).copy(alpha = 0.10f),
-    cardTop = Color(0xFFFFFFFF),
-    cardBottom = Color(0xFFF7F9FC),
-    cardBorderTop = Color(0xFFE0E0E4),
-    cardBorderBottom = Color(0xFFE8ECF2),
-    pillTop = Color(0xFFFFFFFF),
-    pillBottom = Color(0xFFF7F9FC),
-)
+val LightGlass =
+    GlassPalette(
+        base = Color(0xFFF7F9FC),
+        panel = Color(0xFFFFFFFF),
+        panelBorder = Color(0xFFE0E0E4),
+        pill = Color(0xFFFFFFFF),
+        card = Color(0xFFFFFFFF),
+        cardBorder = Color(0xFFE8ECF2),
+        strong = Color(0xFF111827),
+        muted = Color(0xFF667085),
+        faint = Color(0xFF8A94A6),
+        accent = Color(0xFF6D4AFF),
+        accentSoft = Color(0xFFE9E5FF),
+        info = Color(0xFF5537D9),
+        indigo = Color(0xFF5537D9),
+        track = Color(0xFFE3E3E0),
+        warning = Color(0xFFFF6B5E),
+        warningSoft = Color(0xFFFF6B5E).copy(alpha = 0.12f),
+        meshWarm = Color(0xFFE9E5FF),
+        meshRed = Color(0xFFF2ECFF),
+        meshDeep = Color(0xFFEAF0FA),
+        onAccent = Color.White,
+        glow = Color(0xFF6D4AFF).copy(alpha = 0.10f),
+        cardTop = Color(0xFFFFFFFF),
+        cardBottom = Color(0xFFF7F9FC),
+        cardBorderTop = Color(0xFFE0E0E4),
+        cardBorderBottom = Color(0xFFE8ECF2),
+        pillTop = Color(0xFFFFFFFF),
+        pillBottom = Color(0xFFF7F9FC),
+    )
 
 val LocalGlassPalette = staticCompositionLocalOf { DarkGlass }
 
 /** Alto de la franja de botones nativos. La UI entera nace debajo de ella. */
 val LocalWindowCaptionHeight = staticCompositionLocalOf { 0.dp }
 
-/** Malla de cuatro auras; se cachea a baja resolución para que el resize no la rasterice a tamaño completo. */
+/**
+ * Malla de cuatro auras; se cachea a baja resolución para que el resize no la rasterice a tamaño
+ * completo.
+ */
 @Composable
 fun MeshBackdrop(modifier: Modifier = Modifier, enabled: Boolean = true) {
     val palette = LocalGlassPalette.current
@@ -163,15 +167,16 @@ fun MeshBackdrop(modifier: Modifier = Modifier, enabled: Boolean = true) {
                         srcOffset = IntOffset.Zero,
                         srcSize = IntSize(mesh.width, mesh.height),
                         dstOffset = IntOffset.Zero,
-                        dstSize = IntSize(
-                            size.width.roundToInt().coerceAtLeast(1),
-                            size.height.roundToInt().coerceAtLeast(1),
-                        ),
+                        dstSize =
+                            IntSize(
+                                size.width.roundToInt().coerceAtLeast(1),
+                                size.height.roundToInt().coerceAtLeast(1),
+                            ),
                         filterQuality = FilterQuality.Low,
                     )
                 }
             }
-        },
+        }
     )
 }
 
@@ -182,16 +187,39 @@ private fun renderMesh(palette: GlassPalette, dark: Boolean, source: Size): Imag
     val height = (source.height * MeshResolutionScale).roundToInt().coerceAtLeast(1)
     val bitmap = ImageBitmap(width, height)
     CanvasDrawScope().draw(
-        Density(1f), LayoutDirection.Ltr, GraphicsCanvas(bitmap), Size(width.toFloat(), height.toFloat()),
+        Density(1f),
+        LayoutDirection.Ltr,
+        GraphicsCanvas(bitmap),
+        Size(width.toFloat(), height.toFloat()),
     ) {
         drawRect(palette.base)
         val strength = if (dark) 1f else 0.72f
         val span = size.maxDimension
         // Cálido arriba a la izquierda, rosa arriba a la derecha y azul abajo: el diseño light.
-        aura(Offset(size.width * 0.30f, size.height * 0.22f), span * 0.58f, palette.meshWarm, 0.46f * strength)
-        aura(Offset(size.width * 0.86f, size.height * 0.26f), span * 0.50f, palette.meshRed, 0.38f * strength)
-        aura(Offset(size.width * 0.18f, size.height * 0.64f), span * 0.55f, palette.meshDeep, 0.52f * strength)
-        aura(Offset(size.width * 0.78f, size.height * 0.78f), span * 0.48f, palette.meshRed, 0.30f * strength)
+        aura(
+            Offset(size.width * 0.30f, size.height * 0.22f),
+            span * 0.58f,
+            palette.meshWarm,
+            0.46f * strength,
+        )
+        aura(
+            Offset(size.width * 0.86f, size.height * 0.26f),
+            span * 0.50f,
+            palette.meshRed,
+            0.38f * strength,
+        )
+        aura(
+            Offset(size.width * 0.18f, size.height * 0.64f),
+            span * 0.55f,
+            palette.meshDeep,
+            0.52f * strength,
+        )
+        aura(
+            Offset(size.width * 0.78f, size.height * 0.78f),
+            span * 0.48f,
+            palette.meshRed,
+            0.30f * strength,
+        )
     }
     return bitmap
 }
@@ -199,14 +227,15 @@ private fun renderMesh(palette: GlassPalette, dark: Boolean, source: Size): Imag
 /** Solo se pinta dentro del círculo: así ninguna aura deja un borde rectangular. */
 private fun DrawScope.aura(center: Offset, radius: Float, color: Color, alpha: Float) {
     drawCircle(
-        brush = Brush.radialGradient(
-            0f to color.copy(alpha = alpha),
-            0.40f to color.copy(alpha = alpha * 0.52f),
-            0.72f to color.copy(alpha = alpha * 0.14f),
-            1f to color.copy(alpha = 0f),
-            center = center,
-            radius = radius,
-        ),
+        brush =
+            Brush.radialGradient(
+                0f to color.copy(alpha = alpha),
+                0.40f to color.copy(alpha = alpha * 0.52f),
+                0.72f to color.copy(alpha = alpha * 0.14f),
+                1f to color.copy(alpha = 0f),
+                center = center,
+                radius = radius,
+            ),
         radius = radius,
         center = center,
     )
@@ -255,15 +284,17 @@ fun GlassPill(
     val shape = RoundedCornerShape(radius ?: (height / 2))
     // Sin color explícito la píldora usa el gradiente del diseño (riel y cabecera);
     // los usos que pasan un color propio (acento, tinte…) siguen planos.
-    val fill = if (color == null) {
-        Brush.verticalGradient(listOf(palette.pillTop, palette.pillBottom))
-    } else {
-        Brush.verticalGradient(listOf(color, color))
-    }
+    val fill =
+        if (color == null) {
+            Brush.verticalGradient(listOf(palette.pillTop, palette.pillBottom))
+        } else {
+            Brush.verticalGradient(listOf(color, color))
+        }
     // En Figma las píldoras de la cabecera y del riel no llevan contorno: solo el
     // degradado. El borde se dibuja únicamente si el llamador lo pide.
     val base = modifier.height(height).clip(shape).background(fill)
-    val shaped = if (borderColor != null) base.border(BorderStroke(1.dp, borderColor), shape) else base
+    val shaped =
+        if (borderColor != null) base.border(BorderStroke(1.dp, borderColor), shape) else base
     Row(
         shaped.padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -273,14 +304,32 @@ fun GlassPill(
 
 /** Etiqueta pequeña usada por encabezados y leyendas. */
 @Composable
-fun GlassLabel(text: String, modifier: Modifier = Modifier, color: Color = LocalGlassPalette.current.muted) {
-    Text(text, modifier, color = color, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
+fun GlassLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = LocalGlassPalette.current.muted,
+) {
+    Text(
+        text,
+        modifier,
+        color = color,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium,
+    )
 }
 
 @Composable
 fun GlassSectionTitle(text: String, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
-    Text(text, modifier, color = palette.strong, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold)
+    Text(
+        text,
+        modifier,
+        color = palette.strong,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        fontWeight = FontWeight.Bold,
+    )
 }
 
 /* Iconos dibujados: mismos trazos que el diseño, sin depender de assets remotos. */
@@ -293,8 +342,16 @@ fun SunIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.curr
         drawCircle(color, r, center, style = stroke)
         repeat(8) { index ->
             val angle = PI / 4 * index
-            val from = Offset(center.x + (r * 1.55f) * kotlin.math.cos(angle).toFloat(), center.y + (r * 1.55f) * kotlin.math.sin(angle).toFloat())
-            val to = Offset(center.x + (r * 2.15f) * kotlin.math.cos(angle).toFloat(), center.y + (r * 2.15f) * kotlin.math.sin(angle).toFloat())
+            val from =
+                Offset(
+                    center.x + (r * 1.55f) * kotlin.math.cos(angle).toFloat(),
+                    center.y + (r * 1.55f) * kotlin.math.sin(angle).toFloat(),
+                )
+            val to =
+                Offset(
+                    center.x + (r * 2.15f) * kotlin.math.cos(angle).toFloat(),
+                    center.y + (r * 2.15f) * kotlin.math.sin(angle).toFloat(),
+                )
             drawLine(color, from, to, 1.6.dp.toPx(), cap = StrokeCap.Round)
         }
     }
@@ -305,12 +362,13 @@ fun MoonIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.cur
     Canvas(modifier.semantics { contentDescription = "Tema oscuro" }) {
         val w = size.width
         val h = size.height
-        val path = Path().apply {
-            moveTo(w * 0.66f, h * 0.08f)
-            cubicTo(w * 0.20f, h * 0.16f, w * 0.20f, h * 0.84f, w * 0.66f, h * 0.92f)
-            cubicTo(w * 0.36f, h * 0.76f, w * 0.36f, h * 0.24f, w * 0.66f, h * 0.08f)
-            close()
-        }
+        val path =
+            Path().apply {
+                moveTo(w * 0.66f, h * 0.08f)
+                cubicTo(w * 0.20f, h * 0.16f, w * 0.20f, h * 0.84f, w * 0.66f, h * 0.92f)
+                cubicTo(w * 0.36f, h * 0.76f, w * 0.36f, h * 0.24f, w * 0.66f, h * 0.08f)
+                close()
+            }
         drawPath(path, color)
     }
 }
@@ -322,7 +380,13 @@ fun SearchIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.c
         val r = size.minDimension * 0.32f
         val c = Offset(size.width * 0.44f, size.height * 0.44f)
         drawCircle(color, r, c, style = Stroke(stroke))
-        drawLine(color, Offset(c.x + r * 0.75f, c.y + r * 0.75f), Offset(size.width * 0.92f, size.height * 0.92f), stroke, cap = StrokeCap.Round)
+        drawLine(
+            color,
+            Offset(c.x + r * 0.75f, c.y + r * 0.75f),
+            Offset(size.width * 0.92f, size.height * 0.92f),
+            stroke,
+            cap = StrokeCap.Round,
+        )
     }
 }
 
@@ -332,17 +396,24 @@ fun BellIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.cur
         val w = size.width
         val h = size.height
         val stroke = 1.7.dp.toPx()
-        val bell = Path().apply {
-            moveTo(w * 0.20f, h * 0.74f)
-            lineTo(w * 0.28f, h * 0.58f)
-            lineTo(w * 0.28f, h * 0.40f)
-            cubicTo(w * 0.28f, h * 0.08f, w * 0.72f, h * 0.08f, w * 0.72f, h * 0.40f)
-            lineTo(w * 0.72f, h * 0.58f)
-            lineTo(w * 0.80f, h * 0.74f)
-            close()
-        }
+        val bell =
+            Path().apply {
+                moveTo(w * 0.20f, h * 0.74f)
+                lineTo(w * 0.28f, h * 0.58f)
+                lineTo(w * 0.28f, h * 0.40f)
+                cubicTo(w * 0.28f, h * 0.08f, w * 0.72f, h * 0.08f, w * 0.72f, h * 0.40f)
+                lineTo(w * 0.72f, h * 0.58f)
+                lineTo(w * 0.80f, h * 0.74f)
+                close()
+            }
         drawPath(bell, color, style = Stroke(stroke))
-        drawLine(color, Offset(w * 0.43f, h * 0.88f), Offset(w * 0.57f, h * 0.88f), stroke, cap = StrokeCap.Round)
+        drawLine(
+            color,
+            Offset(w * 0.43f, h * 0.88f),
+            Offset(w * 0.57f, h * 0.88f),
+            stroke,
+            cap = StrokeCap.Round,
+        )
     }
 }
 
@@ -365,8 +436,20 @@ fun ChevronDownIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPale
 fun ClockIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.current.muted) {
     Canvas(modifier) {
         drawCircle(color, size.minDimension * 0.40f, style = Stroke(1.5.dp.toPx()))
-        drawLine(color, center, Offset(center.x, size.height * 0.26f), 1.5.dp.toPx(), cap = StrokeCap.Round)
-        drawLine(color, center, Offset(size.width * 0.70f, size.height * 0.60f), 1.5.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(
+            color,
+            center,
+            Offset(center.x, size.height * 0.26f),
+            1.5.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color,
+            center,
+            Offset(size.width * 0.70f, size.height * 0.60f),
+            1.5.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
     }
 }
 
@@ -376,12 +459,13 @@ fun PinIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.curr
         val w = size.width
         val h = size.height
         val stroke = 1.5.dp.toPx()
-        val drop = Path().apply {
-            moveTo(w * 0.50f, h * 0.92f)
-            cubicTo(w * 0.18f, h * 0.58f, w * 0.20f, h * 0.10f, w * 0.50f, h * 0.10f)
-            cubicTo(w * 0.80f, h * 0.10f, w * 0.82f, h * 0.58f, w * 0.50f, h * 0.92f)
-            close()
-        }
+        val drop =
+            Path().apply {
+                moveTo(w * 0.50f, h * 0.92f)
+                cubicTo(w * 0.18f, h * 0.58f, w * 0.20f, h * 0.10f, w * 0.50f, h * 0.10f)
+                cubicTo(w * 0.80f, h * 0.10f, w * 0.82f, h * 0.58f, w * 0.50f, h * 0.92f)
+                close()
+            }
         drawPath(drop, color, style = Stroke(stroke))
         drawCircle(color, w * 0.11f, Offset(w * 0.50f, h * 0.38f), style = Stroke(stroke))
     }
@@ -394,11 +478,12 @@ fun HelpIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.cur
         drawCircle(color, size.minDimension * 0.40f, style = Stroke(stroke))
         val w = size.width
         val h = size.height
-        val hook = Path().apply {
-            moveTo(w * 0.38f, h * 0.38f)
-            cubicTo(w * 0.38f, h * 0.20f, w * 0.66f, h * 0.20f, w * 0.62f, h * 0.44f)
-            cubicTo(w * 0.60f, h * 0.56f, w * 0.50f, h * 0.56f, w * 0.50f, h * 0.66f)
-        }
+        val hook =
+            Path().apply {
+                moveTo(w * 0.38f, h * 0.38f)
+                cubicTo(w * 0.38f, h * 0.20f, w * 0.66f, h * 0.20f, w * 0.62f, h * 0.44f)
+                cubicTo(w * 0.60f, h * 0.56f, w * 0.50f, h * 0.56f, w * 0.50f, h * 0.66f)
+            }
         drawPath(hook, color, style = Stroke(stroke, cap = StrokeCap.Round))
         drawCircle(color, stroke * 0.6f, Offset(w * 0.50f, h * 0.78f))
     }
@@ -410,17 +495,30 @@ fun LogoutIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.c
         val w = size.width
         val h = size.height
         val stroke = 1.6.dp.toPx()
-        val body = Path().apply {
-            moveTo(w * 0.56f, h * 0.18f)
-            lineTo(w * 0.26f, h * 0.18f)
-            lineTo(w * 0.26f, h * 0.82f)
-            lineTo(w * 0.56f, h * 0.82f)
-        }
+        val body =
+            Path().apply {
+                moveTo(w * 0.56f, h * 0.18f)
+                lineTo(w * 0.26f, h * 0.18f)
+                lineTo(w * 0.26f, h * 0.82f)
+                lineTo(w * 0.56f, h * 0.82f)
+            }
         drawPath(body, color, style = Stroke(stroke, cap = StrokeCap.Round))
-        drawLine(color, Offset(w * 0.46f, h * 0.50f), Offset(w * 0.80f, h * 0.50f), stroke, cap = StrokeCap.Round)
-        drawPath(Path().apply {
-            moveTo(w * 0.68f, h * 0.36f); lineTo(w * 0.82f, h * 0.50f); lineTo(w * 0.68f, h * 0.64f)
-        }, color, style = Stroke(stroke, cap = StrokeCap.Round))
+        drawLine(
+            color,
+            Offset(w * 0.46f, h * 0.50f),
+            Offset(w * 0.80f, h * 0.50f),
+            stroke,
+            cap = StrokeCap.Round,
+        )
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.68f, h * 0.36f)
+                lineTo(w * 0.82f, h * 0.50f)
+                lineTo(w * 0.68f, h * 0.64f)
+            },
+            color,
+            style = Stroke(stroke, cap = StrokeCap.Round),
+        )
     }
 }
 
@@ -437,7 +535,13 @@ fun BookIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.cur
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.08f),
             style = Stroke(stroke),
         )
-        drawLine(color, Offset(w * 0.34f, h * 0.30f), Offset(w * 0.34f, h * 0.70f), stroke, cap = StrokeCap.Round)
+        drawLine(
+            color,
+            Offset(w * 0.34f, h * 0.30f),
+            Offset(w * 0.34f, h * 0.70f),
+            stroke,
+            cap = StrokeCap.Round,
+        )
     }
 }
 
@@ -456,9 +560,15 @@ fun TrendIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.cu
             color,
             style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round),
         )
-        drawPath(Path().apply {
-            moveTo(w * 0.70f, h * 0.24f); lineTo(w * 0.88f, h * 0.24f); lineTo(w * 0.88f, h * 0.42f)
-        }, color, style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.70f, h * 0.24f)
+                lineTo(w * 0.88f, h * 0.24f)
+                lineTo(w * 0.88f, h * 0.42f)
+            },
+            color,
+            style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round),
+        )
     }
 }
 

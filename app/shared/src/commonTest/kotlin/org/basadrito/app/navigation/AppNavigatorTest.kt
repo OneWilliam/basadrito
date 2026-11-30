@@ -1,15 +1,15 @@
 package org.basadrito.app.navigation
 
 import androidx.navigation3.runtime.NavKey
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import org.basadrito.app.domain.auth.IntranetRequirement
 import org.basadrito.app.domain.auth.PortalAccess
 import org.basadrito.app.domain.auth.StudentIdentity
 import org.basadrito.app.feature.auth.AuthUiState
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class AppNavigatorTest {
     @Test
@@ -54,17 +54,37 @@ class AppNavigatorTest {
 
     @Test
     fun restoringOrPendingAccessCannotOpenPrivateDestinations() {
-        val access = PortalAccess(StudentIdentity("fixture", "Estudiante ficticio"), intranetAvailable = true, accountId = org.basadrito.app.domain.auth.AccountId("fixture-account"))
+        val access =
+            PortalAccess(
+                StudentIdentity("fixture", "Estudiante ficticio"),
+                intranetAvailable = true,
+                accountId = org.basadrito.app.domain.auth.AccountId("fixture-account"),
+            )
         assertFalse(canShowAcademicNavigation(AuthUiState()))
         assertFalse(canShowAcademicNavigation(AuthUiState(access = access, isRestoring = true)))
-        assertFalse(canShowAcademicNavigation(AuthUiState(access = access.copy(intranetAvailable = false))))
-        assertFalse(canShowAcademicNavigation(AuthUiState(access = access.copy(intranetRequirement = IntranetRequirement.TEACHER_EVALUATION))))
+        assertFalse(
+            canShowAcademicNavigation(AuthUiState(access = access.copy(intranetAvailable = false)))
+        )
+        assertFalse(
+            canShowAcademicNavigation(
+                AuthUiState(
+                    access =
+                        access.copy(intranetRequirement = IntranetRequirement.TEACHER_EVALUATION)
+                )
+            )
+        )
         assertTrue(canShowAcademicNavigation(AuthUiState(access = access)))
     }
 
     @Test
     fun typedRoutesRoundTripWithoutReflectionOrSessionMaterial() {
-        val routes: List<AppDestination> = listOf(AppDestination.Home, AppDestination.Courses, AppDestination.CourseDetail(42), AppDestination.Settings)
+        val routes: List<AppDestination> =
+            listOf(
+                AppDestination.Home,
+                AppDestination.Courses,
+                AppDestination.CourseDetail(42),
+                AppDestination.Settings,
+            )
         val encoded = Json.encodeToString(routes)
         assertEquals(routes, Json.decodeFromString<List<AppDestination>>(encoded))
         assertFalse(encoded.contains("token", ignoreCase = true))

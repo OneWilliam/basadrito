@@ -1,25 +1,24 @@
 package org.basadrito.app.data.moodle
 
-import org.basadrito.app.data.http.apiCall
-import org.basadrito.app.data.http.endpointUrl
-import org.basadrito.app.data.http.AppJson
-import org.basadrito.app.data.http.getTextFollowingRedirects
 import io.ktor.client.HttpClient
+import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.forms.submitFormWithBinaryData
-import io.ktor.client.request.forms.formData
-import io.ktor.http.Headers
-import io.ktor.http.HttpHeaders
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.Parameters
-import io.ktor.http.Url
-import io.ktor.http.URLBuilder
-import io.ktor.http.encodedPath
 import io.ktor.client.request.get
 import io.ktor.client.request.prepareGet
-import org.basadrito.app.data.http.streamBoundedDownload
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
+import io.ktor.http.Parameters
+import io.ktor.http.URLBuilder
+import io.ktor.http.Url
+import io.ktor.http.encodedPath
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import org.basadrito.app.data.http.AppJson
+import org.basadrito.app.data.http.apiCall
+import org.basadrito.app.data.http.endpointUrl
+import org.basadrito.app.data.http.streamBoundedDownload
 import org.basadrito.app.data.moodle.dto.*
 
 class MoodleClient(
@@ -28,107 +27,224 @@ class MoodleClient(
 ) {
     // Moodle mobile web services authenticate with wstoken, independently of browser cookies.
     // token.php needs credentials again after expiry; privatetoken is not a refresh token.
-    suspend fun getToken(username: String, password: String): Result<MoodleTokenResponse> = apiCall {
-        val response = client.submitForm(endpointUrl(baseUrl, "login/token.php"), Parameters.build {
-            append("username", username); append("password", password); append("service", MoodleFunctions.SERVICE)
-        })
-        AppJson.decodeFromString<MoodleTokenResponse>(response.bodyAsText())
+    suspend fun getToken(username: String, password: String): Result<MoodleTokenResponse> =
+        apiCall {
+            val response =
+                client.submitForm(
+                    endpointUrl(baseUrl, "login/token.php"),
+                    Parameters.build {
+                        append("username", username)
+                        append("password", password)
+                        append("service", MoodleFunctions.SERVICE)
+                    },
+                )
+            AppJson.decodeFromString<MoodleTokenResponse>(response.bodyAsText())
+        }
+
+    suspend fun getSiteInfo(token: String): Result<SiteInfo> = apiCall {
+        request(token, MoodleFunctions.SITE_INFO)
     }
-    suspend fun getSiteInfo(token: String): Result<SiteInfo> = apiCall { request(token, MoodleFunctions.SITE_INFO) }
+
     suspend fun getCourses(token: String, userId: Int): Result<List<Course>> = apiCall {
-        request(token, MoodleFunctions.USER_COURSES, Parameters.build { append("userid", userId.toString()) })
+        request(
+            token,
+            MoodleFunctions.USER_COURSES,
+            Parameters.build { append("userid", userId.toString()) },
+        )
     }
+
     suspend fun getGrades(token: String, userId: Int): Result<GradeResponse> = apiCall {
-        request(token, MoodleFunctions.COURSE_GRADES, Parameters.build { append("userid", userId.toString()) })
+        request(
+            token,
+            MoodleFunctions.COURSE_GRADES,
+            Parameters.build { append("userid", userId.toString()) },
+        )
     }
-    suspend fun getAssignments(token: String, courseIds: List<Int>): Result<AssignmentResponse> = apiCall {
-        request(token, MoodleFunctions.ASSIGNMENTS, Parameters.build { courseIds.forEach { append("courseids[]", it.toString()) } })
-    }
-    suspend fun getSubmissionStatus(token: String, assignId: Int): Result<SubmissionStatus> = apiCall {
-        request(token, MoodleFunctions.SUBMISSION_STATUS, Parameters.build { append("assignid", assignId.toString()) })
-    }
-    suspend fun getCourseContents(token: String, courseId: Int): Result<List<CourseSection>> = apiCall {
-        request(token, MoodleFunctions.COURSE_CONTENTS, Parameters.build { append("courseid", courseId.toString()) })
-    }
+
+    suspend fun getAssignments(token: String, courseIds: List<Int>): Result<AssignmentResponse> =
+        apiCall {
+            request(
+                token,
+                MoodleFunctions.ASSIGNMENTS,
+                Parameters.build { courseIds.forEach { append("courseids[]", it.toString()) } },
+            )
+        }
+
+    suspend fun getSubmissionStatus(token: String, assignId: Int): Result<SubmissionStatus> =
+        apiCall {
+            request(
+                token,
+                MoodleFunctions.SUBMISSION_STATUS,
+                Parameters.build { append("assignid", assignId.toString()) },
+            )
+        }
+
+    suspend fun getCourseContents(token: String, courseId: Int): Result<List<CourseSection>> =
+        apiCall {
+            request(
+                token,
+                MoodleFunctions.COURSE_CONTENTS,
+                Parameters.build { append("courseid", courseId.toString()) },
+            )
+        }
+
     /** Uploads to Moodle's draft area only; this does not submit an assignment. */
-    suspend fun uploadDraftFile(token: String, name: String, bytes: ByteArray, draftItemId: Long = 0): Result<Long> = apiCall {
+    suspend fun uploadDraftFile(
+        token: String,
+        name: String,
+        bytes: ByteArray,
+        draftItemId: Long = 0,
+    ): Result<Long> = apiCall {
         require(draftItemId >= 0 && bytes.isNotEmpty() && bytes.size <= 20 * 1024 * 1024)
         val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_").trim('.', '_').takeLast(100)
         require(safeName.isNotBlank())
-        val target = URLBuilder(endpointUrl(baseUrl, "webservice/upload.php")).apply {
-            parameters["token"] = token
-            parameters["filearea"] = "draft"
-            parameters["itemid"] = draftItemId.toString()
-        }.build()
-        val response = client.submitFormWithBinaryData(target.toString(), formData {
-            append("file_1", bytes, Headers.build {
-                append(HttpHeaders.ContentType, "application/octet-stream")
-                append(HttpHeaders.ContentDisposition, "filename=\"$safeName\"")
-            })
-        })
-        val uploaded = AppJson.decodeFromString<List<DraftUploadFile>>(response.bodyAsText()).singleOrNull()
-        val id = requireNotNull(uploaded?.itemId?.takeIf { it > 0 }) { "Moodle no confirmó el archivo." }
+        val target =
+            URLBuilder(endpointUrl(baseUrl, "webservice/upload.php"))
+                .apply {
+                    parameters["token"] = token
+                    parameters["filearea"] = "draft"
+                    parameters["itemid"] = draftItemId.toString()
+                }
+                .build()
+        val response =
+            client.submitFormWithBinaryData(
+                target.toString(),
+                formData {
+                    append(
+                        "file_1",
+                        bytes,
+                        Headers.build {
+                            append(HttpHeaders.ContentType, "application/octet-stream")
+                            append(HttpHeaders.ContentDisposition, "filename=\"$safeName\"")
+                        },
+                    )
+                },
+            )
+        val uploaded =
+            AppJson.decodeFromString<List<DraftUploadFile>>(response.bodyAsText()).singleOrNull()
+        val id =
+            requireNotNull(uploaded?.itemId?.takeIf { it > 0 }) { "Moodle no confirmó el archivo." }
         require(draftItemId == 0L || id == draftItemId) { "Moodle devolvió otro borrador." }
         id
     }
 
     /** Saves plugin data; callers must preserve existing submission data before invoking this. */
-    suspend fun saveFileSubmission(token: String, assignmentId: Int, draftItemId: Long): Result<Unit> = apiCall {
+    suspend fun saveFileSubmission(
+        token: String,
+        assignmentId: Int,
+        draftItemId: Long,
+    ): Result<Unit> = apiCall {
         require(assignmentId > 0 && draftItemId > 0)
-        val warnings: List<MoodleWarning> = request(token, MoodleFunctions.SAVE_SUBMISSION, Parameters.build {
-            append("assignmentid", assignmentId.toString())
-            append("plugindata[files_filemanager]", draftItemId.toString())
-        })
+        val warnings: List<MoodleWarning> =
+            request(
+                token,
+                MoodleFunctions.SAVE_SUBMISSION,
+                Parameters.build {
+                    append("assignmentid", assignmentId.toString())
+                    append("plugindata[files_filemanager]", draftItemId.toString())
+                },
+            )
         require(warnings.isEmpty()) { "Moodle devolvió advertencias al guardar la entrega." }
     }
 
-    suspend fun submitForGrading(token: String, assignmentId: Int, acceptedStatement: Boolean): Result<Unit> = apiCall {
+    suspend fun submitForGrading(
+        token: String,
+        assignmentId: Int,
+        acceptedStatement: Boolean,
+    ): Result<Unit> = apiCall {
         require(assignmentId > 0)
-        val warnings: List<MoodleWarning> = request(token, MoodleFunctions.SUBMIT_FOR_GRADING, Parameters.build {
-            append("assignmentid", assignmentId.toString())
-            append("acceptsubmissionstatement", if (acceptedStatement) "1" else "0")
-        })
+        val warnings: List<MoodleWarning> =
+            request(
+                token,
+                MoodleFunctions.SUBMIT_FOR_GRADING,
+                Parameters.build {
+                    append("assignmentid", assignmentId.toString())
+                    append("acceptsubmissionstatement", if (acceptedStatement) "1" else "0")
+                },
+            )
         require(warnings.isEmpty()) { "Moodle devolvió advertencias al confirmar la entrega." }
     }
-    suspend fun getEnrolledUsers(token: String, courseId: Int): Result<List<EnrolledUser>> = apiCall {
-        request(token, MoodleFunctions.ENROLLED_USERS, Parameters.build { append("courseid", courseId.toString()) })
-    }
-    /** The token stays in the data adapter and is never attached to an arbitrary supplied origin. */
-    suspend fun streamFile(token: String, fileUrl: String, write: suspend (ByteArray) -> Unit): Result<Unit> = apiCall {
+
+    suspend fun getEnrolledUsers(token: String, courseId: Int): Result<List<EnrolledUser>> =
+        apiCall {
+            request(
+                token,
+                MoodleFunctions.ENROLLED_USERS,
+                Parameters.build { append("courseid", courseId.toString()) },
+            )
+        }
+
+    /**
+     * The token stays in the data adapter and is never attached to an arbitrary supplied origin.
+     */
+    suspend fun streamFile(
+        token: String,
+        fileUrl: String,
+        write: suspend (ByteArray) -> Unit,
+    ): Result<Unit> = apiCall {
         client.prepareGet(fileTarget(token, fileUrl)).execute { response ->
             check(response.status.value in 200..299) { "No se pudo descargar el archivo Moodle." }
             response.streamBoundedDownload(write)
         }
     }
+
     private fun fileTarget(token: String, fileUrl: String): Url {
         val base = Url(baseUrl)
         val source = Url(fileUrl)
-        require(source.protocol == base.protocol && source.host == base.host && source.port == base.port &&
-            source.user == null && source.password == null &&
-            (source.encodedPath.startsWith("/webservice/pluginfile.php/") || source.encodedPath.startsWith("/pluginfile.php/"))) {
+        require(
+            source.protocol == base.protocol &&
+                source.host == base.host &&
+                source.port == base.port &&
+                source.user == null &&
+                source.password == null &&
+                (source.encodedPath.startsWith("/webservice/pluginfile.php/") ||
+                    source.encodedPath.startsWith("/pluginfile.php/"))
+        ) {
             "Origen de archivo Moodle no permitido."
         }
-        return URLBuilder(source).apply {
-            if (encodedPath.startsWith("/pluginfile.php/")) encodedPath = "/webservice$encodedPath"
-            parameters.remove("wstoken")
-            parameters["token"] = token
-            fragment = ""
-        }.build()
+        return URLBuilder(source)
+            .apply {
+                if (encodedPath.startsWith("/pluginfile.php/"))
+                    encodedPath = "/webservice$encodedPath"
+                parameters.remove("wstoken")
+                parameters["token"] = token
+                fragment = ""
+            }
+            .build()
     }
-    private suspend inline fun <reified T> request(token: String, function: String, args: Parameters = Parameters.Empty): T {
-        val response = client.submitForm(endpointUrl(baseUrl, "webservice/rest/server.php"), Parameters.build {
-            append("wstoken", token); append("wsfunction", function); append("moodlewsrestformat", "json"); appendAll(args)
-        })
+
+    private suspend inline fun <reified T> request(
+        token: String,
+        function: String,
+        args: Parameters = Parameters.Empty,
+    ): T {
+        val response =
+            client.submitForm(
+                endpointUrl(baseUrl, "webservice/rest/server.php"),
+                Parameters.build {
+                    append("wstoken", token)
+                    append("wsfunction", function)
+                    append("moodlewsrestformat", "json")
+                    appendAll(args)
+                },
+            )
         val text = response.bodyAsText()
         val parsed = AppJson.parseToJsonElement(text)
-        if (parsed is JsonObject && ("exception" in parsed || "errorcode" in parsed || "error" in parsed)) {
+        if (
+            parsed is JsonObject &&
+                ("exception" in parsed || "errorcode" in parsed || "error" in parsed)
+        ) {
             val code = (parsed["errorcode"] as? JsonPrimitive)?.content
-            if (code in setOf("invalidtoken", "requireloginerror", "notloggedin")) throw MoodleSessionExpired()
+            if (code in setOf("invalidtoken", "requireloginerror", "notloggedin"))
+                throw MoodleSessionExpired()
             throw MoodleQueryFailure(safeMoodleCode(code))
         }
         return AppJson.decodeFromString<T>(text)
     }
-    companion object { const val DEFAULT_BASE_URL = "https://aula.unjbg.edu.pe" }
+
+    companion object {
+        const val DEFAULT_BASE_URL = "https://aula.unjbg.edu.pe"
+    }
 }
 
 internal class MoodleSessionExpired : IllegalStateException("La sesión de Moodle caducó.")

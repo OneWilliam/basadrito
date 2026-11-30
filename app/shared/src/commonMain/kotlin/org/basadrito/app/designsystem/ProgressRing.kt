@@ -56,8 +56,14 @@ fun ProgressRing(
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(percent, color = palette.strong, fontSize = 15.sp, lineHeight = 18.sp,
-                fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(
+                percent,
+                color = palette.strong,
+                fontSize = 15.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
             Text(caption, color = palette.faint, fontSize = 8.sp, lineHeight = 10.sp)
         }
     }
@@ -72,7 +78,13 @@ fun LegendItem(color: Color, label: String, value: String) {
         Spacer(Modifier.width(6.dp))
         Text(label, color = palette.muted, fontSize = 9.5.sp, lineHeight = 12.sp, maxLines = 1)
         Spacer(Modifier.width(4.dp))
-        Text(value, color = palette.strong, fontSize = 9.5.sp, lineHeight = 12.sp,
-            fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(
+            value,
+            color = palette.strong,
+            fontSize = 9.5.sp,
+            lineHeight = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }

@@ -1,4 +1,3 @@
-
 package org.basadrito.app.data.intranet.format
 
 private val MONTH_DAYS = intArrayOf(31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
@@ -8,16 +7,17 @@ fun dayOfWeekIndex(isoDate: String): Int {
     return ((toJulianDay(y, m, d) + 1) % 7).toInt()
 }
 
-fun weekdayNameEs(index: Int): String = when (index) {
-    1 -> "Lunes"
-    2 -> "Martes"
-    3 -> "Miércoles"
-    4 -> "Jueves"
-    5 -> "Viernes"
-    6 -> "Sábado"
-    0 -> "Domingo"
-    else -> ""
-}
+fun weekdayNameEs(index: Int): String =
+    when (index) {
+        1 -> "Lunes"
+        2 -> "Martes"
+        3 -> "Miércoles"
+        4 -> "Jueves"
+        5 -> "Viernes"
+        6 -> "Sábado"
+        0 -> "Domingo"
+        else -> ""
+    }
 
 fun weekdayNameEs(isoDate: String): String = weekdayNameEs(dayOfWeekIndex(isoDate))
 
@@ -51,8 +51,7 @@ fun formatIsoDate(year: Int, month: Int, day: Int): String =
 fun isoTimePart(isoDateTime: String): String =
     if (isoDateTime.length >= 16) isoDateTime.substring(11, 16) else ""
 
-fun isLeapYear(year: Int): Boolean =
-    (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+fun isLeapYear(year: Int): Boolean = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
 
 fun daysInMonth(year: Int, month: Int): Int =
     if (month == 2 && isLeapYear(year)) 29 else MONTH_DAYS.getOrElse(month - 1) { 30 }

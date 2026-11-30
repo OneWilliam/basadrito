@@ -1,5 +1,10 @@
 package org.basadrito.app.feature.auth
 
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.runCurrent
@@ -10,11 +15,6 @@ import org.basadrito.app.domain.auth.PortalAccess
 import org.basadrito.app.domain.auth.SessionRecoveryException
 import org.basadrito.app.domain.auth.SessionRecoveryFailure
 import org.basadrito.app.domain.auth.StudentIdentity
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class SessionRecoveryViewModelTest {
@@ -22,14 +22,23 @@ class SessionRecoveryViewModelTest {
         var result: Result<PortalAccess?> = Result.success(null)
         var delayed: CompletableDeferred<Unit>? = null
         var logoutCount = 0
+
         override suspend fun restoreSession(): Result<PortalAccess?> {
             delayed?.let { withContext(NonCancellable) { it.await() } }
             return result
         }
-        override suspend fun signIn(username: String, moodlePassword: String, intranetPassword: String): Result<PortalAccess> =
-            Result.success(access)
+
+        override suspend fun signIn(
+            username: String,
+            moodlePassword: String,
+            intranetPassword: String,
+        ): Result<PortalAccess> = Result.success(access)
+
         override suspend fun deleteCurrentAccountData(): Result<Unit> = Result.success(Unit)
-        override fun signOut() { logoutCount++ }
+
+        override fun signOut() {
+            logoutCount++
+        }
     }
 
     @Test
@@ -64,7 +73,10 @@ class SessionRecoveryViewModelTest {
 
     @Test
     fun expiredAccessReturnsToLoginWithAnExplanation() = runTest {
-        val auth = Auth().apply { result = Result.failure(SessionRecoveryException(SessionRecoveryFailure.EXPIRED)) }
+        val auth =
+            Auth().apply {
+                result = Result.failure(SessionRecoveryException(SessionRecoveryFailure.EXPIRED))
+            }
         val model = AuthViewModel(auth, backgroundScope)
         runCurrent()
         assertFalse(model.state.value.isRestoring)
@@ -75,7 +87,11 @@ class SessionRecoveryViewModelTest {
     @Test
     fun logoutDuringRestorationCannotBeUndoneByLateResult() = runTest {
         val gate = CompletableDeferred<Unit>()
-        val auth = Auth().apply { result = Result.success(access); delayed = gate }
+        val auth =
+            Auth().apply {
+                result = Result.success(access)
+                delayed = gate
+            }
         val model = AuthViewModel(auth, backgroundScope)
         runCurrent()
         model.signOut()
@@ -88,6 +104,12 @@ class SessionRecoveryViewModelTest {
     }
 
     private companion object {
-        val access = PortalAccess(StudentIdentity("student", "Estudiante ficticio"), true, org.basadrito.app.domain.auth.AccountId("fixture-account"), sessionRemembered = true)
+        val access =
+            PortalAccess(
+                StudentIdentity("student", "Estudiante ficticio"),
+                true,
+                org.basadrito.app.domain.auth.AccountId("fixture-account"),
+                sessionRemembered = true,
+            )
     }
 }

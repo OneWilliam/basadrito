@@ -3,13 +3,13 @@ package org.basadrito.app.feature.dashboard
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.basadrito.app.domain.academic.AcademicTask
 import org.basadrito.app.domain.academic.AssignmentSubmissionDetail
 import org.basadrito.app.domain.academic.AssignmentUploadFile
 import org.basadrito.app.domain.diagnostics.DiagnosticOperation
-import kotlin.coroutines.cancellation.CancellationException
 
 /** Estado de la pantalla de tarea; separa la carga del enunciado del envío para calificación. */
 internal data class TaskDetailUiState(
@@ -24,12 +24,13 @@ internal data class TaskDetailUiState(
     val actionError: String? = null,
     val success: String? = null,
 ) {
-    val busy: Boolean get() = loading || picking || savingDraft || submitting
+    val busy: Boolean
+        get() = loading || picking || savingDraft || submitting
 }
 
 /**
- * Consulta el estado real de la entrega, guarda un borrador y confirma el envío.
- * Nunca supone un resultado: tras cada acción vuelve a leer el estado de Moodle.
+ * Consulta el estado real de la entrega, guarda un borrador y confirma el envío. Nunca supone un
+ * resultado: tras cada acción vuelve a leer el estado de Moodle.
  */
 internal class TaskDetailController(
     private val accountId: String,
@@ -40,10 +41,12 @@ internal class TaskDetailController(
 ) {
     var task by mutableStateOf<AcademicTask?>(null)
         private set
+
     var state by mutableStateOf(TaskDetailUiState())
         private set
 
-    val canSelect get() = selectFile != null
+    val canSelect
+        get() = selectFile != null
 
     fun open(selected: AcademicTask) {
         task = selected
@@ -70,8 +73,12 @@ internal class TaskDetailController(
                 throw cancelled
             } catch (failure: Exception) {
                 model.report(DiagnosticOperation.ASSIGNMENT_DETAIL, failure)
-                state = state.copy(loading = false,
-                    loadError = "No se pudo consultar la entrega. Revisa tu conexión y vuelve a intentarlo.")
+                state =
+                    state.copy(
+                        loading = false,
+                        loadError =
+                            "No se pudo consultar la entrega. Revisa tu conexión y vuelve a intentarlo.",
+                    )
             }
         }
     }
@@ -88,7 +95,11 @@ internal class TaskDetailController(
                 throw cancelled
             } catch (failure: Exception) {
                 model.report(DiagnosticOperation.ASSIGNMENT_SELECTION, failure)
-                state = state.copy(picking = false, actionError = "No se pudo leer el archivo seleccionado.")
+                state =
+                    state.copy(
+                        picking = false,
+                        actionError = "No se pudo leer el archivo seleccionado.",
+                    )
             }
         }
     }
@@ -101,15 +112,24 @@ internal class TaskDetailController(
         scope.launch {
             try {
                 model.saveAssignmentDraft(accountId, courseId, id, file).getOrThrow()
-                state = state.copy(savingDraft = false, pickedFile = null, success = "Borrador guardado en Moodle.")
+                state =
+                    state.copy(
+                        savingDraft = false,
+                        pickedFile = null,
+                        success = "Borrador guardado en Moodle.",
+                    )
                 reload(id)
                 model.loadCourses()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 model.report(DiagnosticOperation.ASSIGNMENT_DRAFT, failure)
-                state = state.copy(savingDraft = false,
-                    actionError = "No se pudo guardar el borrador. Revisa Moodle antes de reintentar.")
+                state =
+                    state.copy(
+                        savingDraft = false,
+                        actionError =
+                            "No se pudo guardar el borrador. Revisa Moodle antes de reintentar.",
+                    )
             }
         }
     }
@@ -127,19 +147,25 @@ internal class TaskDetailController(
     fun confirmSubmit() {
         val id = task?.id ?: return
         if (state.submitting || state.detail?.canSubmit != true) return
-        state = state.copy(confirming = false, submitting = true, actionError = null, success = null)
+        state =
+            state.copy(confirming = false, submitting = true, actionError = null, success = null)
         scope.launch {
             try {
                 model.submitAssignment(accountId, courseId, id).getOrThrow()
-                state = state.copy(submitting = false, success = "Entrega enviada para calificación.")
+                state =
+                    state.copy(submitting = false, success = "Entrega enviada para calificación.")
                 reload(id)
                 model.loadCourses()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 model.report(DiagnosticOperation.ASSIGNMENT_SUBMIT, failure)
-                state = state.copy(submitting = false,
-                    actionError = "No se pudo confirmar el envío. Revisa Moodle antes de reintentar.")
+                state =
+                    state.copy(
+                        submitting = false,
+                        actionError =
+                            "No se pudo confirmar el envío. Revisa Moodle antes de reintentar.",
+                    )
             }
         }
     }

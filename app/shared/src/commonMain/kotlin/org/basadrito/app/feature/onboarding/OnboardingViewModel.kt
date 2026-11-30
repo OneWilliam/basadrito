@@ -19,5 +19,7 @@ class OnboardingViewModel(private val preferences: OnboardingPreferences) : View
         if (mutableStep.value in 1 until COMPLETE) mutableStep.value--
     }
 
-    companion object { const val COMPLETE = 4 }
+    companion object {
+        const val COMPLETE = 4
+    }
 }

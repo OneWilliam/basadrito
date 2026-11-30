@@ -18,8 +18,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 /**
- * Interruptor de las pantallas glass (calendario y editor de agenda).
- * Estado deshabilitado con knob atenuado, accesible por descripción.
+ * Interruptor de las pantallas glass (calendario y editor de agenda). Estado deshabilitado con knob
+ * atenuado, accesible por descripción.
  */
 @Composable
 fun GlassSwitch(
@@ -31,14 +31,24 @@ fun GlassSwitch(
 ) {
     val palette = LocalGlassPalette.current
     Box(
-        Modifier.size(44.dp, 26.dp).clip(RoundedCornerShape(50))
+        Modifier.size(44.dp, 26.dp)
+            .clip(RoundedCornerShape(50))
             .background(if (checked) color else palette.track)
-            .toggleable(value = checked, enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = androidx.compose.ui.semantics.Role.Switch,
+                onValueChange = onChange,
+            )
             .semantics { contentDescription = description }
             .alpha(if (enabled) 1f else .5f),
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
-        Box(Modifier.padding(3.dp).size(20.dp).clip(CircleShape)
-            .background(if (enabled) Color.White else palette.muted.copy(alpha = .8f)))
+        Box(
+            Modifier.padding(3.dp)
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(if (enabled) Color.White else palette.muted.copy(alpha = .8f))
+        )
     }
 }

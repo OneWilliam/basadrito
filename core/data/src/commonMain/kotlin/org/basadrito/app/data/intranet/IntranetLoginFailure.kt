@@ -1,7 +1,12 @@
 package org.basadrito.app.data.intranet
 
 enum class IntranetLoginStep {
-    LOGIN_PAGE, CREDENTIALS, AUTHORIZATION, CALLBACK, PROFILE, EVALUATION_REQUIRED,
+    LOGIN_PAGE,
+    CREDENTIALS,
+    AUTHORIZATION,
+    CALLBACK,
+    PROFILE,
+    EVALUATION_REQUIRED,
 }
 
 class IntranetLoginFailure(

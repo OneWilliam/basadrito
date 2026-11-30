@@ -2,17 +2,16 @@ package org.basadrito.app
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.basadrito.app.feature.tools.ConsultantVoice
 import org.basadrito.app.feature.tools.FaseVoz
-import java.util.Locale
 
 /**
- * Voz del consultor con el motor TTS del sistema: sin descargas y ya instalado
- * en Android. Preferimos español de Perú y caemos al español genérico si el
- * dispositivo no trae datos de voz para la variante. Piper (neural local)
- * reemplazará esto en la fase de voz; el contrato no cambia.
+ * Voz del consultor con el motor TTS del sistema: sin descargas y ya instalado en Android.
+ * Preferimos español de Perú y caemos al español genérico si el dispositivo no trae datos de voz
+ * para la variante. Piper (neural local) reemplazará esto en la fase de voz; el contrato no cambia.
  */
 class AndroidConsultantVoice(context: Context) : ConsultantVoice {
     private val _fase = MutableStateFlow(FaseVoz.Cargando)

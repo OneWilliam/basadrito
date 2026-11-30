@@ -7,11 +7,18 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class DesktopSystemNotificationsTest {
-    @Test fun requestsDesktopDeliveryWhenTrayIsAvailable() {
+    @Test
+    fun requestsDesktopDeliveryWhenTrayIsAvailable() {
         val preferences = Preferences.userRoot().node("org/basadrito/test/${UUID.randomUUID()}")
         val notifications = DesktopSystemNotifications(preferences)
         try {
-            val delivered = notifications.show("fixture-account", "fixture-reminder", "Basadrito", "Recordatorio de prueba")
+            val delivered =
+                notifications.show(
+                    "fixture-account",
+                    "fixture-reminder",
+                    "Basadrito",
+                    "Recordatorio de prueba",
+                )
             assertEquals(SystemTray.isSupported(), delivered)
         } finally {
             notifications.close()

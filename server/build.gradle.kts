@@ -4,7 +4,9 @@ plugins {
 }
 
 group = "org.basadrito.app"
+
 version = "1.0.0"
+
 application {
     mainClass = "org.basadrito.app.ApplicationKt"
 }
@@ -26,9 +28,9 @@ dependencies {
 }
 
 /**
- * Servidor MCP académico sobre stdio. Es un entry point aparte del servidor Ktor:
- * no abre puertos y habla JSON-RPC por la entrada/salida estándar del proceso.
- * La salida estándar queda reservada al protocolo, por eso se envía el log a stderr.
+ * Servidor MCP académico sobre stdio. Es un entry point aparte del servidor Ktor: no abre puertos y
+ * habla JSON-RPC por la entrada/salida estándar del proceso. La salida estándar queda reservada al
+ * protocolo, por eso se envía el log a stderr.
  */
 tasks.register<JavaExec>("runMcpStdio") {
     group = "application"

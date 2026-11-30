@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.time.Clock
 import org.basadrito.app.designsystem.*
 import org.basadrito.app.domain.academic.AcademicTask
 import org.basadrito.app.domain.academic.AssignmentSubmissionDetail
@@ -30,14 +31,13 @@ import org.basadrito.app.domain.academic.AssignmentSubmissionFile
 import org.basadrito.app.domain.academic.SubmissionState
 import org.basadrito.app.domain.academic.TaskAttachment
 import org.basadrito.app.domain.courses.CourseSummary
-import kotlin.time.Clock
 
 private const val MAX_APP_UPLOAD_MB = 20
 
 /**
- * Pantalla de tarea de escritorio: enunciado y adjuntos del docente, entrega actual,
- * borrador y confirmación explícita para calificación. Solo muestra datos de Moodle;
- * lo que el proveedor no publica queda como estado vacío explícito.
+ * Pantalla de tarea de escritorio: enunciado y adjuntos del docente, entrega actual, borrador y
+ * confirmación explícita para calificación. Solo muestra datos de Moodle; lo que el proveedor no
+ * publica queda como estado vacío explícito.
  */
 @Composable
 internal fun TaskDetailDesktop(
@@ -67,29 +67,67 @@ internal fun TaskDetailDesktop(
     val due = task.dueAtEpochSeconds
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(scroll),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Column(Modifier.widthIn(max = 1280.dp).fillMaxWidth().padding(bottom = 24.dp)) {
-                DesktopOutlinePill("Volver al curso", onClick = onBack,
-                    leading = { DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(14.dp), color = palette.strong) })
+                DesktopOutlinePill(
+                    "Volver al curso",
+                    onClick = onBack,
+                    leading = {
+                        DeskIcon(
+                            DeskIconKind.ARROW_LEFT,
+                            Modifier.size(14.dp),
+                            color = palette.strong,
+                        )
+                    },
+                )
                 Spacer(Modifier.height(12.dp))
-                Text(courseDisplayName(course.name), color = palette.muted, fontSize = 12.sp,
-                    lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    courseDisplayName(course.name),
+                    color = palette.muted,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Spacer(Modifier.height(3.dp))
-                Text(task.name, color = palette.strong, fontSize = 30.sp, lineHeight = 36.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    task.name,
+                    color = palette.strong,
+                    fontSize = 30.sp,
+                    lineHeight = 36.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     DesktopPill(
                         label = due?.let { "Vence ${dueDateLine(it)}" } ?: "Sin fecha de entrega",
                         height = 28.dp,
                         leading = {
-                            DeskIcon(DeskIconKind.CALENDAR, Modifier.size(13.dp),
-                                color = if (due != null && due < now) palette.warning else palette.muted)
+                            DeskIcon(
+                                DeskIconKind.CALENDAR,
+                                Modifier.size(13.dp),
+                                color =
+                                    if (due != null && due < now) palette.warning
+                                    else palette.muted,
+                            )
                         },
                     )
                     DesktopBadge(status.label, color = status.color)
                     detail?.grade?.let { DesktopBadge("Nota $it", color = ApprovedGreen) }
-                    due?.let { DesktopBadge(deadlineChip(it, now), color = if (it < now) palette.warning else CautionAmber) }
+                    due?.let {
+                        DesktopBadge(
+                            deadlineChip(it, now),
+                            color = if (it < now) palette.warning else CautionAmber,
+                        )
+                    }
                 }
                 Spacer(Modifier.height(18.dp))
 
@@ -98,33 +136,58 @@ internal fun TaskDetailDesktop(
                     Spacer(Modifier.height(16.dp))
                 }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(840f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(
+                        Modifier.weight(840f),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
                         StatementCard(description, ui.loading && detail == null)
-                        AttachmentsCard(attachments, ui.loading && detail == null, canDownload, onDownloadAttachment)
+                        AttachmentsCard(
+                            attachments,
+                            ui.loading && detail == null,
+                            canDownload,
+                            onDownloadAttachment,
+                        )
                     }
-                    Column(Modifier.weight(419f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        SubmissionCard(ui, detail, status, canSelectFile, onRetry, onSelectFile, onSaveDraft,
-                            onRequestSubmit)
+                    Column(
+                        Modifier.weight(419f),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        SubmissionCard(
+                            ui,
+                            detail,
+                            status,
+                            canSelectFile,
+                            onRetry,
+                            onSelectFile,
+                            onSaveDraft,
+                            onRequestSubmit,
+                        )
                     }
                 }
             }
         }
     }
 
-    if (ui.confirming) SubmitConfirmationDialog(task, detail, ui.submitting, onDismissConfirm, onConfirmSubmit)
+    if (ui.confirming)
+        SubmitConfirmationDialog(task, detail, ui.submitting, onDismissConfirm, onConfirmSubmit)
 }
 
 private data class TaskStatus(val label: String, val color: Color)
 
-private fun taskStatus(state: SubmissionState, graded: Boolean, palette: GlassPalette): TaskStatus = when {
-    graded -> TaskStatus("Calificada", ApprovedGreen)
-    state == SubmissionState.SUBMITTED -> TaskStatus("Entregada", SpreadIndigo)
-    state == SubmissionState.DRAFT -> TaskStatus("Borrador guardado", CautionAmber)
-    state == SubmissionState.NEW || state == SubmissionState.REOPENED -> TaskStatus("Pendiente", palette.muted)
-    else -> TaskStatus("Estado no disponible", palette.faint)
-}
+private fun taskStatus(state: SubmissionState, graded: Boolean, palette: GlassPalette): TaskStatus =
+    when {
+        graded -> TaskStatus("Calificada", ApprovedGreen)
+        state == SubmissionState.SUBMITTED -> TaskStatus("Entregada", SpreadIndigo)
+        state == SubmissionState.DRAFT -> TaskStatus("Borrador guardado", CautionAmber)
+        state == SubmissionState.NEW || state == SubmissionState.REOPENED ->
+            TaskStatus("Pendiente", palette.muted)
+        else -> TaskStatus("Estado no disponible", palette.faint)
+    }
 
 @Composable
 private fun LoadFailureCard(message: String, onRetry: () -> Unit) {
@@ -134,8 +197,12 @@ private fun LoadFailureCard(message: String, onRetry: () -> Unit) {
             IconTile(DeskIconKind.ALERT, palette.warning, 40.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("No se pudo consultar la tarea", color = palette.strong, fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold)
+                Text(
+                    "No se pudo consultar la tarea",
+                    color = palette.strong,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 Text(message, color = palette.muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
             Spacer(Modifier.width(12.dp))
@@ -155,7 +222,8 @@ private fun StatementCard(description: String, loading: Boolean) {
         }
         Spacer(Modifier.height(14.dp))
         when {
-            description.isNotBlank() -> Text(description, color = palette.muted, fontSize = 13.sp, lineHeight = 20.sp)
+            description.isNotBlank() ->
+                Text(description, color = palette.muted, fontSize = 13.sp, lineHeight = 20.sp)
             loading -> DesktopEmpty("Consultando el enunciado…")
             else -> DesktopEmpty("La tarea no publica un enunciado en Moodle.")
         }
@@ -175,16 +243,20 @@ private fun AttachmentsCard(
             DesktopSectionTitle("Adjuntos del docente")
             Spacer(Modifier.weight(1f))
             if (attachments.isNotEmpty()) {
-                DesktopBadge(countLabel(attachments.size, "adjunto", "adjuntos"), color = palette.muted)
+                DesktopBadge(
+                    countLabel(attachments.size, "adjunto", "adjuntos"),
+                    color = palette.muted,
+                )
             }
         }
         Spacer(Modifier.height(12.dp))
         when {
-            attachments.isNotEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                attachments.forEach { attachment ->
-                    TaskAttachmentRow(attachment, canDownload) { onDownload(attachment) }
+            attachments.isNotEmpty() ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    attachments.forEach { attachment ->
+                        TaskAttachmentRow(attachment, canDownload) { onDownload(attachment) }
+                    }
                 }
-            }
             loading -> DesktopEmpty("Consultando los adjuntos…")
             else -> DesktopEmpty("El enunciado no tiene adjuntos.")
         }
@@ -192,23 +264,42 @@ private fun AttachmentsCard(
 }
 
 @Composable
-private fun TaskAttachmentRow(attachment: TaskAttachment, canDownload: Boolean, onDownload: () -> Unit) {
+private fun TaskAttachmentRow(
+    attachment: TaskAttachment,
+    canDownload: Boolean,
+    onDownload: () -> Unit,
+) {
     val palette = LocalGlassPalette.current
     val kind = fileIconKind(attachment.name, attachment.mimeType) ?: DeskIconKind.FILE_TEXT
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
             .background(palette.track.copy(alpha = 0.14f))
             .padding(start = 10.dp, top = 7.dp, end = 6.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        DeskIcon(kind, Modifier.size(15.dp), color = moduleTint(kind, palette),
-            description = iconDescription(kind))
+        DeskIcon(
+            kind,
+            Modifier.size(15.dp),
+            color = moduleTint(kind, palette),
+            description = iconDescription(kind),
+        )
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(attachment.name, color = palette.strong, fontSize = 11.sp, maxLines = 1,
-                overflow = TextOverflow.Ellipsis)
-            Text(fileLine(attachment.name, attachment.mimeType, attachment.sizeBytes),
-                color = palette.faint, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                attachment.name,
+                color = palette.strong,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                fileLine(attachment.name, attachment.mimeType, attachment.sizeBytes),
+                color = palette.faint,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         DownloadAttachmentAction(attachment.name, canDownload, onDownload)
     }
@@ -228,7 +319,12 @@ private fun DownloadAttachmentAction(name: String, canDownload: Boolean, onDownl
         ) {
             DeskIcon(DeskIconKind.DOWNLOAD, Modifier.size(13.dp), color = palette.accent)
             Spacer(Modifier.width(4.dp))
-            Text("Descargar", color = palette.accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Descargar",
+                color = palette.accent,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
     } else {
         Row(
@@ -264,11 +360,20 @@ private fun SubmissionCard(
         Spacer(Modifier.height(12.dp))
         when {
             detail == null && ui.loading -> DesktopEmpty("Consultando tu entrega…")
-            detail == null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DesktopEmpty("No se pudo consultar tu entrega.")
-                DesktopOutlinePill("Reintentar", onClick = onRetry)
-            }
-            else -> SubmissionBody(ui, detail, canSelectFile, onSelectFile, onSaveDraft, onRequestSubmit)
+            detail == null ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DesktopEmpty("No se pudo consultar tu entrega.")
+                    DesktopOutlinePill("Reintentar", onClick = onRetry)
+                }
+            else ->
+                SubmissionBody(
+                    ui,
+                    detail,
+                    canSelectFile,
+                    onSelectFile,
+                    onSaveDraft,
+                    onRequestSubmit,
+                )
         }
         if (ui.actionError != null) {
             Spacer(Modifier.height(10.dp))
@@ -285,7 +390,9 @@ private fun SubmissionCard(
         Spacer(Modifier.height(10.dp))
         Text(
             "Los archivos y el estado se leen de Moodle: la app no supone una entrega que el aula no registre.",
-            color = palette.faint, fontSize = 10.sp, lineHeight = 14.sp,
+            color = palette.faint,
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
         )
     }
 }
@@ -314,21 +421,37 @@ private fun SubmissionBody(
     DesktopDivider()
     Spacer(Modifier.height(12.dp))
 
-    Text("Adjuntar archivo", color = palette.strong, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    Text(
+        "Adjuntar archivo",
+        color = palette.strong,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
     Spacer(Modifier.height(6.dp))
     when {
-        !canSelectFile -> Text("La selección de archivos no está disponible en este equipo.",
-            color = palette.muted, fontSize = 11.sp, lineHeight = 16.sp)
+        !canSelectFile ->
+            Text(
+                "La selección de archivos no está disponible en este equipo.",
+                color = palette.muted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            )
         detail.policy.canStartFileDraft -> {
-            Text(ui.pickedFile?.let { "Archivo listo: ${it.name}" }
-                ?: "Selecciona el archivo que quieres guardar como borrador.",
-                color = palette.muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text(
+                ui.pickedFile?.let { "Archivo listo: ${it.name}" }
+                    ?: "Selecciona el archivo que quieres guardar como borrador.",
+                color = palette.muted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            )
             Spacer(Modifier.height(8.dp))
             DesktopOutlinePill(
                 label = if (ui.pickedFile == null) "Seleccionar archivo" else "Cambiar archivo",
                 onClick = onSelectFile,
                 enabled = !busy,
-                leading = { DeskIcon(DeskIconKind.PLUS, Modifier.size(14.dp), color = palette.strong) },
+                leading = {
+                    DeskIcon(DeskIconKind.PLUS, Modifier.size(14.dp), color = palette.strong)
+                },
             )
             Spacer(Modifier.height(8.dp))
             DesktopSolidPill(
@@ -336,41 +459,79 @@ private fun SubmissionBody(
                 onClick = onSaveDraft,
                 enabled = ui.pickedFile != null && !busy,
                 leading = {
-                    if (ui.savingDraft) CircularProgressIndicator(Modifier.size(13.dp), color = palette.base, strokeWidth = 2.dp)
+                    if (ui.savingDraft)
+                        CircularProgressIndicator(
+                            Modifier.size(13.dp),
+                            color = palette.base,
+                            strokeWidth = 2.dp,
+                        )
                     else DeskIcon(DeskIconKind.SAVE, Modifier.size(14.dp), color = palette.base)
                 },
             )
             Spacer(Modifier.height(6.dp))
-            Text("Guardar como borrador no envía nada a calificación.", color = palette.faint,
-                fontSize = 10.sp, lineHeight = 14.sp)
+            Text(
+                "Guardar como borrador no envía nada a calificación.",
+                color = palette.faint,
+                fontSize = 10.sp,
+                lineHeight = 14.sp,
+            )
         }
-        else -> Text(detail.policy.explanation ?: "Moodle no permite preparar esta entrega desde la app.",
-            color = palette.muted, fontSize = 11.sp, lineHeight = 16.sp)
+        else ->
+            Text(
+                detail.policy.explanation
+                    ?: "Moodle no permite preparar esta entrega desde la app.",
+                color = palette.muted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            )
     }
     Spacer(Modifier.height(6.dp))
-    Text(uploadLimitLine(detail.policy.maxBytes), color = palette.faint, fontSize = 10.sp, lineHeight = 14.sp)
+    Text(
+        uploadLimitLine(detail.policy.maxBytes),
+        color = palette.faint,
+        fontSize = 10.sp,
+        lineHeight = 14.sp,
+    )
 
     Spacer(Modifier.height(12.dp))
     DesktopDivider()
     Spacer(Modifier.height(12.dp))
 
-    Text("Confirmar envío", color = palette.strong, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    Text(
+        "Confirmar envío",
+        color = palette.strong,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
     Spacer(Modifier.height(6.dp))
-    Text(detail.submitExplanation ?: "El borrador guardado se enviará para calificación.",
-        color = palette.muted, fontSize = 11.sp, lineHeight = 16.sp)
+    Text(
+        detail.submitExplanation ?: "El borrador guardado se enviará para calificación.",
+        color = palette.muted,
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+    )
     Spacer(Modifier.height(8.dp))
     DesktopSolidPill(
         label = if (ui.submitting) "Enviando…" else "Confirmar envío",
         onClick = onRequestSubmit,
         enabled = detail.canSubmit && !busy,
         leading = {
-            if (ui.submitting) CircularProgressIndicator(Modifier.size(13.dp), color = palette.base, strokeWidth = 2.dp)
+            if (ui.submitting)
+                CircularProgressIndicator(
+                    Modifier.size(13.dp),
+                    color = palette.base,
+                    strokeWidth = 2.dp,
+                )
             else DeskIcon(DeskIconKind.SEND, Modifier.size(14.dp), color = palette.base)
         },
     )
     Spacer(Modifier.height(6.dp))
-    Text("El envío para calificación no se puede deshacer desde la app.", color = palette.faint,
-        fontSize = 10.sp, lineHeight = 14.sp)
+    Text(
+        "El envío para calificación no se puede deshacer desde la app.",
+        color = palette.faint,
+        fontSize = 10.sp,
+        lineHeight = 14.sp,
+    )
 }
 
 @Composable
@@ -378,17 +539,34 @@ private fun SubmissionFileRow(file: AssignmentSubmissionFile) {
     val palette = LocalGlassPalette.current
     val kind = fileIconKind(file.name, file.mimeType) ?: DeskIconKind.FILE_TEXT
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
             .background(palette.track.copy(alpha = 0.14f))
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        DeskIcon(kind, Modifier.size(15.dp), color = moduleTint(kind, palette), description = iconDescription(kind))
+        DeskIcon(
+            kind,
+            Modifier.size(15.dp),
+            color = moduleTint(kind, palette),
+            description = iconDescription(kind),
+        )
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(file.name, color = palette.strong, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(fileLine(file.name, file.mimeType, file.sizeBytes), color = palette.faint, fontSize = 10.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                file.name,
+                color = palette.strong,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                fileLine(file.name, file.mimeType, file.sizeBytes),
+                color = palette.faint,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -407,15 +585,21 @@ private fun SubmitConfirmationDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(task.name, fontWeight = FontWeight.SemiBold)
-                Text("La entrega se enviará para calificación. Moodle dejará de permitir editar el borrador desde la app.")
+                Text(
+                    "La entrega se enviará para calificación. Moodle dejará de permitir editar el borrador desde la app."
+                )
                 val files = detail?.files.orEmpty()
                 if (files.isNotEmpty()) Text("Archivos: " + files.joinToString(", ") { it.name })
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = !submitting) { Text("Sí, enviar para calificación") }
+            TextButton(onClick = onConfirm, enabled = !submitting) {
+                Text("Sí, enviar para calificación")
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !submitting) { Text("Cancelar") } },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !submitting) { Text("Cancelar") }
+        },
     )
 }
 
@@ -425,19 +609,22 @@ private fun fileLine(name: String, mimeType: String, sizeBytes: Long): String {
     return listOf(format, size).filter { it.isNotBlank() }.joinToString(" · ")
 }
 
-private fun sizeLabel(bytes: Long): String = when {
-    bytes <= 0 -> "tamaño no informado"
-    bytes < 1024 -> "$bytes B"
-    bytes < 1024L * 1024L -> "${decimalText(bytes / 1024.0, 0)} KB"
-    else -> "${decimalText(bytes / (1024.0 * 1024.0), 1)} MB"
-}
+private fun sizeLabel(bytes: Long): String =
+    when {
+        bytes <= 0 -> "tamaño no informado"
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024L * 1024L -> "${decimalText(bytes / 1024.0, 0)} KB"
+        else -> "${decimalText(bytes / (1024.0 * 1024.0), 1)} MB"
+    }
 
 private fun uploadLimitLine(providerMaxBytes: Long?): String {
     val providerMb = providerMaxBytes?.takeIf { it > 0 }?.let { it / (1024.0 * 1024.0) }
-    val detail = when {
-        providerMb == null -> ""
-        providerMb < MAX_APP_UPLOAD_MB -> " Moodle limita esta tarea a ${decimalText(providerMb, 1)} MB."
-        else -> " Moodle permite hasta ${decimalText(providerMb, 0)} MB."
-    }
+    val detail =
+        when {
+            providerMb == null -> ""
+            providerMb < MAX_APP_UPLOAD_MB ->
+                " Moodle limita esta tarea a ${decimalText(providerMb, 1)} MB."
+            else -> " Moodle permite hasta ${decimalText(providerMb, 0)} MB."
+        }
     return "Límite de la app: $MAX_APP_UPLOAD_MB MB por archivo.$detail"
 }

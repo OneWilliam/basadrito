@@ -1,6 +1,7 @@
 package org.basadrito.app.mcp
 
 import androidx.sqlite.SQLiteException
+import java.io.File
 import kotlinx.coroutines.flow.first
 import org.basadrito.app.data.cache.AccountOwner
 import org.basadrito.app.data.cache.CacheStorageException
@@ -17,7 +18,6 @@ import org.basadrito.app.domain.auth.AccountId
 import org.basadrito.app.domain.calendar.CalendarMonth
 import org.basadrito.app.domain.calendar.PersonalItem
 import org.basadrito.app.domain.courses.CourseSummary
-import java.io.File
 
 /** La base local no existe, no tiene datos sincronizados o no se puede leer. */
 class LocalDataUnavailable(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -30,8 +30,8 @@ data class LocalAcademicSnapshot(
 )
 
 /**
- * Fuentes locales de un mes del calendario. Cada campo distingue "no descargado"
- * ([classes] o [tasks] en null) de una lista vacía correcta.
+ * Fuentes locales de un mes del calendario. Cada campo distingue "no descargado" ([classes] o
+ * [tasks] en null) de una lista vacía correcta.
  */
 data class LocalCalendarMonth(
     val classes: List<AcademicClass>?,
@@ -40,8 +40,8 @@ data class LocalCalendarMonth(
 )
 
 /**
- * Puerto mínimo de lectura que necesitan las herramientas MCP. No usa red ni la
- * sesión web: solo la base Room que la app de escritorio mantiene sincronizada.
+ * Puerto mínimo de lectura que necesitan las herramientas MCP. No usa red ni la sesión web: solo la
+ * base Room que la app de escritorio mantiene sincronizada.
  */
 interface AcademicLocalStore : AutoCloseable {
     /** Datos de la cuenta local con la instantánea más reciente, o null si no hay ninguna. */
@@ -56,30 +56,41 @@ interface AcademicLocalStore : AutoCloseable {
         /** Variable de entorno para apuntar a otra copia de la base local. */
         const val DATABASE_PATH_ENV = "BASADRITO_DB_PATH"
 
-        fun databasePath(): String = System.getenv(DATABASE_PATH_ENV)?.takeIf { it.isNotBlank() }
-            ?: File(File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "Basadrito"),
-                "academic-cache.db").path
+        fun databasePath(): String =
+            System.getenv(DATABASE_PATH_ENV)?.takeIf { it.isNotBlank() }
+                ?: File(
+                        File(
+                            System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"),
+                            "Basadrito",
+                        ),
+                        "academic-cache.db",
+                    )
+                    .path
 
         /**
-         * Abre la misma base que usa la app de escritorio. Si el archivo todavía no
-         * existe no se crea uno vacío: las herramientas responden sin datos.
+         * Abre la misma base que usa la app de escritorio. Si el archivo todavía no existe no se
+         * crea uno vacío: las herramientas responden sin datos.
          */
         fun open(path: String = databasePath()): AcademicLocalStore {
             val file = File(path)
-            if (!file.isFile) return UnavailableStore(LocalDataUnavailable(
-                "No se encontró la base local de Basadrito en '$path'. Abre la app de escritorio, " +
-                    "inicia sesión y actualiza Inicio para sincronizar los datos académicos."))
+            if (!file.isFile)
+                return UnavailableStore(
+                    LocalDataUnavailable(
+                        "No se encontró la base local de Basadrito en '$path'. Abre la app de escritorio, " +
+                            "inicia sesión y actualiza Inicio para sincronizar los datos académicos."
+                    )
+                )
             return RoomStore(openAcademicDatabase(file.absolutePath))
         }
     }
 }
 
 /**
- * Implementación sobre Room. Reutiliza los mismos adaptadores que la app
- * ([RoomAcademicCache], [RoomCourseCache], [RoomAgendaCache]) y solo emite lecturas.
+ * Implementación sobre Room. Reutiliza los mismos adaptadores que la app ([RoomAcademicCache],
+ * [RoomCourseCache], [RoomAgendaCache]) y solo emite lecturas.
  *
- * Room no expone un modo de apertura de solo lectura en KMP; la conexión es de
- * escritura pero este proceso nunca inserta, actualiza ni borra filas.
+ * Room no expone un modo de apertura de solo lectura en KMP; la conexión es de escritura pero este
+ * proceso nunca inserta, actualiza ni borra filas.
  */
 private class RoomStore(private val database: AcademicDatabase) : AcademicLocalStore {
     private val academic = RoomAcademicCache(database)
@@ -112,9 +123,9 @@ private class RoomStore(private val database: AcademicDatabase) : AcademicLocalS
     }
 
     /**
-     * Sin sesión que indique la cuenta activa, se elige la cuenta local con la
-     * instantánea más reciente. Es la única regla nueva de este módulo: no expone
-     * códigos universitarios ni permite consultar una cuenta arbitraria.
+     * Sin sesión que indique la cuenta activa, se elige la cuenta local con la instantánea más
+     * reciente. Es la única regla nueva de este módulo: no expone códigos universitarios ni permite
+     * consultar una cuenta arbitraria.
      */
     private suspend fun newestAccount(): CachedAccount? {
         val owners = identities.all().map { AccountOwner(AccountId(it.id)) }
@@ -124,8 +135,11 @@ private class RoomStore(private val database: AcademicDatabase) : AcademicLocalS
         for (owner in owners) {
             val snapshot = academic.read(owner)
             val cached = courses.read(owner)
-            val stamp = maxOf(snapshot?.updatedAtMillis?.values?.maxOrNull() ?: Long.MIN_VALUE,
-                cached?.updatedAtMillis ?: Long.MIN_VALUE)
+            val stamp =
+                maxOf(
+                    snapshot?.updatedAtMillis?.values?.maxOrNull() ?: Long.MIN_VALUE,
+                    cached?.updatedAtMillis ?: Long.MIN_VALUE,
+                )
             if (stamp > newest) {
                 newest = stamp
                 selected = CachedAccount(owner, snapshot, cached)
@@ -134,13 +148,14 @@ private class RoomStore(private val database: AcademicDatabase) : AcademicLocalS
         return selected?.takeIf { newest != Long.MIN_VALUE }
     }
 
-    private suspend fun <T> storage(block: suspend () -> T): T = try {
-        block()
-    } catch (error: CacheStorageException) {
-        throw error
-    } catch (error: SQLiteException) {
-        throw LocalDataUnavailable("No se pudo leer la base local de Basadrito.", error)
-    }
+    private suspend fun <T> storage(block: suspend () -> T): T =
+        try {
+            block()
+        } catch (error: CacheStorageException) {
+            throw error
+        } catch (error: SQLiteException) {
+            throw LocalDataUnavailable("No se pudo leer la base local de Basadrito.", error)
+        }
 
     override fun close() = database.close()
 }
@@ -148,5 +163,6 @@ private class RoomStore(private val database: AcademicDatabase) : AcademicLocalS
 /** Sustituto cuando la base no está disponible: cada lectura falla con un mensaje claro. */
 private class UnavailableStore(private val error: LocalDataUnavailable) : AcademicLocalStore {
     override suspend fun readAcademic(): LocalAcademicSnapshot? = throw error
+
     override suspend fun readMonth(month: CalendarMonth): LocalCalendarMonth? = throw error
 }

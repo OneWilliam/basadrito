@@ -1,10 +1,5 @@
 package org.basadrito.app
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import org.basadrito.app.feature.tools.ConsultantStt
-import org.basadrito.app.feature.tools.FaseStt
-import org.basadrito.app.feature.tools.Transcripcion
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
@@ -18,24 +13,31 @@ import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.DataLine
 import javax.sound.sampled.TargetDataLine
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.basadrito.app.feature.tools.ConsultantStt
+import org.basadrito.app.feature.tools.FaseStt
+import org.basadrito.app.feature.tools.Transcripcion
 
 /**
- * STT del consultor en escritorio con whisper.cpp en modo sesión continua:
- * `whisper-server` corre en 127.0.0.1 (modelo cargado una sola vez), el micrófono
- * se captura con javax.sound y cada silencio corto envía su trozo al server para
- * confirmarlo. Mientras se habla, `textoVivo` muestra lo ya confirmado más el
- * trozo abierto en reconocimiento (que se corrige solo); al cerrar la sesión
- * llega la transcripción completa. El binario y el modelo (~62 MB) se descargan
- * la primera vez a `%APPDATA%\basadrito\stt`; después no hay red.
+ * STT del consultor en escritorio con whisper.cpp en modo sesión continua: `whisper-server` corre
+ * en 127.0.0.1 (modelo cargado una sola vez), el micrófono se captura con javax.sound y cada
+ * silencio corto envía su trozo al server para confirmarlo. Mientras se habla, `textoVivo` muestra
+ * lo ya confirmado más el trozo abierto en reconocimiento (que se corrige solo); al cerrar la
+ * sesión llega la transcripción completa. El binario y el modelo (~62 MB) se descargan la primera
+ * vez a `%APPDATA%\basadrito\stt`; después no hay red.
  */
 class DesktopWhisperStt : ConsultantStt {
     // El orden importa: raiz debe existir antes de que _fase evalue archivosListos().
-    private val raiz: File = File(
-        System.getenv("APPDATA") ?: System.getProperty("user.home"),
-        if (System.getenv("APPDATA") != null) "basadrito${File.separator}stt" else ".basadrito${File.separator}stt",
-    )
+    private val raiz: File =
+        File(
+            System.getenv("APPDATA") ?: System.getProperty("user.home"),
+            if (System.getenv("APPDATA") != null) "basadrito${File.separator}stt"
+            else ".basadrito${File.separator}stt",
+        )
 
-    private val _fase = MutableStateFlow(if (archivosListos()) FaseStt.Lista else FaseStt.NoDescargado)
+    private val _fase =
+        MutableStateFlow(if (archivosListos()) FaseStt.Lista else FaseStt.NoDescargado)
     override val fase: StateFlow<FaseStt> = _fase
 
     private val _progreso = MutableStateFlow<Float?>(null)
@@ -61,9 +63,10 @@ class DesktopWhisperStt : ConsultantStt {
     private val generacion = AtomicLong(0) // cambia al confirmar: invalida parciales tardíos
     // El server de whisper no es seguro para requests concurrentes (segfault probado):
     // TODA inferencia pasa por esta cola de un solo hilo.
-    private val colaPost = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
-        Thread(r, "consultor-stt-post").apply { isDaemon = true }
-    }
+    private val colaPost =
+        java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "consultor-stt-post").apply { isDaemon = true }
+        }
     private val servidor = AtomicReference<Process?>(null)
     private val micLinea = AtomicReference<TargetDataLine?>(null)
     private val ids = AtomicLong(0)
@@ -72,10 +75,14 @@ class DesktopWhisperStt : ConsultantStt {
     private val bytesTotales = java.util.concurrent.atomic.AtomicLong(0)
 
     private fun modelo() = File(raiz, "ggml-$MODELO.bin")
+
     private fun archivoLlamado(nombre: String): File? =
-        if (!raiz.isDirectory) null else raiz.walkTopDown().firstOrNull {
-            it.isFile && it.name.equals(nombre, ignoreCase = true)
-        }
+        if (!raiz.isDirectory) null
+        else
+            raiz.walkTopDown().firstOrNull {
+                it.isFile && it.name.equals(nombre, ignoreCase = true)
+            }
+
     private fun servidorExe(): File? = archivoLlamado("whisper-server.exe")
 
     private fun archivosListos(): Boolean = servidorExe() != null && modelo().isFile
@@ -88,15 +95,19 @@ class DesktopWhisperStt : ConsultantStt {
         }
         if (_fase.value != FaseStt.NoDescargado) return
         _fase.value = FaseStt.Descargando
-        Thread({
-            try {
-                descargarTodo()
-                _fase.value = FaseStt.Lista
-            } catch (error: Exception) {
-                println("stt desktop: descarga falló — ${error.message}")
-                _fase.value = FaseStt.NoDescargado
-            }
-        }, "consultor-stt-descarga").start()
+        Thread(
+                {
+                    try {
+                        descargarTodo()
+                        _fase.value = FaseStt.Lista
+                    } catch (error: Exception) {
+                        println("stt desktop: descarga falló — ${error.message}")
+                        _fase.value = FaseStt.NoDescargado
+                    }
+                },
+                "consultor-stt-descarga",
+            )
+            .start()
     }
 
     private fun descargarTodo() {
@@ -217,7 +228,7 @@ class DesktopWhisperStt : ConsultantStt {
             val t0 = System.currentTimeMillis()
             var ruidoBase = 0.0
             var umbral = 0.0
-            var cursor = 0            // offset del trozo abierto
+            var cursor = 0 // offset del trozo abierto
             var ultimoHablado = 0L
             var ultimoParcial = 0L
             var tieneHabla = false
@@ -226,7 +237,7 @@ class DesktopWhisperStt : ConsultantStt {
             fun confirmar(desde: Int, hasta: Int) {
                 if (hasta - desde < 16_000) return
                 val wav = pcmSlice(pcm, desde, hasta) // instantánea en el hilo de sesión
-                generacion.incrementAndGet()          // invalida parciales de esta zona
+                generacion.incrementAndGet() // invalida parciales de esta zona
                 _procesando.value = true
                 nPost++
                 colaPost.submit {
@@ -239,7 +250,9 @@ class DesktopWhisperStt : ConsultantStt {
                             }
                             publicar(confirmado, "")
                         }
-                    } finally { _procesando.value = false }
+                    } finally {
+                        _procesando.value = false
+                    }
                 }
             }
 
@@ -247,10 +260,16 @@ class DesktopWhisperStt : ConsultantStt {
                 while (activo.get()) {
                     val leidos = mic.read(buffer, 0, buffer.size)
                     if (leidos <= 0) continue
-                    synchronized(pcm) { pcm.write(buffer, 0, leidos); posicion.set(pcm.size().toLong()) }
+                    synchronized(pcm) {
+                        pcm.write(buffer, 0, leidos)
+                        posicion.set(pcm.size().toLong())
+                    }
                     val ahora = System.currentTimeMillis() - t0
                     val rms = rms(buffer, leidos)
-                    _nivel.value = (rms * 10.0).coerceIn(0.0, 1.0).toFloat() // realimentación visual: te escucho
+                    _nivel.value =
+                        (rms * 10.0)
+                            .coerceIn(0.0, 1.0)
+                            .toFloat() // realimentación visual: te escucho
                     if (ahora < 400) {
                         ruidoBase = maxOf(ruidoBase, rms)
                         umbral = maxOf(0.01, ruidoBase * 4)
@@ -261,8 +280,14 @@ class DesktopWhisperStt : ConsultantStt {
                         tieneHabla = true
                         ultimoHablado = ahora
                         // primer parcial a los 0.5 s del trozo abierto; luego cada 0.8 s
-                        val maduro = ahora - cursorMs(cursor) > if (abierto.get().isBlank()) 500 else 800
-                        if (!enVuelo.get() && maduro && ahora - ultimoParcial > 400 && hasta - cursor >= 16_000) {
+                        val maduro =
+                            ahora - cursorMs(cursor) > if (abierto.get().isBlank()) 500 else 800
+                        if (
+                            !enVuelo.get() &&
+                                maduro &&
+                                ahora - ultimoParcial > 400 &&
+                                hasta - cursor >= 16_000
+                        ) {
                             ultimoParcial = ahora
                             enVuelo.set(true)
                             nPost++
@@ -275,7 +300,9 @@ class DesktopWhisperStt : ConsultantStt {
                                         abierto.set(texto)
                                         publicar(confirmado, abierto.get())
                                     }
-                                } finally { enVuelo.set(false) }
+                                } finally {
+                                    enVuelo.set(false)
+                                }
                             }
                         }
                     } else if (tieneHabla && ahora - ultimoHablado > 700) {
@@ -310,7 +337,9 @@ class DesktopWhisperStt : ConsultantStt {
             }
             _procesando.value = false
             val final = synchronized(confirmado) { confirmado.toString().trim() }
-            println("stt desktop: sesión ${nowMs(t0) / 1000f} s · audio ${fin / 32000f} s · inferencias $nPost · texto '${final.take(80)}'")
+            println(
+                "stt desktop: sesión ${nowMs(t0) / 1000f} s · audio ${fin / 32000f} s · inferencias $nPost · texto '${final.take(80)}'"
+            )
             if (final.isNotBlank()) {
                 _transcripcion.value = Transcripcion(ids.incrementAndGet(), final)
             }
@@ -327,6 +356,7 @@ class DesktopWhisperStt : ConsultantStt {
     private fun nowMs(t0: Long) = System.currentTimeMillis() - t0
 
     private fun cursorMs(offsetBytes: Int) = offsetBytes * 1000L / 32_000L
+
     private fun publicar(fijo: StringBuilder, voluble: String) {
         val base = synchronized(fijo) { fijo.toString().trim() }
         _textoVivo.value = listOf(base, voluble.trim()).filter { it.isNotBlank() }.joinToString(" ")
@@ -342,28 +372,39 @@ class DesktopWhisperStt : ConsultantStt {
     // ---------------------------------------------------------------- servidor
 
     private fun asegurarServidor(): Boolean {
-        servidor.get()?.let { if (it.isAlive && salud()) return true; it.destroy() }
+        servidor.get()?.let {
+            if (it.isAlive && salud()) return true
+            it.destroy()
+        }
         val exe = servidorExe() ?: return false
         for (p in PUERTOS) {
             puerto = p
-            val proceso = ProcessBuilder(
-                exe.absolutePath,
-                "-m", modelo().absolutePath,
-                "--host", "127.0.0.1",
-                "--port", p.toString(),
-            ).directory(exe.parentFile)
-                .apply {
-                    redirectErrorStream(true)
-                    redirectOutput(File.createTempFile("consultor-whisper-server", ".log"))
-                }
-                .start()
+            val proceso =
+                ProcessBuilder(
+                        exe.absolutePath,
+                        "-m",
+                        modelo().absolutePath,
+                        "--host",
+                        "127.0.0.1",
+                        "--port",
+                        p.toString(),
+                    )
+                    .directory(exe.parentFile)
+                    .apply {
+                        redirectErrorStream(true)
+                        redirectOutput(File.createTempFile("consultor-whisper-server", ".log"))
+                    }
+                    .start()
             servidor.set(proceso)
             // el modelo tarda ~1 s en cargar; se sondea /health hasta 15 s
             var listo = false
             for (intento in 0 until 30) {
                 Thread.sleep(500)
                 if (!proceso.isAlive) break
-                if (salud()) { listo = true; break }
+                if (salud()) {
+                    listo = true
+                    break
+                }
             }
             if (listo) return true
             proceso.destroy()
@@ -372,14 +413,19 @@ class DesktopWhisperStt : ConsultantStt {
         return false
     }
 
-    private fun salud(): Boolean = try {
-        val c = URI.create("http://127.0.0.1:$puerto/health").toURL().openConnection() as HttpURLConnection
-        c.connectTimeout = 1_000
-        c.readTimeout = 1_000
-        val ok = c.responseCode == 200
-        c.disconnect()
-        ok
-    } catch (e: Exception) { false }
+    private fun salud(): Boolean =
+        try {
+            val c =
+                URI.create("http://127.0.0.1:$puerto/health").toURL().openConnection()
+                    as HttpURLConnection
+            c.connectTimeout = 1_000
+            c.readTimeout = 1_000
+            val ok = c.responseCode == 200
+            c.disconnect()
+            ok
+        } catch (e: Exception) {
+            false
+        }
 
     private fun matarServidor() {
         servidor.getAndSet(null)?.destroy()
@@ -390,16 +436,24 @@ class DesktopWhisperStt : ConsultantStt {
         if (pcmWav.size <= 44) return null
         return try {
             val boundary = "----basadrito${System.nanoTime()}"
-            val c = URI.create("http://127.0.0.1:$puerto/inference").toURL().openConnection() as HttpURLConnection
+            val c =
+                URI.create("http://127.0.0.1:$puerto/inference").toURL().openConnection()
+                    as HttpURLConnection
             c.requestMethod = "POST"
             c.doOutput = true
             c.connectTimeout = 2_000
             c.readTimeout = 30_000
             c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             c.outputStream.use { salida ->
-                salida.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"s.wav\"\r\nContent-Type: audio/wav\r\n\r\n".toByteArray())
+                salida.write(
+                    "--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"s.wav\"\r\nContent-Type: audio/wav\r\n\r\n"
+                        .toByteArray()
+                )
                 salida.write(pcmWav)
-                salida.write("\r\n--$boundary\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\nes\r\n--$boundary\r\nContent-Disposition: form-data; name=\"prompt\"\r\n\r\n$PROMPT_DOMINIO\r\n--$boundary\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\njson\r\n--$boundary--\r\n".toByteArray())
+                salida.write(
+                    "\r\n--$boundary\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\nes\r\n--$boundary\r\nContent-Disposition: form-data; name=\"prompt\"\r\n\r\n$PROMPT_DOMINIO\r\n--$boundary\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\njson\r\n--$boundary--\r\n"
+                        .toByteArray()
+                )
             }
             val cuerpo = c.inputStream.bufferedReader(Charsets.UTF_8).readText()
             c.disconnect()
@@ -461,17 +515,29 @@ class DesktopWhisperStt : ConsultantStt {
 
     private fun conCabeceraWav(pcm: ByteArray, tasa: Int): ByteArray {
         val total = pcm.size + 44
-        fun int32(v: Int) = byteArrayOf(
-            v.toByte(), (v shr 8).toByte(), (v shr 16).toByte(), (v shr 24).toByte(),
-        )
+        fun int32(v: Int) =
+            byteArrayOf(
+                v.toByte(),
+                (v shr 8).toByte(),
+                (v shr 16).toByte(),
+                (v shr 24).toByte(),
+            )
 
         fun int16(v: Int) = byteArrayOf(v.toByte(), (v shr 8).toByte())
         val cab = ByteArrayOutputStream(44)
-        cab.write("RIFF".toByteArray()); cab.write(int32(total - 8)); cab.write("WAVE".toByteArray())
-        cab.write("fmt ".toByteArray()); cab.write(int32(16)); cab.write(int16(1))
-        cab.write(int16(1)); cab.write(int32(tasa)); cab.write(int32(tasa * 2))
-        cab.write(int16(2)); cab.write(int16(16))
-        cab.write("data".toByteArray()); cab.write(int32(pcm.size))
+        cab.write("RIFF".toByteArray())
+        cab.write(int32(total - 8))
+        cab.write("WAVE".toByteArray())
+        cab.write("fmt ".toByteArray())
+        cab.write(int32(16))
+        cab.write(int16(1))
+        cab.write(int16(1))
+        cab.write(int32(tasa))
+        cab.write(int32(tasa * 2))
+        cab.write(int16(2))
+        cab.write(int16(16))
+        cab.write("data".toByteArray())
+        cab.write(int32(pcm.size))
         return cab.toByteArray() + pcm
     }
 

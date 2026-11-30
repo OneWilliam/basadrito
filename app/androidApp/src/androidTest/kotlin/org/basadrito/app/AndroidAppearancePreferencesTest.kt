@@ -2,13 +2,14 @@ package org.basadrito.app
 
 import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.UUID
 import org.basadrito.app.designsystem.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.util.UUID
 
 class AndroidAppearancePreferencesTest {
-    @Test fun chosenAppearanceSurvivesAnotherPreferencesInstance() {
+    @Test
+    fun chosenAppearanceSurvivesAnotherPreferencesInstance() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "appearance-test-${UUID.randomUUID()}"
         try {
@@ -18,6 +19,8 @@ class AndroidAppearancePreferencesTest {
             assertEquals(ThemeMode.DARK, AndroidAppearancePreferences(context, name).mode.value)
             first.setMode(ThemeMode.SYSTEM)
             assertEquals(ThemeMode.SYSTEM, AndroidAppearancePreferences(context, name).mode.value)
-        } finally { context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit() }
+        } finally {
+            context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
+        }
     }
 }

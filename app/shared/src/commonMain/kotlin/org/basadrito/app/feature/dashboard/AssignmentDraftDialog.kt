@@ -1,7 +1,7 @@
 package org.basadrito.app.feature.dashboard
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,12 +37,17 @@ internal fun AssignmentDraftDialog(
                     file != null -> Text("Archivo: ${file.name}")
                 }
                 if (policy?.canStartFileDraft == true && !busy && canSelect) {
-                    TextButton(onClick = onSelect) { Text(if (file == null) "Seleccionar archivo" else "Cambiar archivo") }
+                    TextButton(onClick = onSelect) {
+                        Text(if (file == null) "Seleccionar archivo" else "Cambiar archivo")
+                    }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onSave, enabled = file != null && policy?.canStartFileDraft == true && !busy) {
+            TextButton(
+                onClick = onSave,
+                enabled = file != null && policy?.canStartFileDraft == true && !busy,
+            ) {
                 Text("Guardar borrador")
             }
         },

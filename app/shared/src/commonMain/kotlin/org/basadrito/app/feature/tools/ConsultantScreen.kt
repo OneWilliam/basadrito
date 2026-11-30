@@ -40,27 +40,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.time.Instant
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import org.basadrito.app.designsystem.*
+import org.basadrito.app.designsystem.decimalText
+import org.basadrito.app.designsystem.wholeText
 import org.basadrito.app.domain.academic.AcademicFeed
 import org.basadrito.app.domain.academic.CourseGradeDetail
 import org.basadrito.app.domain.courses.CourseSummary
 import org.basadrito.app.feature.dashboard.courseDisplayName
-import org.basadrito.app.designsystem.decimalText
 import org.basadrito.app.feature.dashboard.globalAttendance
 import org.basadrito.app.feature.dashboard.weightedAverage
-import org.basadrito.app.designsystem.wholeText
-import kotlin.time.Instant
 
 /**
- * Consultor de Basadrito con la mascota como persona, en tres vistas:
- * inicio con acciones rápidas, escucha (el STT local llega con el modelo de voz)
- * y chat con respuestas reveladas progresivamente. No hay backend conversacional:
- * el motor responde con plantillas sobre los datos reales de la cuenta y cada
- * respuesta se marca como información local de Basadrito.
+ * Consultor de Basadrito con la mascota como persona, en tres vistas: inicio con acciones rápidas,
+ * escucha (el STT local llega con el modelo de voz) y chat con respuestas reveladas
+ * progresivamente. No hay backend conversacional: el motor responde con plantillas sobre los datos
+ * reales de la cuenta y cada respuesta se marca como información local de Basadrito.
  */
-
 private data class ConsultantSource(val title: String, val detail: String)
 
 private data class ChatMessage(
@@ -72,19 +70,25 @@ private data class ChatMessage(
 
 private data class ConsultantReply(val text: String, val source: ConsultantSource)
 
-private enum class ConsultantView { Home, Chat, Listen }
+private enum class ConsultantView {
+    Home,
+    Chat,
+    Listen,
+}
 
 private const val LOCAL_SOURCE = "Información local de Basadrito"
 
 private fun localSource(title: String) = ConsultantSource(title, LOCAL_SOURCE)
 
-private fun greetingMessage() = ChatMessage(
-    id = 0,
-    fromUser = false,
-    text = "Hola, soy el consultor de Basadrito. Puedo responderte con la información de tu cuenta: " +
-        "horario, promedio, asistencia, créditos y tareas pendientes.",
-    source = localSource("Basadrito › Consultor"),
-)
+private fun greetingMessage() =
+    ChatMessage(
+        id = 0,
+        fromUser = false,
+        text =
+            "Hola, soy el consultor de Basadrito. Puedo responderte con la información de tu cuenta: " +
+                "horario, promedio, asistencia, créditos y tareas pendientes.",
+        source = localSource("Basadrito › Consultor"),
+    )
 
 @Composable
 internal fun ConsultantScreen(
@@ -160,46 +164,51 @@ internal fun ConsultantScreen(
             DesktopOutlinePill(
                 label = "Más herramientas",
                 onClick = onBack,
-                leading = { DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(13.dp), palette.muted) },
+                leading = {
+                    DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(13.dp), palette.muted)
+                },
             )
             Spacer(Modifier.height(12.dp))
         }
         when (view) {
-            ConsultantView.Home -> HomeView(
-                academic = academic,
-                courses = courses,
-                grades = grades,
-                now = now,
-                onAsk = ::send,
-                onDraft = { draft = it },
-                draft = draft,
-                onListen = { view = ConsultantView.Listen },
-            )
-            ConsultantView.Chat -> ChatView(
-                messages = messages,
-                listState = listState,
-                thinking = thinking,
-                hablandoId = hablandoId,
-                onSpeak = { message ->
-                    if (hablandoId == message.id) {
-                        detenerVoz()
-                    } else {
-                        detenerVoz()
-                        voice.hablar(message.text)
-                        hablandoId = message.id
-                    }
-                },
-                onHome = ::irAHome,
-                draft = draft,
-                onDraft = { draft = it },
-                onSend = { send(draft) },
-                onAsk = ::send,
-                onListen = { view = ConsultantView.Listen },
-            )
-            ConsultantView.Listen -> ListenView(
-                onClose = { view = ConsultantView.Chat },
-                onAsk = ::send,
-            )
+            ConsultantView.Home ->
+                HomeView(
+                    academic = academic,
+                    courses = courses,
+                    grades = grades,
+                    now = now,
+                    onAsk = ::send,
+                    onDraft = { draft = it },
+                    draft = draft,
+                    onListen = { view = ConsultantView.Listen },
+                )
+            ConsultantView.Chat ->
+                ChatView(
+                    messages = messages,
+                    listState = listState,
+                    thinking = thinking,
+                    hablandoId = hablandoId,
+                    onSpeak = { message ->
+                        if (hablandoId == message.id) {
+                            detenerVoz()
+                        } else {
+                            detenerVoz()
+                            voice.hablar(message.text)
+                            hablandoId = message.id
+                        }
+                    },
+                    onHome = ::irAHome,
+                    draft = draft,
+                    onDraft = { draft = it },
+                    onSend = { send(draft) },
+                    onAsk = ::send,
+                    onListen = { view = ConsultantView.Listen },
+                )
+            ConsultantView.Listen ->
+                ListenView(
+                    onClose = { view = ConsultantView.Chat },
+                    onAsk = ::send,
+                )
         }
     }
 }
@@ -219,14 +228,20 @@ private fun HomeView(
 ) {
     val palette = LocalGlassPalette.current
     val pending = remember(academic, now) { pendingTasks(academic) }
-    val next = remember(academic.snapshot.classes, courses, now) {
-        academic.snapshot.classes?.let { nextEnrolledClass(courses, it, now) }
-    }
+    val next =
+        remember(academic.snapshot.classes, courses, now) {
+            academic.snapshot.classes?.let { nextEnrolledClass(courses, it, now) }
+        }
     val contextLine = buildString {
-        if (!pending.isNullOrEmpty()) append("Tienes ${pending.size} ${if (pending.size == 1) "tarea pendiente" else "tareas pendientes"}")
+        if (!pending.isNullOrEmpty())
+            append(
+                "Tienes ${pending.size} ${if (pending.size == 1) "tarea pendiente" else "tareas pendientes"}"
+            )
         if (next != null) {
             if (isNotEmpty()) append(" · ")
-            append("Próxima clase: ${courseDisplayName(next.first.name)}, ${relativeDayLabel(next.second, now)}")
+            append(
+                "Próxima clase: ${courseDisplayName(next.first.name)}, ${relativeDayLabel(next.second, now)}"
+            )
         }
         if (isEmpty()) append("Pregúntame por tu horario, promedio, asistencia o tareas.")
     }
@@ -242,11 +257,24 @@ private fun HomeView(
             BasadritoAvatar3D(Modifier.fillMaxSize().widthIn(max = 560.dp))
         }
         Spacer(Modifier.height(16.dp))
-        Text("Hola, soy tu consultor", color = palette.strong, fontSize = 26.sp, lineHeight = 32.sp,
-            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            "Hola, soy tu consultor",
+            color = palette.strong,
+            fontSize = 26.sp,
+            lineHeight = 32.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Spacer(Modifier.height(8.dp))
-        Text(contextLine, color = palette.muted, fontSize = 13.sp, lineHeight = 19.sp,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
+        Text(
+            contextLine,
+            color = palette.muted,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 2,
+        )
         Spacer(Modifier.height(12.dp))
         ModelStatusChip(model = "Modelo local", fase = FaseVoz.NoDisponible)
         Spacer(Modifier.height(24.dp))
@@ -255,14 +283,15 @@ private fun HomeView(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             listOf(
-                "¿Cuál es mi promedio?",
-                "¿Qué clase sigue?",
-                "Tareas pendientes",
-                "¿Cómo va mi asistencia?",
-                "¿Cuántos créditos me faltan?",
-            ).forEach { chip ->
-                DesktopPill(chip, height = 38.dp, onClick = { onAsk(chip) })
-            }
+                    "¿Cuál es mi promedio?",
+                    "¿Qué clase sigue?",
+                    "Tareas pendientes",
+                    "¿Cómo va mi asistencia?",
+                    "¿Cuántos créditos me faltan?",
+                )
+                .forEach { chip ->
+                    DesktopPill(chip, height = 38.dp, onClick = { onAsk(chip) })
+                }
         }
         Spacer(Modifier.weight(0.45f))
         ConsultantComposer(
@@ -287,7 +316,7 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
     val ultima = stt.transcripcion.collectAsState().value
     var simulada by remember { mutableStateOf(false) }
 
-    //-demo: la animación de ensayo sigue visible donde no hay motor todavía.
+    // -demo: la animación de ensayo sigue visible donde no hay motor todavía.
     LaunchedEffect(simulada) {
         if (simulada) {
             delay(2600)
@@ -314,14 +343,28 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
             // Anillos que respiran mientras escucha y crecen con el nivel del micrófono:
             // feedback inmediato de "te estoy escuchando", antes de que haya palabras.
             val rings = rememberInfiniteTransition(label = "anillos")
-            val ring by rings.animateFloat(0f, 1f, infiniteRepeatable(tween(2000), RepeatMode.Restart), "anillo-1")
-            val ring2 by rings.animateFloat(0f, 1f, infiniteRepeatable(tween(2000, delayMillis = 1000), RepeatMode.Restart), "anillo-2")
+            val ring by
+                rings.animateFloat(
+                    0f,
+                    1f,
+                    infiniteRepeatable(tween(2000), RepeatMode.Restart),
+                    "anillo-1",
+                )
+            val ring2 by
+                rings.animateFloat(
+                    0f,
+                    1f,
+                    infiniteRepeatable(tween(2000, delayMillis = 1000), RepeatMode.Restart),
+                    "anillo-2",
+                )
             val impulso = 1f + 0.30f * nivel
             listOf(ring, ring2).forEach { phase ->
                 Box(
                     Modifier.fillMaxHeight(((0.80f + 0.08f * phase) * impulso).coerceIn(0.2f, 1f))
-                        .aspectRatio(1f).alpha(((1f - phase) * (0.35f + 0.45f * nivel)))
-                        .clip(CircleShape).border(BorderStroke(1.5.dp, palette.accent), CircleShape),
+                        .aspectRatio(1f)
+                        .alpha(((1f - phase) * (0.35f + 0.45f * nivel)))
+                        .clip(CircleShape)
+                        .border(BorderStroke(1.5.dp, palette.accent), CircleShape)
                 )
             }
             BasadritoAvatar3D(Modifier.fillMaxHeight(0.74f).aspectRatio(1f))
@@ -335,7 +378,14 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
                     DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(17.dp), palette.muted)
                 }
                 Spacer(Modifier.weight(1f))
-                DesktopIconCircle(description = "Cancelar escucha", onClick = { stt.cancelar(); onClose() }, size = 40.dp) {
+                DesktopIconCircle(
+                    description = "Cancelar escucha",
+                    onClick = {
+                        stt.cancelar()
+                        onClose()
+                    },
+                    size = 40.dp,
+                ) {
                     DeskIcon(DeskIconKind.CLOSE, Modifier.size(17.dp), palette.muted)
                 }
             }
@@ -346,7 +396,9 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
                     escuchandoUi -> "Escuchando…"
                     else -> "Pulsa para hablar"
                 },
-                color = palette.strong, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                color = palette.strong,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.height(8.dp))
             // Lo que whisper reconoce en vivo mientras dura la sesión; se corrige solo.
@@ -354,8 +406,11 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
             if (vivo.isNotBlank()) {
                 Text(
                     vivo,
-                    color = palette.strong, fontSize = 16.sp, lineHeight = 23.sp,
-                    maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    color = palette.strong,
+                    fontSize = 16.sp,
+                    lineHeight = 23.sp,
+                    maxLines = 4,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.widthIn(max = 560.dp),
                 )
@@ -365,11 +420,21 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
                 // Barra explícita de qué tan fuerte llegas al micrófono: el anillo solo
                 // confirma que hay sesión; esto confirma que hay VOZ.
                 Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.width(160.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(palette.card)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        Modifier.width(160.dp)
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(palette.card)
+                    ) {
                         Box(
-                            Modifier.fillMaxWidth((0.04f + nivel).coerceIn(0f, 1f)).fillMaxHeight()
-                                .clip(RoundedCornerShape(3.dp)).background(palette.accent),
+                            Modifier.fillMaxWidth((0.04f + nivel).coerceIn(0f, 1f))
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(palette.accent)
                         )
                     }
                     Text(
@@ -378,18 +443,23 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
                             nivel > 0.95f -> "se satura: baja un poco"
                             else -> "te escucho bien"
                         },
-                        color = palette.faint, fontSize = 11.sp,
+                        color = palette.faint,
+                        fontSize = 11.sp,
                     )
                 }
             }
             Text(
                 when {
                     procesando -> "Whisper corre en tu dispositivo; nada sale a internet."
-                    faseStt == FaseStt.Lista && escuchandoUi -> "Las palabras aparecen al reconocerlas; toca de nuevo para terminar."
-                    faseStt == FaseStt.Lista -> "Enciende el micro; escribiré lo que escuche aquí mismo."
+                    faseStt == FaseStt.Lista && escuchandoUi ->
+                        "Las palabras aparecen al reconocerlas; toca de nuevo para terminar."
+                    faseStt == FaseStt.Lista ->
+                        "Enciende el micro; escribiré lo que escuche aquí mismo."
                     else -> "El reconocimiento de voz correrá localmente en tu dispositivo."
                 },
-                color = palette.faint, fontSize = 12.sp, lineHeight = 17.sp,
+                color = palette.faint,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             Spacer(Modifier.height(12.dp))
@@ -406,7 +476,9 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
                     Column(Modifier.padding(14.dp)) {
                         Text(
                             "Toca el micrófono para descargar el modelo de escucha local (~62 MB). Después funciona sin internet.",
-                            color = palette.muted, fontSize = 12.sp, lineHeight = 17.sp,
+                            color = palette.muted,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
                         )
                         Spacer(Modifier.height(10.dp))
                         DesktopPill("Escribir", height = 32.dp, onClick = onClose)
@@ -418,7 +490,9 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
                     Column(Modifier.padding(14.dp)) {
                         Text(
                             "El modelo de escucha local se integra en una fase posterior. Por ahora, escríbeme.",
-                            color = palette.muted, fontSize = 12.sp, lineHeight = 17.sp,
+                            color = palette.muted,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
                         )
                         Spacer(Modifier.height(10.dp))
                         DesktopPill("Escribir", height = 32.dp, onClick = onClose)
@@ -427,10 +501,14 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
             }
             Spacer(Modifier.height(24.dp))
             Box(
-                Modifier.size(76.dp).clip(CircleShape)
+                Modifier.size(76.dp)
+                    .clip(CircleShape)
                     .background(if (escuchandoUi) palette.accent else palette.card)
                     .border(
-                        BorderStroke(1.dp, if (escuchandoUi) Color.Transparent else palette.cardBorder),
+                        BorderStroke(
+                            1.dp,
+                            if (escuchandoUi) Color.Transparent else palette.cardBorder,
+                        ),
                         CircleShape,
                     )
                     .clickable {
@@ -440,11 +518,16 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
                             else -> simulada = !simulada // sin motor: animación de ensayo
                         }
                     }
-                    .semantics { contentDescription = if (escuchandoUi) "Detener escucha" else "Hablar" },
+                    .semantics {
+                        contentDescription = if (escuchandoUi) "Detener escucha" else "Hablar"
+                    },
                 contentAlignment = Alignment.Center,
             ) {
-                DeskIcon(DeskIconKind.MIC, Modifier.size(28.dp),
-                    if (escuchandoUi) palette.onAccent else palette.strong)
+                DeskIcon(
+                    DeskIconKind.MIC,
+                    Modifier.size(28.dp),
+                    if (escuchandoUi) palette.onAccent else palette.strong,
+                )
             }
             Spacer(Modifier.height(40.dp))
         }
@@ -456,25 +539,29 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
 @Composable
 private fun ModelStatusChip(model: String, fase: FaseVoz, progreso: Float? = null) {
     val palette = LocalGlassPalette.current
-    val (label, color) = when (fase) {
-        FaseVoz.NoDisponible -> "$model · no disponible" to palette.faint
-        FaseVoz.NoDescargado -> "$model · no descargado" to palette.muted
-        FaseVoz.Descargando -> "$model · descargando…" to palette.info
-        FaseVoz.Cargando -> "$model · cargando…" to palette.warning
-        FaseVoz.Lista -> "$model · listo" to Color(0xFF2FB98B)
-    }
-    val texto = if (fase == FaseVoz.Descargando && progreso != null) {
-        "$label ${(progreso * 100).toInt()} %"
-    } else label
-    val detail = when (fase) {
-        FaseVoz.NoDisponible -> "Esta plataforma todavía no tiene motor de voz."
-        FaseVoz.NoDescargado -> "Toca para descargarlo; después corre 100 % local."
-        FaseVoz.Descargando -> "Puedes seguir usando el consultor mientras termina."
-        FaseVoz.Cargando -> "Se está preparando en memoria; tarda unos segundos."
-        FaseVoz.Lista -> "Corre localmente; nada sale de tu dispositivo."
-    }
+    val (label, color) =
+        when (fase) {
+            FaseVoz.NoDisponible -> "$model · no disponible" to palette.faint
+            FaseVoz.NoDescargado -> "$model · no descargado" to palette.muted
+            FaseVoz.Descargando -> "$model · descargando…" to palette.info
+            FaseVoz.Cargando -> "$model · cargando…" to palette.warning
+            FaseVoz.Lista -> "$model · listo" to Color(0xFF2FB98B)
+        }
+    val texto =
+        if (fase == FaseVoz.Descargando && progreso != null) {
+            "$label ${(progreso * 100).toInt()} %"
+        } else label
+    val detail =
+        when (fase) {
+            FaseVoz.NoDisponible -> "Esta plataforma todavía no tiene motor de voz."
+            FaseVoz.NoDescargado -> "Toca para descargarlo; después corre 100 % local."
+            FaseVoz.Descargando -> "Puedes seguir usando el consultor mientras termina."
+            FaseVoz.Cargando -> "Se está preparando en memoria; tarda unos segundos."
+            FaseVoz.Lista -> "Corre localmente; nada sale de tu dispositivo."
+        }
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(palette.card)
+        Modifier.clip(RoundedCornerShape(50))
+            .background(palette.card)
             .border(BorderStroke(1.dp, palette.cardBorder), RoundedCornerShape(50))
             .padding(horizontal = 12.dp, vertical = 7.dp)
             .semantics { contentDescription = "$label. $detail" },
@@ -508,17 +595,34 @@ private fun ChatView(
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Consultor", color = palette.strong, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "Consultor",
+                    color = palette.strong,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF2FB98B)))
-                    Text("En línea · información de tu cuenta", color = palette.faint, fontSize = 11.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "En línea · información de tu cuenta",
+                        color = palette.faint,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
             val voz = LocalConsultantVoice.current
             val faseVoz = voz.fase.collectAsState().value
             if (faseVoz != FaseVoz.Lista) {
-                ModelStatusChip(model = "Modelo de voz", fase = faseVoz, progreso = voz.progreso.collectAsState().value)
+                ModelStatusChip(
+                    model = "Modelo de voz",
+                    fase = faseVoz,
+                    progreso = voz.progreso.collectAsState().value,
+                )
                 Spacer(Modifier.width(10.dp))
             }
             DesktopOutlinePill(
@@ -534,7 +638,9 @@ private fun ChatView(
             contentPadding = PaddingValues(vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            items(messages, key = { it.id }) { message -> MessageBubble(message, hablandoId, onSpeak) }
+            items(messages, key = { it.id }) { message ->
+                MessageBubble(message, hablandoId, onSpeak)
+            }
             if (thinking) item(key = "thinking") { ThinkingBubble() }
         }
         Row(
@@ -542,10 +648,13 @@ private fun ChatView(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             listOf(
-                "¿Dónde veo mi horario?",
-                "¿Cuál es mi promedio?",
-                "¿Cuántas tareas tengo pendientes?",
-            ).forEach { suggestion -> DesktopPill(suggestion, height = 32.dp, onClick = { onAsk(suggestion) }) }
+                    "¿Dónde veo mi horario?",
+                    "¿Cuál es mi promedio?",
+                    "¿Cuántas tareas tengo pendientes?",
+                )
+                .forEach { suggestion ->
+                    DesktopPill(suggestion, height = 32.dp, onClick = { onAsk(suggestion) })
+                }
         }
         Spacer(Modifier.height(10.dp))
         // Puerta de entrada de la voz local: si falta descargar, un toque la trae.
@@ -572,7 +681,9 @@ private fun ThinkingBubble() {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         BasadritoMascot(Modifier.size(30.dp), mood = MascotMood.Thinking)
         Box(
-            Modifier.clip(RoundedCornerShape(16.dp)).background(palette.card).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.clip(RoundedCornerShape(16.dp))
+                .background(palette.card)
+                .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
             ThinkingDots()
         }
@@ -583,7 +694,8 @@ private fun ThinkingBubble() {
 private fun ThinkingDots() {
     val palette = LocalGlassPalette.current
     val pulse = rememberInfiniteTransition(label = "pensando")
-    val alpha by pulse.animateFloat(0.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), "pulso")
+    val alpha by
+        pulse.animateFloat(0.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), "pulso")
     Text("Pensando…", color = palette.faint, fontSize = 12.sp, modifier = Modifier.alpha(alpha))
 }
 
@@ -598,9 +710,10 @@ private fun MessageBubble(
     if (message.fromUser) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Box(
-                Modifier.widthIn(max = 520.dp).clip(RoundedCornerShape(18.dp))
+                Modifier.widthIn(max = 520.dp)
+                    .clip(RoundedCornerShape(18.dp))
                     .background(palette.accent)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Text(message.text, color = palette.onAccent, fontSize = 12.sp, lineHeight = 17.sp)
             }
@@ -608,9 +721,14 @@ private fun MessageBubble(
         return
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        BasadritoMascot(Modifier.size(30.dp), mood = if (hablandoId == message.id) MascotMood.Happy else MascotMood.Idle)
+        BasadritoMascot(
+            Modifier.size(30.dp),
+            mood = if (hablandoId == message.id) MascotMood.Happy else MascotMood.Idle,
+        )
         Column(
-            Modifier.widthIn(max = 560.dp).clip(RoundedCornerShape(16.dp)).background(palette.card)
+            Modifier.widthIn(max = 560.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(palette.card)
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
@@ -621,17 +739,30 @@ private fun MessageBubble(
             }
             message.source?.let { source ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.panel)
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.panel)
                         .padding(horizontal = 11.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     DeskIcon(DeskIconKind.CHECK_CIRCLE, Modifier.size(15.dp), palette.info)
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(source.title, color = palette.strong, fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(source.detail, color = palette.faint, fontSize = 9.sp, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis)
+                        Text(
+                            source.title,
+                            color = palette.strong,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            source.detail,
+                            color = palette.faint,
+                            fontSize = 9.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -644,8 +775,11 @@ private fun MessageBubble(
                 size = 32.dp,
                 background = if (hablando) palette.accent else palette.card,
             ) {
-                DeskIcon(DeskIconKind.VOICE, Modifier.size(15.dp),
-                    if (hablando) palette.onAccent else palette.muted)
+                DeskIcon(
+                    DeskIconKind.VOICE,
+                    Modifier.size(15.dp),
+                    if (hablando) palette.onAccent else palette.muted,
+                )
             }
         }
     }
@@ -662,7 +796,10 @@ private fun ConsultantComposer(
     val shape = RoundedCornerShape(28.dp)
     val ready = draft.isNotBlank()
     Row(
-        Modifier.fillMaxWidth().height(56.dp).clip(shape).background(palette.card)
+        Modifier.fillMaxWidth()
+            .height(56.dp)
+            .clip(shape)
+            .background(palette.card)
             .border(BorderStroke(1.dp, palette.cardBorder), shape)
             .padding(start = 18.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -670,8 +807,13 @@ private fun ConsultantComposer(
     ) {
         Box(Modifier.weight(1f)) {
             if (draft.isEmpty()) {
-                Text("Pregúntame algo…", color = palette.faint, fontSize = 12.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "Pregúntame algo…",
+                    color = palette.faint,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             BasicTextField(
                 value = draft,
@@ -679,11 +821,17 @@ private fun ConsultantComposer(
                 singleLine = true,
                 textStyle = TextStyle(color = palette.strong, fontSize = 12.sp),
                 cursorBrush = SolidColor(palette.accent),
-                modifier = Modifier.fillMaxWidth()
-                    .semantics { contentDescription = "Mensaje para el consultor" },
+                modifier =
+                    Modifier.fillMaxWidth().semantics {
+                        contentDescription = "Mensaje para el consultor"
+                    },
             )
         }
-        DesktopIconCircle(description = "Hablar con el consultor", onClick = onListen, size = 40.dp) {
+        DesktopIconCircle(
+            description = "Hablar con el consultor",
+            onClick = onListen,
+            size = 40.dp,
+        ) {
             DeskIcon(DeskIconKind.MIC, Modifier.size(17.dp), palette.muted)
         }
         DesktopIconCircle(
@@ -693,17 +841,27 @@ private fun ConsultantComposer(
             background = if (ready) palette.accent else palette.track,
             enabled = ready,
         ) {
-            DeskIcon(DeskIconKind.SEND, Modifier.size(17.dp),
-                if (ready) palette.onAccent else palette.faint)
+            DeskIcon(
+                DeskIconKind.SEND,
+                Modifier.size(17.dp),
+                if (ready) palette.onAccent else palette.faint,
+            )
         }
     }
 }
 
 /* --------------------------------------------------------- asistente local */
 
-private fun normalize(text: String): String = text.lowercase().trim()
-    .replace('á', 'a').replace('é', 'e').replace('í', 'i')
-    .replace('ó', 'o').replace('ú', 'u').replace('ü', 'u')
+private fun normalize(text: String): String =
+    text
+        .lowercase()
+        .trim()
+        .replace('á', 'a')
+        .replace('é', 'e')
+        .replace('í', 'i')
+        .replace('ó', 'o')
+        .replace('ú', 'u')
+        .replace('ü', 'u')
 
 private fun consultantReply(
     question: String,
@@ -717,32 +875,38 @@ private fun consultantReply(
     fun asks(vararg needles: String) = needles.any { it in q }
 
     return when {
-        asks("justific", "constancia", "matricul") -> answer(
-            when {
-                "justific" in q -> "No tengo ese dato. La justificación de inasistencias depende del " +
-                    "reglamento académico de la UNJBG y ese documento todavía no está vinculado a Basadrito."
-                "constancia" in q -> "No tengo ese dato. La constancia de estudios se gestiona en los " +
-                    "canales oficiales de la universidad; la app aún no se conecta a mesa de partes."
-                else -> "No tengo ese dato. Las fechas de matrícula pertenecen al calendario académico " +
-                    "oficial y todavía no están integradas en Basadrito."
-            },
-            "Basadrito › Trámites",
-        )
+        asks("justific", "constancia", "matricul") ->
+            answer(
+                when {
+                    "justific" in q ->
+                        "No tengo ese dato. La justificación de inasistencias depende del " +
+                            "reglamento académico de la UNJBG y ese documento todavía no está vinculado a Basadrito."
+                    "constancia" in q ->
+                        "No tengo ese dato. La constancia de estudios se gestiona en los " +
+                            "canales oficiales de la universidad; la app aún no se conecta a mesa de partes."
+                    else ->
+                        "No tengo ese dato. Las fechas de matrícula pertenecen al calendario académico " +
+                            "oficial y todavía no están integradas en Basadrito."
+                },
+                "Basadrito › Trámites",
+            )
 
         asks("horario", "aula", "clase", "laboratorio") &&
             !asks("asistencia", "falta", "credito", "promedio", "tarea") -> {
             val rows = academic.snapshot.classes
             val next = if (rows == null) null else nextEnrolledClass(courses, rows, now)
             when {
-                rows == null -> answer(
-                    "El horario de Intranet no está disponible en este momento. Cuando se sincronice " +
-                        "podrás consultar aquí tu próxima clase, su aula y su docente.",
-                    "Cursos › Horario",
-                )
-                next == null -> answer(
-                    "Puedes verlo en Cursos › Horario. No hay una próxima clase registrada para este período.",
-                    "Cursos › Horario",
-                )
+                rows == null ->
+                    answer(
+                        "El horario de Intranet no está disponible en este momento. Cuando se sincronice " +
+                            "podrás consultar aquí tu próxima clase, su aula y su docente.",
+                        "Cursos › Horario",
+                    )
+                next == null ->
+                    answer(
+                        "Puedes verlo en Cursos › Horario. No hay una próxima clase registrada para este período.",
+                        "Cursos › Horario",
+                    )
                 else -> {
                     val (course, row) = next
                     val where = row.detail.ifBlank { "sin aula asignada" }
@@ -759,44 +923,50 @@ private fun consultantReply(
         asks("promedio", "nota", "calific") -> {
             val loaded = grades?.getOrNull()
             when {
-                grades == null -> answer(
-                    "Tus notas todavía no se han consultado. Abre Cursos › Promedios para cargarlas.",
-                    "Cursos › Promedios",
-                )
-                loaded == null -> answer(
-                    "No se pudieron cargar tus calificaciones en este momento. La información local " +
-                        "se conserva, pero el promedio no está disponible.",
-                    "Cursos › Promedios",
-                )
+                grades == null ->
+                    answer(
+                        "Tus notas todavía no se han consultado. Abre Cursos › Promedios para cargarlas.",
+                        "Cursos › Promedios",
+                    )
+                loaded == null ->
+                    answer(
+                        "No se pudieron cargar tus calificaciones en este momento. La información local " +
+                            "se conserva, pero el promedio no está disponible.",
+                        "Cursos › Promedios",
+                    )
                 else -> {
                     val average = weightedAverage(loaded)
-                    if (average.value == null) answer(
-                        "Aún no hay calificaciones finales registradas para este período, así que no " +
-                            "puedo calcular tu promedio ponderado.",
-                        "Cursos › Promedios",
-                    )
-                    else answer(
-                        "Tu promedio ponderado es ${decimalText(average.value)} de 20, calculado con " +
-                            "${average.gradedCourses} de ${average.totalCourses} cursos con nota final.",
-                        "Cursos › Promedios",
-                    )
+                    if (average.value == null)
+                        answer(
+                            "Aún no hay calificaciones finales registradas para este período, así que no " +
+                                "puedo calcular tu promedio ponderado.",
+                            "Cursos › Promedios",
+                        )
+                    else
+                        answer(
+                            "Tu promedio ponderado es ${decimalText(average.value)} de 20, calculado con " +
+                                "${average.gradedCourses} de ${average.totalCourses} cursos con nota final.",
+                            "Cursos › Promedios",
+                        )
                 }
             }
         }
 
         asks("credito", "malla", "egresar") -> {
             val credits = academic.snapshot.credits
-            if (credits == null) answer(
-                "El avance curricular no está disponible en este momento, así que no puedo calcular " +
-                    "cuántos créditos te faltan.",
-                "Cursos › Progreso",
-            )
-            else answer(
-                "Has aprobado ${wholeText(credits.approved)} de ${wholeText(credits.total)} créditos " +
-                    "(${decimalText(credits.fraction * 100, 1)} % de la malla). Te faltan " +
-                    "${wholeText(credits.total - credits.approved)} créditos según los créditos aprobados registrados.",
-                "Cursos › Progreso",
-            )
+            if (credits == null)
+                answer(
+                    "El avance curricular no está disponible en este momento, así que no puedo calcular " +
+                        "cuántos créditos te faltan.",
+                    "Cursos › Progreso",
+                )
+            else
+                answer(
+                    "Has aprobado ${wholeText(credits.approved)} de ${wholeText(credits.total)} créditos " +
+                        "(${decimalText(credits.fraction * 100, 1)} % de la malla). Te faltan " +
+                        "${wholeText(credits.total - credits.approved)} créditos según los créditos aprobados registrados.",
+                    "Cursos › Progreso",
+                )
         }
 
         asks("asistencia", "falta", "inasistencia") -> {
@@ -804,20 +974,23 @@ private fun consultantReply(
             val average = globalAttendance(rows)
             val registered = rows.orEmpty().mapNotNull { it.percentage }.size
             when {
-                rows == null -> answer(
-                    "La asistencia aún no está disponible. Abre Cursos › Asistencia para consultarla.",
-                    "Cursos › Asistencia",
-                )
-                average == null -> answer(
-                    "No hay porcentajes de asistencia registrados para este período.",
-                    "Cursos › Asistencia",
-                )
-                else -> answer(
-                    "Tu asistencia global es ${decimalText(average, 1)} %, ponderada sobre las clases " +
-                        "registradas en $registered ${if (registered == 1) "curso" else "cursos"}. Revisa el detalle por " +
-                        "curso en Cursos › Asistencia.",
-                    "Cursos › Asistencia",
-                )
+                rows == null ->
+                    answer(
+                        "La asistencia aún no está disponible. Abre Cursos › Asistencia para consultarla.",
+                        "Cursos › Asistencia",
+                    )
+                average == null ->
+                    answer(
+                        "No hay porcentajes de asistencia registrados para este período.",
+                        "Cursos › Asistencia",
+                    )
+                else ->
+                    answer(
+                        "Tu asistencia global es ${decimalText(average, 1)} %, ponderada sobre las clases " +
+                            "registradas en $registered ${if (registered == 1) "curso" else "cursos"}. Revisa el detalle por " +
+                            "curso en Cursos › Asistencia.",
+                        "Cursos › Asistencia",
+                    )
             }
         }
 
@@ -825,22 +998,31 @@ private fun consultantReply(
             val tasks = academic.snapshot.tasks
             val pending = pendingTasks(academic)
             when {
-                tasks == null -> answer(
-                    "Las tareas aún no están disponibles. Cuando Moodle sincronice podrás verlas aquí.",
-                    "Cursos › Tareas",
-                )
-                pending.isNullOrEmpty() -> answer(
-                    if (academic.tasksPartial || academic.hasUnknownTaskStatus || tasks.any { it.pending == null })
-                        "No pude confirmar la lista completa de tareas, pero no encontré entregas pendientes confirmadas."
-                    else "No tienes tareas pendientes registradas en este momento.",
-                    "Cursos › Tareas",
-                )
+                tasks == null ->
+                    answer(
+                        "Las tareas aún no están disponibles. Cuando Moodle sincronice podrás verlas aquí.",
+                        "Cursos › Tareas",
+                    )
+                pending.isNullOrEmpty() ->
+                    answer(
+                        if (
+                            academic.tasksPartial ||
+                                academic.hasUnknownTaskStatus ||
+                                tasks.any { it.pending == null }
+                        )
+                            "No pude confirmar la lista completa de tareas, pero no encontré entregas pendientes confirmadas."
+                        else "No tienes tareas pendientes registradas en este momento.",
+                        "Cursos › Tareas",
+                    )
                 else -> {
-                    val shown = pending.take(3).joinToString("; ") { task ->
-                        val course = courses.firstOrNull { it.id == task.courseId }
-                            ?.let { courseDisplayName(it.name) } ?: "Aula virtual"
-                        "${task.name} ($course) · ${taskDueLabel(task, now)}"
-                    }
+                    val shown =
+                        pending.take(3).joinToString("; ") { task ->
+                            val course =
+                                courses
+                                    .firstOrNull { it.id == task.courseId }
+                                    ?.let { courseDisplayName(it.name) } ?: "Aula virtual"
+                            "${task.name} ($course) · ${taskDueLabel(task, now)}"
+                        }
                     val rest = if (pending.size > 3) " y ${pending.size - 3} más." else "."
                     answer(
                         "Tienes ${pending.size} ${if (pending.size == 1) "tarea pendiente" else "tareas pendientes"}: " +
@@ -851,11 +1033,12 @@ private fun consultantReply(
             }
         }
 
-        else -> answer(
-            "No tengo ese dato. Puedo ayudarte con tu horario, promedio, asistencia, créditos y tareas " +
-                "pendientes desde la información local de Basadrito. Para trámites oficiales consulta los " +
-                "canales de la UNJBG cuando estén vinculados.",
-            "Basadrito › Límites de información",
-        )
+        else ->
+            answer(
+                "No tengo ese dato. Puedo ayudarte con tu horario, promedio, asistencia, créditos y tareas " +
+                    "pendientes desde la información local de Basadrito. Para trámites oficiales consulta los " +
+                    "canales de la UNJBG cuando estén vinculados.",
+                "Basadrito › Límites de información",
+            )
     }
 }

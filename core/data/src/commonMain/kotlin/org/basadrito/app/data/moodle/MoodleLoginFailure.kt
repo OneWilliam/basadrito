@@ -1,6 +1,9 @@
 package org.basadrito.app.data.moodle
 
-enum class MoodleLoginStep { TOKEN, SITE_INFO }
+enum class MoodleLoginStep {
+    TOKEN,
+    SITE_INFO,
+}
 
 class MoodleLoginFailure(val step: MoodleLoginStep, cause: Throwable) :
     IllegalStateException("No se pudo completar el acceso de Moodle en ${step.name}.", cause)
@@ -11,8 +14,12 @@ internal class MoodleTokenRejected(
     private val hadMessage: Boolean,
 ) : IllegalStateException("Moodle rechazó el acceso.") {
     fun safeCode(): String {
-        val normalized = errorCode?.trim()?.lowercase()
-            ?.takeWhile { it.isLetterOrDigit() || it == '_' }?.take(40)
+        val normalized =
+            errorCode
+                ?.trim()
+                ?.lowercase()
+                ?.takeWhile { it.isLetterOrDigit() || it == '_' }
+                ?.take(40)
         return when {
             !normalized.isNullOrBlank() -> normalized
             hadMessage -> "credentials_rejected"

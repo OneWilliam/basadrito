@@ -17,8 +17,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Chip de estado glass. El tono lo decide quien llama: entrega [foreground]
- * —y opcionalmente [background]—; sin acoplar semántica de negocio.
+ * Chip de estado glass. El tono lo decide quien llama: entrega [foreground] —y opcionalmente
+ * [background]—; sin acoplar semántica de negocio.
  */
 @Composable
 fun GlassStatusChip(
@@ -29,12 +29,21 @@ fun GlassStatusChip(
     background: Color = foreground.copy(alpha = 0.14f),
 ) {
     Row(
-        modifier.clip(RoundedCornerShape(50)).background(background).padding(horizontal = 8.dp, vertical = 3.dp),
+        modifier
+            .clip(RoundedCornerShape(50))
+            .background(background)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (icon != null) DeskIcon(icon, Modifier.size(11.dp), foreground)
-        Text(text, color = foreground, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium,
-            maxLines = 1)
+        Text(
+            text,
+            color = foreground,
+            fontSize = 10.sp,
+            lineHeight = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
     }
 }

@@ -29,25 +29,26 @@ import org.basadrito.app.designsystem.ThemeMode
 import org.jetbrains.compose.storytale.Story
 
 /**
- * Envuelve un story con el tema real de la app. El knob `dark` alterna las dos
- * paletas y el knob "Ancho de prueba" fija un viewport inicial que se ajusta
- * con el mouse: tira del borde derecho para el ancho y del inferior para el alto.
- * Las pantallas cortan con maxWidth >= 840.dp, así que el canvas reproduce los
- * cortes adaptativos sin redimensionar la ventana.
+ * Envuelve un story con el tema real de la app. El knob `dark` alterna las dos paletas y el knob
+ * "Ancho de prueba" fija un viewport inicial que se ajusta con el mouse: tira del borde derecho
+ * para el ancho y del inferior para el alto. Las pantallas cortan con maxWidth >= 840.dp, así que
+ * el canvas reproduce los cortes adaptativos sin redimensionar la ventana.
  */
 @Composable
 fun Story.StoryGallery(dark: Boolean = false, content: @Composable () -> Unit) {
-    val device by parameter(
-        values = listOf("Libre", "Teléfono 360", "Tablet 720", "Escritorio 1280"),
-        defaultValueIndex = 0,
-        label = "Ancho de prueba",
-    )
-    val presetWidth: Dp? = when (device) {
-        "Teléfono 360" -> 360.dp
-        "Tablet 720" -> 720.dp
-        "Escritorio 1280" -> 1280.dp
-        else -> null
-    }
+    val device by
+        parameter(
+            values = listOf("Libre", "Teléfono 360", "Tablet 720", "Escritorio 1280"),
+            defaultValueIndex = 0,
+            label = "Ancho de prueba",
+        )
+    val presetWidth: Dp? =
+        when (device) {
+            "Teléfono 360" -> 360.dp
+            "Tablet 720" -> 720.dp
+            "Escritorio 1280" -> 1280.dp
+            else -> null
+        }
     BasadritoTheme(if (dark) ThemeMode.DARK else ThemeMode.LIGHT) {
         val base = Modifier.fillMaxSize().background(LocalGlassPalette.current.base)
         if (presetWidth == null) {
@@ -72,37 +73,43 @@ private fun ResizableCanvas(
     val handleHit = 12.dp
 
     Box(base, contentAlignment = Alignment.Center) {
-        val canvas = Modifier.width(width)
-            .background(LocalGlassPalette.current.base)
-            .border(BorderStroke(1.dp, Color.Gray.copy(alpha = 0.4f)))
+        val canvas =
+            Modifier.width(width)
+                .background(LocalGlassPalette.current.base)
+                .border(BorderStroke(1.dp, Color.Gray.copy(alpha = 0.4f)))
         val currentHeight = height
-        Box(if (currentHeight == null) canvas.fillMaxHeight() else canvas.height(currentHeight)) { content() }
+        Box(if (currentHeight == null) canvas.fillMaxHeight() else canvas.height(currentHeight)) {
+            content()
+        }
         // Borde derecho: arrastra el ancho.
         Box(
-            Modifier.align(Alignment.CenterEnd).width(handleHit).fillMaxHeight()
-                .pointerInput(presetWidth) {
-                    detectDragGestures { change, drag ->
-                        change.consume()
-                        val delta = with(density) { drag.x.toDp() }
-                        width = (width + delta).coerceAtLeast(240.dp)
-                    }
-                },
+            Modifier.align(Alignment.CenterEnd).width(handleHit).fillMaxHeight().pointerInput(
+                presetWidth
+            ) {
+                detectDragGestures { change, drag ->
+                    change.consume()
+                    val delta = with(density) { drag.x.toDp() }
+                    width = (width + delta).coerceAtLeast(240.dp)
+                }
+            }
         )
         // Borde inferior: arrastra el alto.
         Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(handleHit)
-                .pointerInput(presetWidth) {
-                    detectDragGestures { change, drag ->
-                        change.consume()
-                        val delta = with(density) { drag.y.toDp() }
-                        val current = height ?: with(density) { size.height.toDp() }
-                        height = (current + delta).coerceAtLeast(200.dp)
-                    }
-                },
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(handleHit).pointerInput(
+                presetWidth
+            ) {
+                detectDragGestures { change, drag ->
+                    change.consume()
+                    val delta = with(density) { drag.y.toDp() }
+                    val current = height ?: with(density) { size.height.toDp() }
+                    height = (current + delta).coerceAtLeast(200.dp)
+                }
+            }
         )
         // Esquina inferior derecha: arrastra ambos a la vez.
         Box(
-            Modifier.align(Alignment.BottomEnd).size(handleHit * 2)
+            Modifier.align(Alignment.BottomEnd)
+                .size(handleHit * 2)
                 .pointerInput(presetWidth) {
                     detectDragGestures { change, drag ->
                         change.consume()
@@ -113,7 +120,7 @@ private fun ResizableCanvas(
                         height = (currentHeight + dy).coerceAtLeast(200.dp)
                     }
                 }
-                .background(handle),
+                .background(handle)
         )
     }
 }

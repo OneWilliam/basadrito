@@ -2,9 +2,17 @@ package org.basadrito.app.domain.academic
 
 import kotlin.time.Instant
 
-/** Institutional civil dates, inclusive end. Weeks count calendar weeks from the start of classes. */
-data class AcademicTerm(val id: String, val startsOn: String, val endsOn: String, val sourceUrl: String) {
+/**
+ * Institutional civil dates, inclusive end. Weeks count calendar weeks from the start of classes.
+ */
+data class AcademicTerm(
+    val id: String,
+    val startsOn: String,
+    val endsOn: String,
+    val sourceUrl: String,
+) {
     private fun day(date: String) = Instant.parse("${date}T00:00:00Z").epochSeconds / 86400
+
     fun weekOn(date: String): Pair<Int, Int>? {
         val start = day(startsOn)
         val end = day(endsOn)
@@ -17,6 +25,13 @@ data class AcademicTerm(val id: String, val startsOn: String, val endsOn: String
 
 /** Published institution calendar; other periods need their own verified entry. */
 object InstitutionalAcademicCalendar {
-    val terms = listOf(AcademicTerm("2026-II", "2026-08-24", "2026-12-31",
-        "https://www.facebook.com/photo/?fbid=122262817520168250&set=pcb.122262818240168250"))
+    val terms =
+        listOf(
+            AcademicTerm(
+                "2026-II",
+                "2026-08-24",
+                "2026-12-31",
+                "https://www.facebook.com/photo/?fbid=122262817520168250&set=pcb.122262818240168250",
+            )
+        )
 }

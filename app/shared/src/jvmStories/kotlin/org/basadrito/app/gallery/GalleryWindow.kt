@@ -66,19 +66,38 @@ import org.basadrito.app.`TarjetaPromedio`
 import org.basadrito.app.`TarjetaSemana`
 import org.basadrito.app.`TarjetaUnidad`
 import org.basadrito.app.`TextField`
-import org.basadrito.app.StoryGallery
 import org.jetbrains.compose.storytale.Story
 import org.jetbrains.compose.storytale.StoryParameter
 import org.jetbrains.compose.storytale.storiesStorage
 
 /** Referencias que fuerzan el registro de las historias en [storiesStorage]. */
-private val knownStories: List<Story> = listOf(
-    `PrimaryButtonStates`, `TextField`, `GlassPieces`, `GlassSwitch`, `GlassStatusChip`, `DesktopStatYFormatos`,
-    `ProgressRing`, `SettingsPieces`, `CursosScreen`, `LoginScreen`, `Onboarding`, `Promedios`,
-    `HomeDesktop`, `CourseCard`, `MoodleTaskWarnings`, `BarraInferior`,
-    `TarjetaCreditos`, `TarjetaSemana`, `TarjetaNotas`, `TarjetaUnidad`, `TarjetaPromedio`,
-    `TarjetaAsistencia`, `TarjetaClasesHoy`, `TarjetaPendientes`,
-)
+private val knownStories: List<Story> =
+    listOf(
+        `PrimaryButtonStates`,
+        `TextField`,
+        `GlassPieces`,
+        `GlassSwitch`,
+        `GlassStatusChip`,
+        `DesktopStatYFormatos`,
+        `ProgressRing`,
+        `SettingsPieces`,
+        `CursosScreen`,
+        `LoginScreen`,
+        `Onboarding`,
+        `Promedios`,
+        `HomeDesktop`,
+        `CourseCard`,
+        `MoodleTaskWarnings`,
+        `BarraInferior`,
+        `TarjetaCreditos`,
+        `TarjetaSemana`,
+        `TarjetaNotas`,
+        `TarjetaUnidad`,
+        `TarjetaPromedio`,
+        `TarjetaAsistencia`,
+        `TarjetaClasesHoy`,
+        `TarjetaPendientes`,
+    )
 
 fun main() {
     knownStories.forEach { it }
@@ -106,7 +125,12 @@ private fun GalleryApp() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(active?.name ?: "", color = Color(0xFFF7F7F8), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    active?.name ?: "",
+                    color = Color(0xFFF7F7F8),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 Spacer(Modifier.weight(1f))
                 ToggleChip("Parámetros", showParameters) { showParameters = !showParameters }
                 ToggleChip("Código", showCode) { showCode = !showCode }
@@ -125,7 +149,9 @@ private fun GalleryApp() {
                     Text(
                         active!!.code,
                         Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()),
-                        color = Color(0xFFB4B4BA), fontSize = 11.sp, lineHeight = 15.sp,
+                        color = Color(0xFFB4B4BA),
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
                         fontFamily = FontFamily.Monospace,
                     )
                 }
@@ -133,8 +159,11 @@ private fun GalleryApp() {
         }
         if (showParameters && active?.parameters?.isNotEmpty() == true) {
             Column(
-                Modifier.width(230.dp).fillMaxHeight().background(Color(0xFF131316))
-                    .verticalScroll(rememberScrollState()).padding(10.dp),
+                Modifier.width(230.dp)
+                    .fillMaxHeight()
+                    .background(Color(0xFF131316))
+                    .verticalScroll(rememberScrollState())
+                    .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 active!!.parameters.forEach { parameter -> ParameterControl(parameter) }
@@ -147,21 +176,35 @@ private fun GalleryApp() {
 private fun StorySidebar(active: Story?, onSelect: (Story) -> Unit) {
     val groups = storiesStorage.groupBy { it.group.ifBlank { "Historias" } }
     Column(
-        Modifier.width(230.dp).fillMaxHeight().background(Color(0xFF131316))
-            .verticalScroll(rememberScrollState()).padding(10.dp),
+        Modifier.width(230.dp)
+            .fillMaxHeight()
+            .background(Color(0xFF131316))
+            .verticalScroll(rememberScrollState())
+            .padding(10.dp)
     ) {
-        Text("Galería", color = Color(0xFFF7F7F8), fontSize = 15.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 10.dp))
+        Text(
+            "Galería",
+            color = Color(0xFFF7F7F8),
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
         groups.forEach { (group, stories) ->
-            Text(group, color = Color(0xFF8D8D94), fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+            Text(
+                group,
+                color = Color(0xFF8D8D94),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+            )
             stories.forEach { story ->
                 val selected = story.id == active?.id
                 Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
                         .background(if (selected) Color(0xFF5A5CD3) else Color.Transparent)
                         .clickable { onSelect(story) }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
                 ) {
                     Text(story.name, color = Color.White, fontSize = 12.sp, maxLines = 1)
                 }
@@ -176,9 +219,12 @@ private val Rounded = RoundedCornerShape(50)
 private fun ToggleChip(label: String, on: Boolean, onToggle: () -> Unit) {
     Text(
         label,
-        Modifier.clip(Rounded).background(if (on) Color(0xFF5A5CD3) else Color(0xFF1F1F23))
-            .clickable(onClick = onToggle).padding(horizontal = 12.dp, vertical = 6.dp),
-        color = Color.White, fontSize = 12.sp,
+        Modifier.clip(Rounded)
+            .background(if (on) Color(0xFF5A5CD3) else Color(0xFF1F1F23))
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        color = Color.White,
+        fontSize = 12.sp,
     )
 }
 
@@ -202,7 +248,8 @@ private fun ParameterControl(parameter: StoryParameter<*>) {
                             .background(if (selected) Color(0xFF5A5CD3) else Color(0xFF1F1F23))
                             .clickable { state.value = index }
                             .padding(horizontal = 10.dp, vertical = 5.dp),
-                        color = Color.White, fontSize = 11.sp,
+                        color = Color.White,
+                        fontSize = 11.sp,
                     )
                 }
             }
@@ -221,17 +268,21 @@ private fun ParameterControl(parameter: StoryParameter<*>) {
                 androidx.compose.foundation.text.BasicTextField(
                     value = state.value?.toString() ?: "",
                     onValueChange = { text ->
-                        state.value = when (parameter.type) {
-                            Int::class -> text.toIntOrNull()
-                            Double::class -> text.toDoubleOrNull()
-                            Float::class -> text.toFloatOrNull()
-                            else -> text
-                        }
+                        state.value =
+                            when (parameter.type) {
+                                Int::class -> text.toIntOrNull()
+                                Double::class -> text.toDoubleOrNull()
+                                Float::class -> text.toFloatOrNull()
+                                else -> text
+                            }
                     },
                     singleLine = true,
-                    textStyle = androidx.compose.ui.text.TextStyle(
-                        color = Color(0xFFF7F7F8), fontSize = 12.sp, fontFamily = FontFamily.Monospace,
-                    ),
+                    textStyle =
+                        androidx.compose.ui.text.TextStyle(
+                            color = Color(0xFFF7F7F8),
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                        ),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                 )
             }

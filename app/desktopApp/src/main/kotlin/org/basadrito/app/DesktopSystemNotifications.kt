@@ -1,20 +1,20 @@
 package org.basadrito.app
 
-import java.awt.Color
-import java.awt.SystemTray
-import java.awt.TrayIcon
-import java.awt.MenuItem
-import java.awt.PopupMenu
-import java.awt.image.BufferedImage
 import io.github.smyrgeorge.log4k.Level
 import io.github.smyrgeorge.log4k.Logger
+import java.awt.Color
+import java.awt.MenuItem
+import java.awt.PopupMenu
+import java.awt.SystemTray
+import java.awt.TrayIcon
+import java.awt.image.BufferedImage
 import java.security.MessageDigest
 import java.util.prefs.Preferences
 import org.basadrito.app.notifications.SystemNotifications
 
 /** Desktop tray notifications require the application process to be running. */
 internal class DesktopSystemNotifications(
-    private val preferences: Preferences = Preferences.userRoot().node("org/basadrito/reminders"),
+    private val preferences: Preferences = Preferences.userRoot().node("org/basadrito/reminders")
 ) : SystemNotifications {
     override val refreshWhileRunning = true
     private val logger = Logger.of("BasadritoNotifications")
@@ -28,24 +28,47 @@ internal class DesktopSystemNotifications(
         return ensureIcon() != null
     }
 
-    private fun ensureIcon(): TrayIcon? = try {
-        if (!SystemTray.isSupported()) null
-        else icon ?: createIcon().also { SystemTray.getSystemTray().add(it); icon = it }
-    } catch (error: Exception) {
-        logger.log(Level.WARN, null, emptyMap(), "operation=NOTIFICATION_DELIVERY type=${error::class.simpleName ?: "Exception"} source=DESKTOP", emptyArray(), null)
-        null
-    }
+    private fun ensureIcon(): TrayIcon? =
+        try {
+            if (!SystemTray.isSupported()) null
+            else
+                icon
+                    ?: createIcon().also {
+                        SystemTray.getSystemTray().add(it)
+                        icon = it
+                    }
+        } catch (error: Exception) {
+            logger.log(
+                Level.WARN,
+                null,
+                emptyMap(),
+                "operation=NOTIFICATION_DELIVERY type=${error::class.simpleName ?: "Exception"} source=DESKTOP",
+                emptyArray(),
+                null,
+            )
+            null
+        }
 
     override fun show(accountId: String, id: String, title: String, body: String): Boolean {
         return try {
-            val key = MessageDigest.getInstance("SHA-256").digest("$accountId|$id".encodeToByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
+            val key =
+                MessageDigest.getInstance("SHA-256")
+                    .digest("$accountId|$id".encodeToByteArray())
+                    .joinToString("") { "%02x".format(it.toInt() and 255) }
             if (preferences.getBoolean(key, false)) return true
             val trayIcon = ensureIcon() ?: return false
             trayIcon.displayMessage(title, body, TrayIcon.MessageType.INFO)
             preferences.putBoolean(key, true)
             true
         } catch (error: Exception) {
-            logger.log(Level.WARN, null, emptyMap(), "operation=NOTIFICATION_DELIVERY type=${error::class.simpleName ?: "Exception"} source=DESKTOP", emptyArray(), null)
+            logger.log(
+                Level.WARN,
+                null,
+                emptyMap(),
+                "operation=NOTIFICATION_DELIVERY type=${error::class.simpleName ?: "Exception"} source=DESKTOP",
+                emptyArray(),
+                null,
+            )
             false
         }
     }
@@ -62,31 +85,44 @@ internal class DesktopSystemNotifications(
     }
 
     private fun removeIcon() {
-        try { icon?.let { if (SystemTray.isSupported()) SystemTray.getSystemTray().remove(it) } }
-        catch (error: Exception) {
-            logger.log(Level.WARN, null, emptyMap(), "operation=NOTIFICATION_CLEAR type=${error::class.simpleName ?: "Exception"} source=DESKTOP", emptyArray(), null)
+        try {
+            icon?.let { if (SystemTray.isSupported()) SystemTray.getSystemTray().remove(it) }
+        } catch (error: Exception) {
+            logger.log(
+                Level.WARN,
+                null,
+                emptyMap(),
+                "operation=NOTIFICATION_CLEAR type=${error::class.simpleName ?: "Exception"} source=DESKTOP",
+                emptyArray(),
+                null,
+            )
         }
         icon = null
     }
 
     private fun createIcon(): TrayIcon {
-        val image = AppIcon.image(32) ?: run {
-            // Respaldo dibujado si el recurso no estuviera presente.
-            BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB).also { fallback ->
-                val graphics = fallback.createGraphics()
-                try {
-                    graphics.color = Color(0xF4, 0x66, 0x7D)
-                    graphics.fillOval(1, 1, 30, 30)
-                    graphics.color = Color.WHITE
-                    graphics.font = graphics.font.deriveFont(java.awt.Font.BOLD, 20f)
-                    graphics.drawString("B", 9, 23)
-                } finally { graphics.dispose() }
+        val image =
+            AppIcon.image(32)
+                ?: run {
+                    // Respaldo dibujado si el recurso no estuviera presente.
+                    BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB).also { fallback ->
+                        val graphics = fallback.createGraphics()
+                        try {
+                            graphics.color = Color(0xF4, 0x66, 0x7D)
+                            graphics.fillOval(1, 1, 30, 30)
+                            graphics.color = Color.WHITE
+                            graphics.font = graphics.font.deriveFont(java.awt.Font.BOLD, 20f)
+                            graphics.drawString("B", 9, 23)
+                        } finally {
+                            graphics.dispose()
+                        }
+                    }
+                }
+        val menu =
+            PopupMenu().apply {
+                add(MenuItem("Abrir Basadrito").apply { addActionListener { onOpen?.invoke() } })
+                add(MenuItem("Salir").apply { addActionListener { onExit?.invoke() } })
             }
-        }
-        val menu = PopupMenu().apply {
-            add(MenuItem("Abrir Basadrito").apply { addActionListener { onOpen?.invoke() } })
-            add(MenuItem("Salir").apply { addActionListener { onExit?.invoke() } })
-        }
         return TrayIcon(image, "Basadrito", menu).apply {
             isImageAutoSize = true
             addActionListener { onOpen?.invoke() }

@@ -12,8 +12,7 @@ kotlin {
     iosSimulatorArm64()
     jvm()
     js { browser() }
-    @OptIn(ExperimentalWasmDsl::class)
-    wasmJs { browser() }
+    @OptIn(ExperimentalWasmDsl::class) wasmJs { browser() }
     android {
         namespace = "org.basadrito.app.data"
         compileSdk = libs.versions.android.compileSdk.get().toInt()

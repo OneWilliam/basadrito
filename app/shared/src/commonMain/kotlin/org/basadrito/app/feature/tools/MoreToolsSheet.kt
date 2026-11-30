@@ -55,24 +55,24 @@ import org.basadrito.app.designsystem.LocalGlassPalette
  * así que se reproducen tal cual y el resto del panel usa roles. El texto sí usa roles:
  * strong para títulos y muted para los subtítulos (#515259 en el diseño).
  */
-private val SheetSurface = Color(0xFFFFFFFF)          // Hoja        #ffffff
-private val SheetHandle = Color(0xFFDDD9E8)           // Handle      #ddd9e8
-private val SheetScrim = Color(0xFF14102B)            // Overlay     rgba(20,16,43,.42)
-private val SoftSurface = Color(0xFFF4F2FA)           // Accesos barra y Recientes #f4f2fa
-private val SearchBorderColor = Color(0xFFE2DFEA)     // Buscar borde #e2dfea
-private val PromediosSoft = Color(0xFFFDE9EC)         // Extra/Promedios fondo
-private val PromediosTile = Color(0xFFE5566B)         // Extra/Promedios icono
-private val MapaSoft = Color(0xFFECE9FF)              // Extra/Mapa AR fondo
-private val MapaTile = Color(0xFF6C63E0)              // Extra/Mapa AR icono
-private val ComunidadesSoft = Color(0xFFE3EEFF)       // Extra/Comunidades fondo
-private val ComunidadesTile = Color(0xFF4C86E0)       // Extra/Comunidades icono
-private val ConsultorSoft = Color(0xFFE4F5EC)         // Extra/Consultor fondo
-private val ConsultorTile = Color(0xFF2FA67A)         // Extra/Consultor icono
+private val SheetSurface = Color(0xFFFFFFFF) // Hoja        #ffffff
+private val SheetHandle = Color(0xFFDDD9E8) // Handle      #ddd9e8
+private val SheetScrim = Color(0xFF14102B) // Overlay     rgba(20,16,43,.42)
+private val SoftSurface = Color(0xFFF4F2FA) // Accesos barra y Recientes #f4f2fa
+private val SearchBorderColor = Color(0xFFE2DFEA) // Buscar borde #e2dfea
+private val PromediosSoft = Color(0xFFFDE9EC) // Extra/Promedios fondo
+private val PromediosTile = Color(0xFFE5566B) // Extra/Promedios icono
+private val MapaSoft = Color(0xFFECE9FF) // Extra/Mapa AR fondo
+private val MapaTile = Color(0xFF6C63E0) // Extra/Mapa AR icono
+private val ComunidadesSoft = Color(0xFFE3EEFF) // Extra/Comunidades fondo
+private val ComunidadesTile = Color(0xFF4C86E0) // Extra/Comunidades icono
+private val ConsultorSoft = Color(0xFFE4F5EC) // Extra/Consultor fondo
+private val ConsultorTile = Color(0xFF2FA67A) // Extra/Consultor icono
 
 /**
- * Medidas del nodo 478:1524: hoja de 732 px con radio 32, padding 24 y 22 entre bloques;
- * rejilla 2x2 con 12 de separación; tarjetas de 96; barra de accesos con 12 de padding;
- * filas de recientes con 14/8; buscador de 48 de alto con borde de 1.5.
+ * Medidas del nodo 478:1524: hoja de 732 px con radio 32, padding 24 y 22 entre bloques; rejilla
+ * 2x2 con 12 de separación; tarjetas de 96; barra de accesos con 12 de padding; filas de recientes
+ * con 14/8; buscador de 48 de alto con borde de 1.5.
  */
 private val SheetHeight = 732.dp
 private val SheetRadius = 32.dp
@@ -110,9 +110,9 @@ private data class QuickShortcut(
 
 /**
  * "Acceso rápido": panel inferior sobre la página en la que estabas (dashboard, cursos,
- * calendario…). No es un destino: el contenido de debajo sigue montado y atenuado, y al
- * cerrar se vuelve exactamente a esa página. Se cierra con el scrim, arrastrando hacia
- * abajo o con la X de la barra.
+ * calendario…). No es un destino: el contenido de debajo sigue montado y atenuado, y al cerrar se
+ * vuelve exactamente a esa página. Se cierra con el scrim, arrastrando hacia abajo o con la X de la
+ * barra.
  */
 @Composable
 internal fun QuickAccessSheet(
@@ -133,34 +133,75 @@ internal fun QuickAccessSheet(
     var fraction by remember { mutableFloatStateOf(1f) }
     var query by remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) { animate(1f, 0f, animationSpec = spring(stiffness = 380f)) { value, _ -> fraction = value } }
+    LaunchedEffect(Unit) {
+        animate(1f, 0f, animationSpec = spring(stiffness = 380f)) { value, _ -> fraction = value }
+    }
 
-    val extras = listOf(
-        QuickAccess("Promedios", "Calcula y proyecta", DeskIconKind.CALCULATOR,
-            PromediosTile, PromediosSoft, enabled = true, onClick = onAverages),
-        QuickAccess("Mapa AR", "Campus UNJBG", DeskIconKind.MAP_PIN,
-            MapaTile, MapaSoft, enabled = true, onClick = onMap),
-        // Comunidades no tiene servicio todavía: se muestra como el diseño, sin destino.
-        QuickAccess("Comunidades", "Grupos de interés", DeskIconKind.USERS,
-            ComunidadesTile, ComunidadesSoft, enabled = false, onClick = {}),
-        QuickAccess("Consultor", "Dudas UNJBG", DeskIconKind.CHAT,
-            ConsultorTile, ConsultorSoft, enabled = true, onClick = onConsultant),
-    )
+    val extras =
+        listOf(
+            QuickAccess(
+                "Promedios",
+                "Calcula y proyecta",
+                DeskIconKind.CALCULATOR,
+                PromediosTile,
+                PromediosSoft,
+                enabled = true,
+                onClick = onAverages,
+            ),
+            QuickAccess(
+                "Mapa AR",
+                "Campus UNJBG",
+                DeskIconKind.MAP_PIN,
+                MapaTile,
+                MapaSoft,
+                enabled = true,
+                onClick = onMap,
+            ),
+            // Comunidades no tiene servicio todavía: se muestra como el diseño, sin destino.
+            QuickAccess(
+                "Comunidades",
+                "Grupos de interés",
+                DeskIconKind.USERS,
+                ComunidadesTile,
+                ComunidadesSoft,
+                enabled = false,
+                onClick = {},
+            ),
+            QuickAccess(
+                "Consultor",
+                "Dudas UNJBG",
+                DeskIconKind.CHAT,
+                ConsultorTile,
+                ConsultorSoft,
+                enabled = true,
+                onClick = onConsultant,
+            ),
+        )
     // Accesos del diseño: Notas, Asistencia, Progreso y Horario. Progreso aún no tiene destino.
-    val shortcuts = listOf(
-        QuickShortcut("Notas", DeskIconKind.CHART, enabled = true, onClick = onCourses),
-        QuickShortcut("Asistencia", DeskIconKind.CHECK_CIRCLE, enabled = true, onClick = onCourses),
-        QuickShortcut("Progreso", DeskIconKind.TREND, enabled = false, onClick = {}),
-        QuickShortcut("Horario", DeskIconKind.CLOCK, enabled = true, onClick = onCalendar),
-    )
+    val shortcuts =
+        listOf(
+            QuickShortcut("Notas", DeskIconKind.CHART, enabled = true, onClick = onCourses),
+            QuickShortcut(
+                "Asistencia",
+                DeskIconKind.CHECK_CIRCLE,
+                enabled = true,
+                onClick = onCourses,
+            ),
+            QuickShortcut("Progreso", DeskIconKind.TREND, enabled = false, onClick = {}),
+            QuickShortcut("Horario", DeskIconKind.CLOCK, enabled = true, onClick = onCalendar),
+        )
 
     val needle = query.trim()
-    fun matches(vararg texts: String) = needle.isEmpty() || texts.any { it.contains(needle, ignoreCase = true) }
+    fun matches(vararg texts: String) =
+        needle.isEmpty() || texts.any { it.contains(needle, ignoreCase = true) }
     val visibleExtras = extras.filter { matches(it.title, it.subtitle) }
     val visibleShortcuts = shortcuts.filter { matches(it.title) }
     val visibleRecents = recents.filter { matches(it.title, it.detail) }
-    val noResults = needle.isNotEmpty() && visibleExtras.isEmpty() &&
-        visibleShortcuts.isEmpty() && visibleRecents.isEmpty()
+    val noResults =
+        needle.isNotEmpty() &&
+            visibleExtras.isEmpty() &&
+            visibleShortcuts.isEmpty() &&
+            visibleRecents.isEmpty()
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sheetHeight = if (maxHeight < SheetHeight) maxHeight else SheetHeight
@@ -174,12 +215,15 @@ internal fun QuickAccessSheet(
                     interactionSource = scrimInteraction,
                     indication = null,
                     onClickLabel = "Cerrar acceso rápido",
-                ) { onClose() }
-                .semantics { contentDescription = "Contenido atenuado. Toca para cerrar acceso rápido." },
+                ) {
+                    onClose()
+                }
+                .semantics {
+                    contentDescription = "Contenido atenuado. Toca para cerrar acceso rápido."
+                }
         )
         Column(
-            Modifier
-                .align(Alignment.BottomCenter)
+            Modifier.align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(sheetHeight)
                 .graphicsLayer { translationY = fraction * size.height }
@@ -187,23 +231,33 @@ internal fun QuickAccessSheet(
                 .background(if (dark) palette.panel else SheetSurface)
                 .draggable(
                     orientation = Orientation.Vertical,
-                    state = rememberDraggableState { delta ->
-                        if (sheetPx > 0f) fraction = (fraction + delta / sheetPx).coerceIn(0f, 1f)
-                    },
+                    state =
+                        rememberDraggableState { delta ->
+                            if (sheetPx > 0f)
+                                fraction = (fraction + delta / sheetPx).coerceIn(0f, 1f)
+                        },
                     onDragStopped = { velocity ->
                         val dismiss = fraction > 0.32f || velocity > 1200f
                         scope.launch {
-                            animate(fraction, if (dismiss) 1f else 0f, velocity) { value, _ -> fraction = value }
+                            animate(fraction, if (dismiss) 1f else 0f, velocity) { value, _ ->
+                                fraction = value
+                            }
                             if (dismiss) onClose()
                         }
                     },
                 )
-                .semantics(mergeDescendants = false) { paneTitle = "Acceso rápido" },
+                .semantics(mergeDescendants = false) { paneTitle = "Acceso rápido" }
         ) {
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                        .padding(start = SheetPadding, end = SheetPadding, top = SheetPadding, bottom = BottomRoom),
+                    Modifier.fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            start = SheetPadding,
+                            end = SheetPadding,
+                            top = SheetPadding,
+                            bottom = BottomRoom,
+                        ),
                     verticalArrangement = Arrangement.spacedBy(BlockGap),
                 ) {
                     if (visibleExtras.isNotEmpty()) {
@@ -228,9 +282,12 @@ internal fun QuickAccessSheet(
                 }
                 // Handle 40x4 centrado, a 8 px del borde superior.
                 Box(
-                    Modifier.align(Alignment.TopCenter).padding(top = 8.dp).size(width = 40.dp, height = 4.dp)
-                        .clip(RoundedCornerShape(2.dp)).background(SheetHandle)
-                        .semantics { contentDescription = "Arrastra hacia abajo para cerrar" },
+                    Modifier.align(Alignment.TopCenter)
+                        .padding(top = 8.dp)
+                        .size(width = 40.dp, height = 4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(SheetHandle)
+                        .semantics { contentDescription = "Arrastra hacia abajo para cerrar" }
                 )
             }
         }
@@ -241,7 +298,12 @@ internal fun QuickAccessSheet(
 @Composable
 private fun SheetSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(InnerGap)) {
-        Text(title, color = LocalGlassPalette.current.strong, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(
+            title,
+            color = LocalGlassPalette.current.strong,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+        )
         content()
     }
 }
@@ -272,13 +334,17 @@ private fun QuickAccessCard(access: QuickAccess, modifier: Modifier = Modifier) 
             .background(if (dark) access.tint.copy(alpha = 0.16f) else access.soft)
             .then(
                 if (access.enabled) {
-                    Modifier.clickable(role = Role.Button, onClickLabel = "Abrir ${access.title}",
-                        onClick = access.onClick)
+                    Modifier.clickable(
+                        role = Role.Button,
+                        onClickLabel = "Abrir ${access.title}",
+                        onClick = access.onClick,
+                    )
                 } else Modifier
             )
             .semantics(mergeDescendants = true) {
-                contentDescription = if (access.enabled) "${access.title}. ${access.subtitle}"
-                else "${access.title}. ${access.subtitle}. Próximamente."
+                contentDescription =
+                    if (access.enabled) "${access.title}. ${access.subtitle}"
+                    else "${access.title}. ${access.subtitle}. Próximamente."
             }
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -286,9 +352,17 @@ private fun QuickAccessCard(access: QuickAccess, modifier: Modifier = Modifier) 
         Box(
             Modifier.size(TileSize).clip(RoundedCornerShape(TileRadius)).background(access.tint),
             contentAlignment = Alignment.Center,
-        ) { DeskIcon(access.icon, Modifier.size(24.dp), Color.White) }
+        ) {
+            DeskIcon(access.icon, Modifier.size(24.dp), Color.White)
+        }
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(access.title, color = palette.strong, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(
+                access.title,
+                color = palette.strong,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
             Text(access.subtitle, color = palette.muted, fontSize = 12.sp, maxLines = 1)
         }
     }
@@ -300,7 +374,8 @@ private fun ShortcutBar(shortcuts: List<QuickShortcut>) {
     val palette = LocalGlassPalette.current
     val dark = LocalDarkAppearance.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(ShortcutRadius))
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(ShortcutRadius))
             .background(if (dark) palette.card else SoftSurface)
             .padding(12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -311,20 +386,27 @@ private fun ShortcutBar(shortcuts: List<QuickShortcut>) {
                 Modifier.clip(RoundedCornerShape(12.dp))
                     .then(
                         if (shortcut.enabled) {
-                            Modifier.clickable(role = Role.Button, onClickLabel = "Abrir ${shortcut.title}",
-                                onClick = shortcut.onClick)
+                            Modifier.clickable(
+                                role = Role.Button,
+                                onClickLabel = "Abrir ${shortcut.title}",
+                                onClick = shortcut.onClick,
+                            )
                         } else Modifier
                     )
                     .semantics(mergeDescendants = true) {
-                        contentDescription = if (shortcut.enabled) shortcut.title
-                        else "${shortcut.title}. Próximamente."
+                        contentDescription =
+                            if (shortcut.enabled) shortcut.title
+                            else "${shortcut.title}. Próximamente."
                     }
                     .padding(horizontal = 4.dp, vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                DeskIcon(shortcut.icon, Modifier.size(24.dp),
-                    if (shortcut.enabled) palette.strong else palette.faint)
+                DeskIcon(
+                    shortcut.icon,
+                    Modifier.size(24.dp),
+                    if (shortcut.enabled) palette.strong else palette.faint,
+                )
                 Text(
                     shortcut.title,
                     color = if (shortcut.enabled) palette.strong else palette.faint,
@@ -352,10 +434,16 @@ private fun RecentEntryRow(entry: RecentEntry, onClick: (() -> Unit)?) {
     val palette = LocalGlassPalette.current
     val dark = LocalDarkAppearance.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(RecentRadius))
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(RecentRadius))
             .background(if (dark) palette.card else SoftSurface)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .semantics(mergeDescendants = true) { contentDescription = "${entry.title}. ${entry.detail}" }
+            .then(
+                if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick)
+                else Modifier
+            )
+            .semantics(mergeDescendants = true) {
+                contentDescription = "${entry.title}. ${entry.detail}"
+            }
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -364,14 +452,28 @@ private fun RecentEntryRow(entry: RecentEntry, onClick: (() -> Unit)?) {
             Modifier.size(24.dp).clip(RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            DeskIcon(entry.icon, Modifier.size(24.dp),
-                if (entry.kind == RecentKind.CLASS) palette.info else palette.accent)
+            DeskIcon(
+                entry.icon,
+                Modifier.size(24.dp),
+                if (entry.kind == RecentKind.CLASS) palette.info else palette.accent,
+            )
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(entry.title, color = palette.strong, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(entry.detail, color = palette.muted, fontSize = 12.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                entry.title,
+                color = palette.strong,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                entry.detail,
+                color = palette.muted,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -386,10 +488,19 @@ private fun QuickAccessSearch(query: String, onQueryChange: (String) -> Unit) {
     BasicTextField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = Modifier.fillMaxWidth().height(SearchHeight).clip(shape)
-            .background(if (dark) palette.card else SheetSurface)
-            .border(BorderStroke(SearchBorderWidth, if (dark) palette.cardBorder else SearchBorderColor), shape)
-            .semantics { contentDescription = "Buscar en acceso rápido" },
+        modifier =
+            Modifier.fillMaxWidth()
+                .height(SearchHeight)
+                .clip(shape)
+                .background(if (dark) palette.card else SheetSurface)
+                .border(
+                    BorderStroke(
+                        SearchBorderWidth,
+                        if (dark) palette.cardBorder else SearchBorderColor,
+                    ),
+                    shape,
+                )
+                .semantics { contentDescription = "Buscar en acceso rápido" },
         textStyle = TextStyle(color = palette.strong, fontSize = 14.sp),
         singleLine = true,
         cursorBrush = SolidColor(palette.accent),
@@ -409,11 +520,16 @@ private fun QuickAccessSearch(query: String, onQueryChange: (String) -> Unit) {
                 }
                 if (query.isNotEmpty()) {
                     Box(
-                        Modifier.size(24.dp).clip(CircleShape)
-                            .clickable(role = Role.Button, onClickLabel = "Borrar búsqueda") { onQueryChange("") }
+                        Modifier.size(24.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button, onClickLabel = "Borrar búsqueda") {
+                                onQueryChange("")
+                            }
                             .semantics { contentDescription = "Borrar búsqueda" },
                         contentAlignment = Alignment.Center,
-                    ) { DeskIcon(DeskIconKind.CLOSE, Modifier.size(16.dp), palette.muted) }
+                    ) {
+                        DeskIcon(DeskIconKind.CLOSE, Modifier.size(16.dp), palette.muted)
+                    }
                 }
             }
         },

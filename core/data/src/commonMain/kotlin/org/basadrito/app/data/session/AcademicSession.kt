@@ -1,26 +1,26 @@
 package org.basadrito.app.data.session
 
 import io.ktor.client.plugins.cookies.CookiesStorage
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
+import org.basadrito.app.data.cache.AccountIdentityStore
 import org.basadrito.app.data.di.IntegrationClients
+import org.basadrito.app.data.diagnostics.*
 import org.basadrito.app.data.http.createHttpClient
 import org.basadrito.app.data.moodle.dto.MoodleSession
 import org.basadrito.app.domain.auth.AccessMode
-import org.basadrito.app.data.diagnostics.*
-import org.basadrito.app.data.cache.AccountIdentityStore
 import org.basadrito.app.domain.auth.AccountIdentity
-import kotlin.coroutines.cancellation.CancellationException
-
-
 
 class AcademicSession(
     private val store: SessionStore = NoSessionStore,
     private val diagnostics: StorageDiagnostics = ConsoleStorageDiagnostics,
     internal val identities: AccountIdentityStore? = null,
-    private val createClients: (CookiesStorage) -> IntegrationClients = { IntegrationClients(createHttpClient(it)) },
+    private val createClients: (CookiesStorage) -> IntegrationClients = {
+        IntegrationClients(createHttpClient(it))
+    },
 ) {
     internal class Connection(
         val clients: IntegrationClients,
@@ -73,23 +73,32 @@ class AcademicSession(
         }
         return true
     }
+
     internal fun authenticated(): Connection? = connection.value?.takeIf { it.moodle != null }
 
     internal fun isCurrent(candidate: Connection): Boolean {
         return connection.value === candidate
     }
 
-    internal suspend fun saved(candidate: Connection): SavedSession? = store.load().also { requireCurrent(candidate) }
+    internal suspend fun saved(candidate: Connection): SavedSession? =
+        store.load().also { requireCurrent(candidate) }
 
-    internal suspend fun persist(candidate: Connection): Boolean = candidate.cookies.withSnapshot { persist(candidate, it) }
+    internal suspend fun persist(candidate: Connection): Boolean =
+        candidate.cookies.withSnapshot { persist(candidate, it) }
 
     private suspend fun persist(candidate: Connection, cookies: List<SavedCookie>): Boolean {
         if (candidate.mode == AccessMode.LOCAL_ONLY) return false
         val moodle = candidate.moodle ?: return false
         if (!isCurrent(candidate)) return false
         return try {
-            store.save(SavedSession(moodle, cookies, allowOfflineRead = candidate.allowOfflineRead,
-                universityCode = candidate.account?.universityCode?.value)) {
+            store.save(
+                SavedSession(
+                    moodle,
+                    cookies,
+                    allowOfflineRead = candidate.allowOfflineRead,
+                    universityCode = candidate.account?.universityCode?.value,
+                )
+            ) {
                 isCurrent(candidate) && candidate.moodle != null
             } && isCurrent(candidate)
         } catch (cancelled: CancellationException) {
@@ -104,13 +113,16 @@ class AcademicSession(
         if (!isCurrent(candidate)) throw CancellationException("La sesión cambió.")
     }
 
-    internal fun forgetSaved(candidate: Connection) { store.clear { isCurrent(candidate) } }
+    internal fun forgetSaved(candidate: Connection) {
+        store.clear { isCurrent(candidate) }
+    }
 
     internal fun discard(candidate: Connection) {
         if (connection.compareAndSet(candidate, null)) {
             close(candidate)
         }
     }
+
     internal fun clear() {
         releaseMemory()
         store.clear()
@@ -123,7 +135,9 @@ class AcademicSession(
         }
     }
 
-    private fun releaseMemory() { connection.getAndUpdate { null }?.let(::close) }
+    private fun releaseMemory() {
+        connection.getAndUpdate { null }?.let(::close)
+    }
 
     /** Release process resources without deleting saved access; only signOut clears the store. */
     fun close() = releaseMemory()

@@ -5,18 +5,18 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.test.runTest
-import org.basadrito.app.data.di.IntegrationClients
-import org.basadrito.app.data.http.createHttpClient
-import org.basadrito.app.data.moodle.dto.MoodleSession
-import org.basadrito.app.data.session.AcademicSession
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.test.runTest
+import org.basadrito.app.data.di.IntegrationClients
+import org.basadrito.app.data.http.createHttpClient
+import org.basadrito.app.data.moodle.dto.MoodleSession
+import org.basadrito.app.data.session.AcademicSession
 
 class AcademicSessionTest {
     @Test
@@ -25,10 +25,21 @@ class AcademicSessionTest {
         var generation = 0
         val session = AcademicSession {
             val account = ++generation
-            IntegrationClients(createHttpClient(MockEngine { request ->
-                receivedCookies += account to request.headers[HttpHeaders.Cookie].orEmpty()
-                respond("fixture", headers = headersOf(HttpHeaders.SetCookie, "session=account-$account; Path=/; Secure"))
-            }))
+            IntegrationClients(
+                createHttpClient(
+                    MockEngine { request ->
+                        receivedCookies += account to request.headers[HttpHeaders.Cookie].orEmpty()
+                        respond(
+                            "fixture",
+                            headers =
+                                headersOf(
+                                    HttpHeaders.SetCookie,
+                                    "session=account-$account; Path=/; Secure",
+                                ),
+                        )
+                    }
+                )
+            )
         }
         try {
             val first = session.begin()
@@ -47,12 +58,16 @@ class AcademicSessionTest {
             assertEquals(2 to "", receivedCookies.last())
             assertTrue(session.activate(second, MoodleSession(token = "fixture-token-b")))
             assertEquals("fixture-token-b", second.moodle?.token)
-        } finally { session.clear() }
+        } finally {
+            session.clear()
+        }
     }
 
     @Test
     fun logoutRejectsLateActivationAndRemovesToken() {
-        val session = AcademicSession { IntegrationClients(createHttpClient(MockEngine { respond("fixture") })) }
+        val session = AcademicSession {
+            IntegrationClients(createHttpClient(MockEngine { respond("fixture") }))
+        }
         try {
             val candidate = session.begin()
             assertTrue(session.activate(candidate, MoodleSession(token = "fixture-token")))
@@ -63,12 +78,16 @@ class AcademicSessionTest {
             assertFalse(session.activate(candidate, MoodleSession(token = "late-token")))
             assertNull(candidate.moodle)
             session.clear()
-        } finally { session.clear() }
+        } finally {
+            session.clear()
+        }
     }
 
     @Test
     fun oldLoginCannotActivateOrDiscardNewAccount() {
-        val session = AcademicSession { IntegrationClients(createHttpClient(MockEngine { respond("fixture") })) }
+        val session = AcademicSession {
+            IntegrationClients(createHttpClient(MockEngine { respond("fixture") }))
+        }
         try {
             val old = session.begin()
             val current = session.begin()
@@ -77,6 +96,8 @@ class AcademicSessionTest {
             assertTrue(session.isCurrent(current))
             assertTrue(current.clients.httpClient.coroutineContext[Job]!!.isActive)
             assertTrue(session.activate(current, MoodleSession(token = "current-token")))
-        } finally { session.clear() }
+        } finally {
+            session.clear()
+        }
     }
 }

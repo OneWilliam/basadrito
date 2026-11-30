@@ -29,7 +29,9 @@ class AndroidSessionStoreTest {
             store.clear()
             assertFalse(file.exists())
             assertNull(AndroidSessionStore(context, name).load())
-        } finally { store.clear() }
+        } finally {
+            store.clear()
+        }
     }
 
     @Test
@@ -44,7 +46,9 @@ class AndroidSessionStoreTest {
             file.writeBytes(bytes)
             assertNull(AndroidSessionStore(context, name).load())
             assertFalse(file.exists())
-        } finally { store.clear() }
+        } finally {
+            store.clear()
+        }
     }
 
     @Test
@@ -57,13 +61,22 @@ class AndroidSessionStoreTest {
             val first = file.readBytes()
             store.save(saved) { true }
             assertFalse(first.contentEquals(file.readBytes()))
-            KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry("org.basadrito.$name.v1") }
+            KeyStore.getInstance("AndroidKeyStore").apply {
+                load(null)
+                deleteEntry("org.basadrito.$name.v1")
+            }
             assertNull(AndroidSessionStore(context, name).load())
             assertFalse(file.exists())
-        } finally { store.clear() }
+        } finally {
+            store.clear()
+        }
     }
 
     private companion object {
-        val saved = SavedSession(MoodleSession("fictitious-token", 12, "Estudiante ficticio", "student"), emptyList())
+        val saved =
+            SavedSession(
+                MoodleSession("fictitious-token", 12, "Estudiante ficticio", "student"),
+                emptyList(),
+            )
     }
 }

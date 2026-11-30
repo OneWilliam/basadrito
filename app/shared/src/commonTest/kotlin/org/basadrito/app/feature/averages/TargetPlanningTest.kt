@@ -1,13 +1,13 @@
 package org.basadrito.app.feature.averages
 
-import org.basadrito.app.domain.academic.CourseGradeDetail
-import org.basadrito.app.domain.academic.CourseGradeUnit
-import org.basadrito.app.feature.dashboard.gradeValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.basadrito.app.domain.academic.CourseGradeDetail
+import org.basadrito.app.domain.academic.CourseGradeUnit
+import org.basadrito.app.feature.dashboard.gradeValue
 
 class TargetPlanningTest {
 
@@ -52,7 +52,10 @@ class TargetPlanningTest {
 
     @Test
     fun unitAverageIgnoresZeroPercentEvidence() {
-        val value = unitAverage(unit(ec = "20", ed = "10", ep = "10", ecPercent = 0, edPercent = 50, epPercent = 50))
+        val value =
+            unitAverage(
+                unit(ec = "20", ed = "10", ep = "10", ecPercent = 0, edPercent = 50, epPercent = 50)
+            )
         assertEquals(10.0, value!!, 1e-9)
     }
 
@@ -75,7 +78,8 @@ class TargetPlanningTest {
 
     @Test
     fun courseAverageUsesUnitsBeforeFinalGrade() {
-        val grades = detail(listOf(totalUnit("12", "UNIDAD 1"), totalUnit("18", "UNIDAD 2")), final = "10")
+        val grades =
+            detail(listOf(totalUnit("12", "UNIDAD 1"), totalUnit("18", "UNIDAD 2")), final = "10")
         assertEquals(15.0, courseAverage(grades)!!, 1e-9)
         assertEquals(14.0, courseAverage(detail(emptyList(), final = "14"))!!, 1e-9)
         assertNull(courseAverage(null))
@@ -138,7 +142,13 @@ class TargetPlanningTest {
 
     @Test
     fun productModeConcentratesTheNeedOnTheProduct() {
-        val required = requiredEvidence(8.0, listOf(9.0, null, null), listOf(30, 30, 40), EffortMode.PRIORIZAR_PRODUCTO)!!
+        val required =
+            requiredEvidence(
+                8.0,
+                listOf(9.0, null, null),
+                listOf(30, 30, 40),
+                EffortMode.PRIORIZAR_PRODUCTO,
+            )!!
         assertNull(required[0])
         assertEquals(0.0, required[1]!!, 1e-9)
         assertEquals(530.0 / 40.0, required[2]!!, 1e-9)
@@ -146,7 +156,13 @@ class TargetPlanningTest {
 
     @Test
     fun performanceModeConcentratesTheNeedOnThePerformance() {
-        val required = requiredEvidence(8.0, listOf(9.0, null, null), listOf(30, 30, 40), EffortMode.PRIORIZAR_DESEMPENO)!!
+        val required =
+            requiredEvidence(
+                8.0,
+                listOf(9.0, null, null),
+                listOf(30, 30, 40),
+                EffortMode.PRIORIZAR_DESEMPENO,
+            )!!
         assertNull(required[0])
         assertEquals(530.0 / 30.0, required[1]!!, 1e-9)
         assertEquals(0.0, required[2]!!, 1e-9)

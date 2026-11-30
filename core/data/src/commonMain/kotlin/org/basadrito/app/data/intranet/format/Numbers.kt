@@ -2,7 +2,6 @@ package org.basadrito.app.data.intranet.format
 
 import kotlin.math.round
 
-
 fun formatOneDecimal(value: Double?): String {
     if (value == null || value.isNaN() || value.isInfinite()) return "-"
     val scaled = round(value * 10.0).toLong()

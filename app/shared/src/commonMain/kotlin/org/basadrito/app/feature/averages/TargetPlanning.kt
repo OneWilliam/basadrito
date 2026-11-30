@@ -5,8 +5,8 @@ import org.basadrito.app.domain.academic.CourseGradeUnit
 import org.basadrito.app.feature.dashboard.gradeValue
 
 /**
- * Cálculo puro del simulador de promedios. Ninguna función inventa notas: cuando el
- * Intranet no reporta un dato se devuelve `null` y la pantalla muestra un estado vacío.
+ * Cálculo puro del simulador de promedios. Ninguna función inventa notas: cuando el Intranet no
+ * reporta un dato se devuelve `null` y la pantalla muestra un estado vacío.
  *
  * Fórmulas usadas por la UI:
  * - Unidad: (EC·%EC + ED·%ED + EP·%EP) / suma de porcentajes con nota presente.
@@ -37,15 +37,16 @@ enum class TargetTier(val label: String) {
 
 /** Resultado del cálculo de una unidad. `required` ya está acotado a 0..20. */
 data class UnitRequirement(val required: Double?, val reachable: Boolean) {
-    val available: Boolean get() = required != null
+    val available: Boolean
+        get() = required != null
 }
 
 /** Fila de la tarjeta "Si cambias el reparto": una ED hipotética y el EP necesario. */
 data class OtherTarget(val ed: Double, val ep: Double?)
 
 /**
- * Promedio ponderado de valores sueltos (EC, ED, EP). Ignora las evidencias sin
- * nota o sin porcentaje; devuelve `null` cuando no queda ningún peso real.
+ * Promedio ponderado de valores sueltos (EC, ED, EP). Ignora las evidencias sin nota o sin
+ * porcentaje; devuelve `null` cuando no queda ningún peso real.
  */
 fun weightedScore(values: List<Double?>, percents: List<Int>): Double? {
     if (values.size != percents.size) return null
@@ -62,8 +63,8 @@ fun weightedScore(values: List<Double?>, percents: List<Int>): Double? {
 }
 
 /**
- * Promedio de una unidad ponderado por los porcentajes de EC, ED y EP.
- * Solo considera evidencias con nota; si ninguna la tiene devuelve `null`.
+ * Promedio de una unidad ponderado por los porcentajes de EC, ED y EP. Solo considera evidencias
+ * con nota; si ninguna la tiene devuelve `null`.
  */
 fun unitAverage(unit: CourseGradeUnit?): Double? {
     if (unit == null) return null
@@ -85,11 +86,11 @@ fun courseAverage(detail: CourseGradeDetail?): Double? {
 }
 
 /**
- * Nota que se necesita en la Unidad 2 para alcanzar [goal].
- * Con una sola unidad la meta se aplica directamente a esa unidad.
+ * Nota que se necesita en la Unidad 2 para alcanzar [goal]. Con una sola unidad la meta se aplica
+ * directamente a esa unidad.
  *
- * `required` se acota lógicamente a 0..20; `reachable` solo es falso cuando haría
- * falta más de 20 (una meta ya superada requiere 0, no una nota negativa).
+ * `required` se acota lógicamente a 0..20; `reachable` solo es falso cuando haría falta más de 20
+ * (una meta ya superada requiere 0, no una nota negativa).
  */
 fun requiredUnit2(currentU1: Double?, goal: Double?, hasTwoUnits: Boolean = true): UnitRequirement {
     if (goal == null || !goal.isFinite()) return UnitRequirement(null, false)
@@ -106,8 +107,8 @@ fun requiredUnit2(currentU1: Double?, goal: Double?, hasTwoUnits: Boolean = true
  * - PRIORIZAR_PRODUCTO: el EP concentra todo el puntaje restante (las demás exigen 0).
  * - PRIORIZAR_DESEMPENO: el ED concentra todo el puntaje restante (las demás exigen 0).
  *
- * Devuelve una lista alineada con [currentValues] (null en las evidencias ya registradas)
- * o `null` cuando el reparto exigiría más de 20 en alguna evidencia.
+ * Devuelve una lista alineada con [currentValues] (null en las evidencias ya registradas) o `null`
+ * cuando el reparto exigiría más de 20 en alguna evidencia.
  */
 fun requiredEvidence(
     requiredUnit: Double?,
@@ -147,7 +148,8 @@ fun requiredEvidence(
             if (value > 20.0 + 1e-9) return null
             missing.forEach { result[it] = value.coerceAtLeast(0.0) }
         }
-        EffortMode.PRIORIZAR_PRODUCTO, EffortMode.PRIORIZAR_DESEMPENO -> {
+        EffortMode.PRIORIZAR_PRODUCTO,
+        EffortMode.PRIORIZAR_DESEMPENO -> {
             val preferred = if (mode == EffortMode.PRIORIZAR_PRODUCTO) 2 else 1
             val priority = if (missing.contains(preferred)) preferred else missing.last()
             val value = need / percents[priority]
@@ -160,8 +162,8 @@ fun requiredEvidence(
 }
 
 /**
- * Tarjeta "Si cambias el reparto": con la EC de la Unidad 2 fija, calcula el EP
- * necesario para cada ED hipotética.
+ * Tarjeta "Si cambias el reparto": con la EC de la Unidad 2 fija, calcula el EP necesario para cada
+ * ED hipotética.
  */
 fun requiredOther(
     currentU1: Double?,
@@ -175,24 +177,34 @@ fun requiredOther(
     val requirement = requiredUnit2(currentU1, goal, hasTwoUnits = true)
     val totalPercent = ecPercent + edPercent + epPercent
     return edOptions.map { ed ->
-        val ep = if (!requirement.reachable || requirement.required == null || currentEC == null ||
-            totalPercent <= 0 || epPercent <= 0) null else {
-            val points = requirement.required * totalPercent - currentEC * ecPercent - ed * edPercent
-            (points / epPercent).coerceAtLeast(0.0).takeIf { it <= 20.0 }
-        }
+        val ep =
+            if (
+                !requirement.reachable ||
+                    requirement.required == null ||
+                    currentEC == null ||
+                    totalPercent <= 0 ||
+                    epPercent <= 0
+            )
+                null
+            else {
+                val points =
+                    requirement.required * totalPercent - currentEC * ecPercent - ed * edPercent
+                (points / epPercent).coerceAtLeast(0.0).takeIf { it <= 20.0 }
+            }
         OtherTarget(ed, ep)
     }
 }
 
 /**
- * Clasificación de una meta según la nota requerida. Los umbrales siguen el diseño:
- * 8 → Seguro, 11 → Alcanzable, 15 → Exigente, 19 → Muy exigente.
+ * Clasificación de una meta según la nota requerida. Los umbrales siguen el diseño: 8 → Seguro, 11
+ * → Alcanzable, 15 → Exigente, 19 → Muy exigente.
  */
-fun targetTier(requirement: UnitRequirement): TargetTier = when {
-    requirement.required == null -> TargetTier.SIN_DATOS
-    !requirement.reachable -> TargetTier.MUY_EXIGENTE
-    requirement.required <= 10.0 -> TargetTier.SEGURO
-    requirement.required <= 14.0 -> TargetTier.ALCANZABLE
-    requirement.required <= 17.0 -> TargetTier.EXIGENTE
-    else -> TargetTier.MUY_EXIGENTE
-}
+fun targetTier(requirement: UnitRequirement): TargetTier =
+    when {
+        requirement.required == null -> TargetTier.SIN_DATOS
+        !requirement.reachable -> TargetTier.MUY_EXIGENTE
+        requirement.required <= 10.0 -> TargetTier.SEGURO
+        requirement.required <= 14.0 -> TargetTier.ALCANZABLE
+        requirement.required <= 17.0 -> TargetTier.EXIGENTE
+        else -> TargetTier.MUY_EXIGENTE
+    }

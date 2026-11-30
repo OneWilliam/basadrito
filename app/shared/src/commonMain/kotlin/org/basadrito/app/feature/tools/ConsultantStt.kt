@@ -4,17 +4,23 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.StateFlow
 
 /** Ciclo de vida del motor STT local; alimenta el chip de estado de la UI. */
-enum class FaseStt { NoDisponible, NoDescargado, Descargando, Cargando, Lista }
+enum class FaseStt {
+    NoDisponible,
+    NoDescargado,
+    Descargando,
+    Cargando,
+    Lista,
+}
 
 /** Última transcripción terminada; el id cambia en cada captura para que la UI reaccione. */
 data class Transcripcion(val id: Long, val texto: String)
 
 /**
- * Reconocimiento de voz del consultor: cada plataforma aporta su motor (escritorio:
- * whisper.cpp como proceso local con servidor en 127.0.0.1, mismo patrón de descarga
- * que [ConsultantVoice]). El contrato es de SESIÓN (micrófono encendido/apagado),
- * pensado para el modo llamada: mientras dura la sesión [textoVivo] crece en vivo
- * con lo que se reconoce, y al cerrarse llega la [transcripcion] final.
+ * Reconocimiento de voz del consultor: cada plataforma aporta su motor (escritorio: whisper.cpp
+ * como proceso local con servidor en 127.0.0.1, mismo patrón de descarga que [ConsultantVoice]). El
+ * contrato es de SESIÓN (micrófono encendido/apagado), pensado para el modo llamada: mientras dura
+ * la sesión [textoVivo] crece en vivo con lo que se reconoce, y al cerrarse llega la
+ * [transcripcion] final.
  */
 interface ConsultantStt {
     val fase: StateFlow<FaseStt>
@@ -56,8 +62,11 @@ object ConsultantSttNulo : ConsultantStt {
     override val textoVivo = kotlinx.coroutines.flow.MutableStateFlow("")
     override val nivel = kotlinx.coroutines.flow.MutableStateFlow(0f)
     override val transcripcion = kotlinx.coroutines.flow.MutableStateFlow<Transcripcion?>(null)
+
     override fun preparar() {}
+
     override fun alternarEscucha() {}
+
     override fun cancelar() {}
 }
 
@@ -65,10 +74,11 @@ object ConsultantSttNulo : ConsultantStt {
 val LocalConsultantStt = staticCompositionLocalOf<ConsultantStt> { ConsultantSttNulo }
 
 /** Reutiliza el chip visual de la voz mapeando las fases equivalentes. */
-fun FaseStt.comoFaseVoz(): FaseVoz = when (this) {
-    FaseStt.NoDisponible -> FaseVoz.NoDisponible
-    FaseStt.NoDescargado -> FaseVoz.NoDescargado
-    FaseStt.Descargando -> FaseVoz.Descargando
-    FaseStt.Cargando -> FaseVoz.Cargando
-    FaseStt.Lista -> FaseVoz.Lista
-}
+fun FaseStt.comoFaseVoz(): FaseVoz =
+    when (this) {
+        FaseStt.NoDisponible -> FaseVoz.NoDisponible
+        FaseStt.NoDescargado -> FaseVoz.NoDescargado
+        FaseStt.Descargando -> FaseVoz.Descargando
+        FaseStt.Cargando -> FaseVoz.Cargando
+        FaseStt.Lista -> FaseVoz.Lista
+    }

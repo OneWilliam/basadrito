@@ -5,8 +5,8 @@ import org.basadrito.app.domain.academic.CourseGradeDetail
 import org.basadrito.app.domain.courses.CourseSummary
 
 /**
- * Métricas derivadas del Intranet. Ninguna función inventa valores: cuando el dato
- * no existe devuelve `null` y la UI muestra un estado neutro.
+ * Métricas derivadas del Intranet. Ninguna función inventa valores: cuando el dato no existe
+ * devuelve `null` y la UI muestra un estado neutro.
  */
 
 /** Acepta "14,82", "14.82" y "-" (sin dato). */
@@ -17,6 +17,7 @@ internal fun gradeValue(raw: String?): Double? {
 }
 
 data class WeightedAverage(val value: Double?, val gradedCourses: Int, val totalCourses: Int)
+
 /** Promedio ponderado por créditos, solo con cursos que reportan nota final. */
 internal fun weightedAverage(grades: List<CourseGradeDetail>): WeightedAverage {
     var weighted = 0.0
@@ -39,15 +40,25 @@ internal fun weightedAverage(grades: List<CourseGradeDetail>): WeightedAverage {
 data class UnitPerformance(val course: String, val u1: Double?, val u2: Double?)
 
 /** Primeras dos unidades de cada curso, en el orden reportado por Intranet. */
-internal fun unitPerformance(grades: List<CourseGradeDetail>, limit: Int = 6): List<UnitPerformance> =
-    grades.mapNotNull { detail ->
-        val unit1 = gradeValue(detail.units.getOrNull(0)?.total)
-        val unit2 = gradeValue(detail.units.getOrNull(1)?.total)
-        // Solo entran cursos con al menos una nota: un curso sin notas no es un
-        // hueco en la gráfica, es un curso que aún no tiene nada que mostrar.
-        if (unit1 == null && unit2 == null) null
-        else UnitPerformance(course = courseDisplayName(detail.courseName), u1 = unit1, u2 = unit2)
-    }.take(limit)
+internal fun unitPerformance(
+    grades: List<CourseGradeDetail>,
+    limit: Int = 6,
+): List<UnitPerformance> =
+    grades
+        .mapNotNull { detail ->
+            val unit1 = gradeValue(detail.units.getOrNull(0)?.total)
+            val unit2 = gradeValue(detail.units.getOrNull(1)?.total)
+            // Solo entran cursos con al menos una nota: un curso sin notas no es un
+            // hueco en la gráfica, es un curso que aún no tiene nada que mostrar.
+            if (unit1 == null && unit2 == null) null
+            else
+                UnitPerformance(
+                    course = courseDisplayName(detail.courseName),
+                    u1 = unit1,
+                    u2 = unit2,
+                )
+        }
+        .take(limit)
 
 data class AttendanceSummary(
     val course: String,
@@ -55,16 +66,18 @@ data class AttendanceSummary(
     val attended: Int,
     val dictated: Int,
 ) {
-    val absences: Int get() = (dictated - attended).coerceAtLeast(0)
+    val absences: Int
+        get() = (dictated - attended).coerceAtLeast(0)
 
     /** Solo hay porcentaje y faltas cuando Intranet reportó clases dictadas. */
-    val hasRecords: Boolean get() = dictated > 0
+    val hasRecords: Boolean
+        get() = dictated > 0
 }
 
 /**
- * Filas de asistencia. Si Intranet no reporta registros, la tarjeta no se declara
- * vacía: se listan los cursos del período con porcentaje desconocido y cero
- * faltas, que es lo que el alumno ve mientras no hay clases dictadas.
+ * Filas de asistencia. Si Intranet no reporta registros, la tarjeta no se declara vacía: se listan
+ * los cursos del período con porcentaje desconocido y cero faltas, que es lo que el alumno ve
+ * mientras no hay clases dictadas.
  */
 internal fun attendanceSummaries(
     rows: List<CourseAttendance>?,
