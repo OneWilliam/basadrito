@@ -25,6 +25,8 @@ enum class DeskIconKind {
     SEARCH, BELL, HOME, BOOK, GRID, CALENDAR, SETTINGS, HELP, LOGOUT,
     CLOCK, PIN, USER, USERS, CHAT, MAP_PIN, CALCULATOR, TARGET, SPARKLES,
     LOCK, CHECK_CIRCLE, CHART, VIDEO, FILE_TEXT, LAYERS, ALERT, TREND, SEND, SAVE, MIC, VOICE,
+    /** Tipos del aula virtual: archivos por formato y actividades de Moodle. */
+    FILE_PDF, FILE_SHEET, FILE_SLIDES, IMAGE, LINK, ASSIGNMENT, QUIZ, FORUM, FOLDER, TAG, DOWNLOAD,
 }
 
 @Composable
@@ -239,6 +241,76 @@ private fun DrawScope.drawDeskIcon(kind: DeskIconKind, color: Color) {
                 size = Size(w * .26f, h * .44f), style = Stroke(stroke, cap = StrokeCap.Round))
             drawArc(color, -46f, 92f, useCenter = false, topLeft = Offset(w * .58f, h * .18f),
                 size = Size(w * .30f, h * .64f), style = Stroke(stroke, cap = StrokeCap.Round))
+        }
+        DeskIconKind.FILE_PDF -> {
+            drawPath(p(.28f to .12f, .60f to .12f, .76f to .30f, .76f to .88f,
+                .28f to .88f, .28f to .12f), color, style = round)
+            line(.40f, .44f, .64f, .44f)
+            drawRoundRect(color, Offset(w * .38f, h * .56f), Size(w * .24f, h * .18f),
+                CornerRadius(w * .05f), style = Stroke(stroke))
+        }
+        DeskIconKind.FILE_SHEET -> {
+            drawPath(p(.28f to .12f, .60f to .12f, .76f to .30f, .76f to .88f,
+                .28f to .88f, .28f to .12f), color, style = round)
+            line(.38f, .46f, .66f, .46f); line(.38f, .62f, .66f, .62f); line(.38f, .76f, .66f, .76f)
+            line(.52f, .46f, .52f, .76f)
+        }
+        DeskIconKind.FILE_SLIDES -> {
+            drawRoundRect(color, Offset(w * .14f, h * .18f), Size(w * .72f, h * .50f),
+                CornerRadius(w * .08f), style = Stroke(stroke))
+            line(.30f, .36f, .62f, .36f); line(.30f, .48f, .52f, .48f)
+            line(.50f, .68f, .50f, .82f); line(.34f, .84f, .66f, .84f)
+        }
+        DeskIconKind.IMAGE -> {
+            drawRoundRect(color, Offset(w * .12f, h * .20f), Size(w * .76f, h * .60f),
+                CornerRadius(w * .10f), style = Stroke(stroke))
+            drawCircle(color, w * .055f, Offset(w * .34f, h * .38f))
+            drawPath(p(.18f to .72f, .40f to .50f, .56f to .64f, .68f to .52f, .84f to .70f),
+                color, style = round)
+        }
+        DeskIconKind.LINK -> {
+            drawRoundRect(color, Offset(w * .08f, h * .38f), Size(w * .42f, h * .24f),
+                CornerRadius(h * .12f), style = Stroke(stroke))
+            drawRoundRect(color, Offset(w * .50f, h * .38f), Size(w * .42f, h * .24f),
+                CornerRadius(h * .12f), style = Stroke(stroke))
+            line(.40f, .50f, .60f, .50f)
+        }
+        DeskIconKind.ASSIGNMENT -> {
+            drawRoundRect(color, Offset(w * .24f, h * .20f), Size(w * .52f, h * .66f),
+                CornerRadius(w * .09f), style = Stroke(stroke))
+            drawRoundRect(color, Offset(w * .38f, h * .12f), Size(w * .24f, h * .14f),
+                CornerRadius(w * .04f), style = Stroke(stroke))
+            drawPath(p(.38f to .54f, .46f to .62f, .62f to .44f), color, style = round)
+        }
+        DeskIconKind.QUIZ -> {
+            listOf(.28f to true, .50f to false, .72f to false).forEach { (y, chosen) ->
+                drawCircle(color, w * .075f, Offset(w * .28f, h * y), style = Stroke(stroke))
+                if (chosen) drawCircle(color, w * .032f, Offset(w * .28f, h * y))
+                line(.46f, y, .84f, y)
+            }
+        }
+        DeskIconKind.FORUM -> {
+            drawRoundRect(color, Offset(w * .12f, h * .18f), Size(w * .76f, h * .54f),
+                CornerRadius(w * .14f), style = Stroke(stroke))
+            drawPath(p(.30f to .72f, .30f to .88f, .48f to .72f), color,
+                style = Stroke(stroke, join = StrokeJoin.Round))
+            line(.30f, .34f, .70f, .34f); line(.30f, .48f, .56f, .48f)
+        }
+        DeskIconKind.FOLDER -> {
+            drawRoundRect(color, Offset(w * .12f, h * .30f), Size(w * .76f, h * .50f),
+                CornerRadius(w * .08f), style = Stroke(stroke))
+            drawPath(p(.14f to .30f, .40f to .30f, .46f to .18f, .70f to .18f), color, style = round)
+        }
+        DeskIconKind.TAG -> {
+            drawPath(p(.16f to .22f, .60f to .22f, .86f to .50f, .60f to .78f, .16f to .78f, .16f to .22f),
+                color, style = round)
+            drawCircle(color, w * .045f, Offset(w * .34f, h * .50f))
+        }
+        DeskIconKind.DOWNLOAD -> {
+            line(.50f, .16f, .50f, .60f)
+            drawPath(p(.34f to .46f, .50f to .62f, .66f to .46f), color, style = round)
+            drawPath(p(.20f to .62f, .20f to .84f, .80f to .84f, .80f to .62f), color,
+                style = Stroke(stroke, join = StrokeJoin.Round))
         }
     }
 }

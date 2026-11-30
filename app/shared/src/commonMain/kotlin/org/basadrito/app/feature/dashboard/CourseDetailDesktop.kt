@@ -1,6 +1,9 @@
 package org.basadrito.app.feature.dashboard
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -134,46 +137,8 @@ internal fun CourseDetailDesktop(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
-            BoxWithConstraints(Modifier.widthIn(max = 1280.dp).fillMaxWidth().padding(bottom = 24.dp)) {
-                val wide = maxWidth >= 1100.dp
-                val header: @Composable () -> Unit = {
-                    CourseHeaderBlock(course, subtitle, chips, onBack)
-                }
-                val summary: @Composable (Modifier) -> Unit = { modifier ->
-                    DesktopCard(modifier, padding = 18.dp) {
-                        Row(Modifier.fillMaxWidth().height(62.dp), verticalAlignment = Alignment.CenterVertically) {
-                            DesktopStat(
-                                value = average?.let { decimalText(it, 1) } ?: "—",
-                                label = "Promedio", unit = "/ 20", modifier = Modifier.weight(1f),
-                            )
-                            HeaderDivider()
-                            DesktopStat(
-                                value = attendance?.percentage?.let { "${academicNumber(it)} %" } ?: "—",
-                                label = "Asistencia", modifier = Modifier.weight(1f),
-                                valueColor = attendance?.percentage?.let { attendanceColor(it) },
-                            )
-                            HeaderDivider()
-                            DesktopStat(
-                                value = pendingCount?.toString() ?: "—",
-                                label = "Pendientes", modifier = Modifier.weight(1f),
-                                valueColor = if ((pendingCount ?: 0) > 0) palette.accent else null,
-                            )
-                        }
-                    }
-                }
-                Column(Modifier.fillMaxWidth()) {
-                if (wide) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                        Box(Modifier.weight(1f)) { header() }
-                        Spacer(Modifier.width(24.dp))
-                        summary(Modifier.width(520.dp))
-                    }
-                } else {
-                    header()
-                    Spacer(Modifier.height(14.dp))
-                    summary(Modifier.fillMaxWidth())
-                }
-
+            Column(Modifier.widthIn(max = 1280.dp).fillMaxWidth().padding(bottom = 24.dp)) {
+                CourseHeaderBlock(course, subtitle, chips, onBack)
                 Spacer(Modifier.height(18.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -240,7 +205,6 @@ internal fun CourseDetailDesktop(
                         onPrepareAssignment = onPrepareAssignment,
                         onContentOpenFailure = onContentOpenFailure,
                         onFile = onFile,
-                        columns = if (wide) 3 else 2,
                         now = now,
                     )
                 }
@@ -254,7 +218,6 @@ internal fun CourseDetailDesktop(
                             TextButton({ onOpenSaved(file) }) { Text("Abrir ${file.name}", fontSize = 12.sp) }
                         }
                     }
-                }
                 }
             }
         }
@@ -829,12 +792,11 @@ private fun VirtualClassroom(
     onPrepareAssignment: (AcademicTask) -> Unit,
     onContentOpenFailure: (Throwable) -> Unit,
     onFile: (CourseFile) -> Unit,
-    columns: Int,
     now: Long,
 ) {
     val palette = LocalGlassPalette.current
     val uriHandler = LocalUriHandler.current
-    var expanded by rememberSaveable(course.id) { mutableStateOf<String?>(null) }
+    var selected by rememberSaveable(course.id) { mutableStateOf<String?>(null) }
     val openUrl: (String) -> Unit = { url -> runCatching { uriHandler.openUri(url) }.onFailure(onContentOpenFailure) }
     val sections = remember(contents) {
         val loaded = contents?.getOrNull().orEmpty()
@@ -897,10 +859,13 @@ private fun VirtualClassroom(
         }
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            DesktopSectionTitle("Unidades y laboratorios")
+            DesktopSectionTitle("Contenido del curso")
             Spacer(Modifier.weight(1f))
             if (sections.isNotEmpty()) {
-                DesktopBadge("${sections.size} secciones publicadas", color = palette.muted)
+                DesktopBadge(
+                    if (sections.size == 1) "1 sección publicada" else "${sections.size} secciones publicadas",
+                    color = palette.muted,
+                )
             }
         }
 
@@ -912,24 +877,18 @@ private fun VirtualClassroom(
             sections.isEmpty() -> DesktopCard(Modifier.fillMaxWidth()) {
                 DesktopEmpty("El aula virtual no tiene contenido publicado.")
             }
-            else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                sections.chunked(columns).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        row.forEach { section ->
-                            SectionCard(
-                                section = section,
-                                expanded = expanded == section.name,
-                                onToggle = { expanded = if (expanded == section.name) null else section.name },
-                                pending = pendingBySection[section] ?: 0,
-                                canDownload = canDownload,
-                                onFile = onFile,
-                                onOpenUrl = openUrl,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
+            else -> {
+                // La sección activa se recuerda por nombre; si desaparece, vuelve a la primera.
+                val active = sections.firstOrNull { it.name == selected } ?: sections.first()
+                ClassroomPanel(
+                    sections = sections,
+                    active = active,
+                    pendingBySection = pendingBySection,
+                    canDownload = canDownload,
+                    onSelect = { selected = it.name },
+                    onFile = onFile,
+                    onOpenUrl = openUrl,
+                )
             }
         }
 
@@ -986,79 +945,359 @@ private fun ActionCard(
     }
 }
 
+/*
+ * Panel del aula virtual: lista navegable a la izquierda y detalle a la derecha.
+ * Alto fijo y scroll propio por panel: la sección activa nunca estira la página,
+ * aunque traiga decenas de recursos o tareas.
+ */
+private val ClassroomPanelHeight = 560.dp
+private val ClassroomNavWidth = 264.dp
+
 @Composable
-private fun SectionCard(
-    section: CourseContentSection,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    pending: Int,
+private fun ClassroomPanel(
+    sections: List<CourseContentSection>,
+    active: CourseContentSection,
+    pendingBySection: Map<CourseContentSection, Int>,
     canDownload: Boolean,
+    onSelect: (CourseContentSection) -> Unit,
     onFile: (CourseFile) -> Unit,
     onOpenUrl: (String) -> Unit,
-    modifier: Modifier,
 ) {
     val palette = LocalGlassPalette.current
-    val laboratory = section.name.contains("laboratorio", ignoreCase = true)
-    DesktopCard(
-        modifier.clickable(
-            role = Role.Button,
-            onClickLabel = if (expanded) "Contraer ${section.name}" else "Expandir ${section.name}",
-            onClick = onToggle,
-        ),
-        radius = 20.dp, padding = 16.dp,
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconTile(if (laboratory) DeskIconKind.GRID else DeskIconKind.LAYERS,
-                if (laboratory) ApprovedGreen else SpreadIndigo, 38.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(section.name, color = palette.strong, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (section.modules.isEmpty()) "Sin recursos publicados"
-                    else "Recursos y tareas · ${section.modules.size}",
-                    color = palette.faint, fontSize = 11.sp, maxLines = 1,
-                )
-            }
-            if (pending > 0) {
-                DesktopBadge(if (pending == 1) "1 pendiente" else "$pending pendientes", color = palette.accent)
-                Spacer(Modifier.width(6.dp))
-            }
-            HomeChevron(expanded, if (expanded) "Contraer ${section.name}" else "Expandir ${section.name}")
-        }
-        if (expanded) {
-            if (section.modules.isEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                DesktopEmpty("Esta sección no tiene recursos ni tareas publicadas.")
-            } else {
-                section.modules.forEach { module ->
-                    Spacer(Modifier.height(10.dp))
-                    DesktopDivider()
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(module.name, color = palette.strong, fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (module.type.isNotBlank()) {
-                                Text(module.type, color = palette.faint, fontSize = 10.sp)
-                            }
-                        }
-                        module.url?.takeIf { it.isNotBlank() }?.let { url ->
-                            TextButton(onClick = { onOpenUrl(url) }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                                Text("Abrir", fontSize = 11.sp)
-                            }
-                        }
+    val navScroll = rememberScrollState()
+    // Un scroll por sección: al cambiar de sección el detalle vuelve arriba.
+    val contentScroll = remember(active.name) { ScrollState(0) }
+    val resources = remember(sections) { sections.sumOf { it.modules.size } }
+    val pending = pendingBySection[active] ?: 0
+
+    DesktopCard(Modifier.fillMaxWidth(), radius = 24.dp, padding = 0.dp) {
+        Row(Modifier.fillMaxWidth().height(ClassroomPanelHeight)) {
+            Column(
+                Modifier.width(ClassroomNavWidth).fillMaxHeight()
+                    .background(palette.track.copy(alpha = 0.16f)),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    DesktopLabel("Secciones")
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        buildString {
+                            append(if (sections.size == 1) "1 sección" else "${sections.size} secciones")
+                            append(" · ")
+                            append(if (resources == 1) "1 recurso" else "$resources recursos")
+                        },
+                        color = palette.faint, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                DesktopDivider()
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(navScroll).padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    sections.forEach { section ->
+                        SectionNavRow(
+                            section = section,
+                            selected = section == active,
+                            pending = pendingBySection[section] ?: 0,
+                            onClick = { onSelect(section) },
+                        )
                     }
-                    module.files.forEach { file ->
-                        TextButton(onClick = { onFile(file) }, enabled = canDownload,
-                            contentPadding = PaddingValues(horizontal = 0.dp)) {
-                            Text("Descargar ${file.name}", fontSize = 11.sp)
+                }
+            }
+            Box(Modifier.width(1.dp).fillMaxHeight().background(palette.cardBorder))
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconTile(sectionIcon(active), sectionTint(active, palette), 38.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(active.name, color = palette.strong, fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            when {
+                                active.modules.isEmpty() -> "Sin recursos publicados"
+                                active.modules.size == 1 -> "1 recurso publicado"
+                                else -> "${active.modules.size} recursos publicados"
+                            },
+                            color = palette.faint, fontSize = 11.sp, maxLines = 1,
+                        )
+                    }
+                    if (pending > 0) {
+                        DesktopBadge(if (pending == 1) "1 pendiente" else "$pending pendientes",
+                            color = palette.accent)
+                    }
+                }
+                DesktopDivider()
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(contentScroll)
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    if (active.modules.isEmpty()) {
+                        DesktopEmpty("Esta sección no tiene recursos ni tareas publicadas.")
+                    } else {
+                        active.modules.forEach { module ->
+                            ClassroomModule(module, canDownload, onFile, onOpenUrl)
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun SectionNavRow(
+    section: CourseContentSection,
+    selected: Boolean,
+    pending: Int,
+    onClick: () -> Unit,
+) {
+    val palette = LocalGlassPalette.current
+    val shape = RoundedCornerShape(14.dp)
+    val outline = if (selected) {
+        Modifier.border(BorderStroke(1.dp, palette.accent.copy(alpha = 0.35f)), shape)
+    } else {
+        Modifier
+    }
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(shape)
+            .background(if (selected) palette.accentSoft else Color.Transparent)
+            .then(outline)
+            .clickable(role = Role.Tab, onClickLabel = "Ver ${section.name}", onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(sectionIcon(section), if (selected) palette.accent else sectionTint(section, palette), 30.dp)
+        Spacer(Modifier.width(9.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                section.name,
+                color = if (selected) palette.strong else palette.muted,
+                fontSize = 12.sp, lineHeight = 15.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                buildString {
+                    append(if (section.modules.size == 1) "1 recurso" else "${section.modules.size} recursos")
+                    if (pending == 1) append(" · 1 pendiente")
+                    else if (pending > 1) append(" · $pending pendientes")
+                },
+                color = if (selected) palette.muted else palette.faint, fontSize = 10.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ClassroomModule(
+    module: CourseModule,
+    canDownload: Boolean,
+    onFile: (CourseFile) -> Unit,
+    onOpenUrl: (String) -> Unit,
+) {
+    val palette = LocalGlassPalette.current
+    val kind = moduleIconKind(module)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        IconTile(kind, moduleTint(kind, palette), 36.dp, description = iconDescription(kind))
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    module.name,
+                    color = palette.strong, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (module.type.isNotBlank()) {
+                    Spacer(Modifier.width(8.dp))
+                    DesktopBadge(module.type, color = palette.muted)
+                }
+            }
+            if (module.files.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    module.files.forEach { file -> AttachmentRow(file, canDownload, onFile) }
+                }
+            }
+            module.url?.takeIf { it.isNotBlank() }?.let { url ->
+                DesktopPill(
+                    label = "Abrir enlace",
+                    height = 30.dp,
+                    leading = {
+                        DeskIcon(DeskIconKind.LINK, Modifier.size(13.dp), color = palette.info,
+                            description = "Enlace externo")
+                    },
+                    onClick = { onOpenUrl(url) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AttachmentRow(
+    file: CourseFile,
+    canDownload: Boolean,
+    onFile: (CourseFile) -> Unit,
+) {
+    val palette = LocalGlassPalette.current
+    val kind = fileIconKind(file) ?: DeskIconKind.FILE_TEXT
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.track.copy(alpha = 0.14f))
+            .padding(start = 10.dp, top = 7.dp, end = 6.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        DeskIcon(kind, Modifier.size(15.dp), color = moduleTint(kind, palette),
+            description = iconDescription(kind))
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(file.name, color = palette.strong, fontSize = 11.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+            Text(fileFormatLabel(file), color = palette.faint, fontSize = 10.sp, maxLines = 1)
+        }
+        DownloadAction(file, canDownload, onFile)
+    }
+}
+
+@Composable
+private fun DownloadAction(
+    file: CourseFile,
+    canDownload: Boolean,
+    onFile: (CourseFile) -> Unit,
+) {
+    val palette = LocalGlassPalette.current
+    val label = "Descargar ${file.name}"
+    if (canDownload) {
+        Row(
+            Modifier.clip(RoundedCornerShape(50))
+                .clickable(role = Role.Button, onClickLabel = label, onClick = { onFile(file) })
+                .semantics { contentDescription = label }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DeskIcon(DeskIconKind.DOWNLOAD, Modifier.size(13.dp), color = palette.accent)
+            Spacer(Modifier.width(4.dp))
+            Text("Descargar", color = palette.accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        }
+    } else {
+        Row(
+            Modifier.semantics { contentDescription = "$label, descarga no disponible" }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DeskIcon(DeskIconKind.DOWNLOAD, Modifier.size(13.dp), color = palette.faint)
+            Spacer(Modifier.width(4.dp))
+            Text("No disponible", color = palette.faint, fontSize = 10.sp)
+        }
+    }
+}
+
+private fun sectionIcon(section: CourseContentSection): DeskIconKind = when {
+    section.name.contains("laboratorio", ignoreCase = true) -> DeskIconKind.GRID
+    section.name.contains("unidad", ignoreCase = true) -> DeskIconKind.LAYERS
+    else -> DeskIconKind.FOLDER
+}
+
+private fun sectionTint(section: CourseContentSection, palette: GlassPalette): Color = when {
+    section.name.contains("laboratorio", ignoreCase = true) -> ApprovedGreen
+    section.name.contains("unidad", ignoreCase = true) -> SpreadIndigo
+    else -> palette.muted
+}
+
+/** Icono del módulo: primero la actividad (tarea, foro, cuestionario…), luego el archivo. */
+private fun moduleIconKind(module: CourseModule): DeskIconKind =
+    activityIconKind(module.type) ?: fileIconKind(module.files.firstOrNull()) ?: DeskIconKind.FILE_TEXT
+
+private fun activityIconKind(type: String): DeskIconKind? {
+    val label = type.lowercase()
+    return when {
+        label.isBlank() -> null
+        label.contains("pdf") -> DeskIconKind.FILE_PDF
+        label.contains("tarea") || label.contains("assign") || label.contains("entrega") -> DeskIconKind.ASSIGNMENT
+        label.contains("cuestionario") || label.contains("quiz") || label.contains("examen") -> DeskIconKind.QUIZ
+        label.contains("foro") || label.contains("forum") -> DeskIconKind.FORUM
+        label.contains("carpeta") || label.contains("folder") -> DeskIconKind.FOLDER
+        label.contains("etiqueta") || label.contains("label") -> DeskIconKind.TAG
+        label.contains("enlace") || label.contains("url") || label.contains("vínculo") ||
+            label.contains("vinculo") || label.contains("página") || label.contains("pagina") ||
+            label.contains("libro") || label.contains("page") -> DeskIconKind.LINK
+        label.contains("video") -> DeskIconKind.VIDEO
+        label.contains("imagen") -> DeskIconKind.IMAGE
+        label.contains("hoja") || label.contains("cálculo") || label.contains("calculo") -> DeskIconKind.FILE_SHEET
+        label.contains("presentaci") -> DeskIconKind.FILE_SLIDES
+        else -> null
+    }
+}
+
+/** Tipo de archivo por MIME o extensión; null cuando no hay archivo reconocible. */
+private fun fileIconKind(file: CourseFile?): DeskIconKind? {
+    if (file == null) return null
+    val mime = file.mimeType.lowercase()
+    val extension = file.name.substringAfterLast('.', "").lowercase()
+    return when {
+        mime == "application/pdf" || extension == "pdf" -> DeskIconKind.FILE_PDF
+        mime.startsWith("image/") || extension in ImageExtensions -> DeskIconKind.IMAGE
+        mime.contains("spreadsheet") || mime.contains("excel") || mime.contains("csv") ||
+            extension in SheetExtensions -> DeskIconKind.FILE_SHEET
+        mime.contains("presentation") || mime.contains("powerpoint") ||
+            extension in SlideExtensions -> DeskIconKind.FILE_SLIDES
+        mime.startsWith("text/") || mime.contains("word") || mime.contains("opendocument.text") ||
+            extension in DocumentExtensions -> DeskIconKind.FILE_TEXT
+        mime.contains("zip") || mime.contains("compressed") || extension in ArchiveExtensions -> DeskIconKind.FOLDER
+        else -> null
+    }
+}
+
+private val ImageExtensions = setOf("png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "heic")
+private val SheetExtensions = setOf("xls", "xlsx", "ods", "csv")
+private val SlideExtensions = setOf("ppt", "pptx", "odp")
+private val DocumentExtensions = setOf("doc", "docx", "odt", "txt", "rtf", "md")
+private val ArchiveExtensions = setOf("zip", "rar", "7z", "tar", "gz")
+
+private fun fileFormatLabel(file: CourseFile): String {
+    val extension = file.name.substringAfterLast('.', "").uppercase()
+    if (extension.length in 1..5) return extension
+    return file.mimeType.substringAfter('/', "").uppercase().ifBlank { "Archivo" }
+}
+
+private fun moduleTint(kind: DeskIconKind, palette: GlassPalette): Color = when (kind) {
+    DeskIconKind.FILE_PDF -> palette.warning
+    DeskIconKind.FILE_SHEET -> ApprovedGreen
+    DeskIconKind.FILE_SLIDES -> CautionAmber
+    DeskIconKind.FILE_TEXT -> SpreadIndigo
+    DeskIconKind.IMAGE -> palette.info
+    DeskIconKind.LINK -> palette.indigo
+    DeskIconKind.ASSIGNMENT -> palette.accent
+    DeskIconKind.QUIZ -> SpreadIndigo
+    DeskIconKind.FORUM -> palette.info
+    DeskIconKind.FOLDER -> palette.muted
+    DeskIconKind.TAG -> palette.faint
+    DeskIconKind.VIDEO -> CautionAmber
+    else -> palette.accent
+}
+
+/** Etiqueta accesible del icono: el nombre del tipo, no el del recurso (que ya está al lado). */
+private fun iconDescription(kind: DeskIconKind): String = when (kind) {
+    DeskIconKind.FILE_PDF -> "Archivo PDF"
+    DeskIconKind.FILE_SHEET -> "Hoja de cálculo"
+    DeskIconKind.FILE_SLIDES -> "Presentación"
+    DeskIconKind.FILE_TEXT -> "Documento"
+    DeskIconKind.IMAGE -> "Imagen"
+    DeskIconKind.LINK -> "Enlace"
+    DeskIconKind.ASSIGNMENT -> "Tarea"
+    DeskIconKind.QUIZ -> "Cuestionario"
+    DeskIconKind.FORUM -> "Foro"
+    DeskIconKind.FOLDER -> "Carpeta"
+    DeskIconKind.TAG -> "Etiqueta"
+    DeskIconKind.VIDEO -> "Video"
+    else -> "Recurso"
 }
 
 @Composable
@@ -1113,6 +1352,13 @@ private fun DeliveriesCard(
                     }
                 }
             }
+        }
+        if (dated.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Intranet no publica los archivos adjuntos de cada entrega: aquí solo se listan el título y la fecha.",
+                color = palette.faint, fontSize = 10.sp, lineHeight = 14.sp,
+            )
         }
     }
 }
@@ -1169,12 +1415,12 @@ private fun RecentNoticesCard(
 /* ------------------------------------------------------------------ apoyo */
 
 @Composable
-private fun IconTile(kind: DeskIconKind, tint: Color, size: Dp) {
+private fun IconTile(kind: DeskIconKind, tint: Color, size: Dp, description: String? = null) {
     Box(
         Modifier.size(size).clip(RoundedCornerShape(size * 0.32f)).background(tint.copy(alpha = 0.14f)),
         contentAlignment = Alignment.Center,
     ) {
-        DeskIcon(kind, Modifier.size(size * 0.48f), color = tint)
+        DeskIcon(kind, Modifier.size(size * 0.48f), color = tint, description = description)
     }
 }
 
