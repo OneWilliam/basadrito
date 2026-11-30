@@ -14,7 +14,6 @@ plugins {
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.room) apply false
     alias(libs.plugins.ktor) apply false
-    alias(libs.plugins.hotswanCompiler) apply false
     // Spotless sí se aplica en la raíz: además de configurar a los módulos,
     // formatea los scripts Gradle de la raíz (build y settings).
     alias(libs.plugins.spotless)

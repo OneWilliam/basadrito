@@ -15,9 +15,6 @@ dependencies {
     implementation(compose.desktop.currentOs)
     implementation(libs.compose.material3)
     implementation("org.jetbrains.runtime:jbr-api:1.9.0")
-    // HotSwan instrumenta app:shared en compilación; sin el runtime aquí, "run"
-    // aborta en Interpreter.dispatch antes de componer.
-    implementation(libs.hotswan.runtime)
     implementation(libs.kotlinx.coroutinesSwing)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.log4k)

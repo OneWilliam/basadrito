@@ -3,15 +3,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
-    // Recarga en caliente en el dispositivo Android: solo afecta a los builds debug.
-    alias(libs.plugins.hotswanCompiler)
-}
-
-// La recarga desktop ya la cubre Compose Hot Reload (bundled con CMP, sin IDE):
-// apagamos la pata desktop de HotSwan para no instrumentar el target JVM de shared
-// ni reservar el puerto 8621 en cada ventana de escritorio o de la galería.
-hotSwanCompiler {
-    desktopEnabled = false
+    // HotSwan retirado: su ASM no lee bytecode de Java 25 (major 69) y el
+    // target JVM de :app:shared queda instrumentado, rompiendo "run" en escritorio.
 }
 
 kotlin {
