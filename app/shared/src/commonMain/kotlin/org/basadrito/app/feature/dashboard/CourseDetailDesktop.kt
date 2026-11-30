@@ -39,9 +39,9 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
-private val ApprovedGreen = Color(0xFF1E9C69)
-private val CautionAmber = Color(0xFFE39232)
-private val SpreadIndigo = Color(0xFF5A5CD3)
+internal val ApprovedGreen = Color(0xFF1E9C69)
+internal val CautionAmber = Color(0xFFE39232)
+internal val SpreadIndigo = Color(0xFF5A5CD3)
 private const val PASSING_AVERAGE = 10.5
 private const val MAX_GRADE = 20.0
 
@@ -68,11 +68,14 @@ internal fun CourseDetailDesktop(
     onSyllabus: (CourseGradeDetail) -> Unit = {},
     onFile: (CourseFile) -> Unit = {},
     onSimulate: (Int) -> Unit = {},
+    onOpenTask: (AcademicTask) -> Unit = {},
+    // La pestaña y el scroll viven fuera para sobrevivir a la pantalla de tarea.
+    tab: Int = 0,
+    onTabChange: (Int) -> Unit = {},
+    scroll: ScrollState = rememberScrollState(),
 ) {
     val palette = LocalGlassPalette.current
-    var tab by rememberSaveable(course.id) { mutableIntStateOf(0) }
     var simulateAbsence by rememberSaveable(course.id) { mutableStateOf(false) }
-    val scroll = rememberScrollState()
     val nowInstant = remember(course.id) { Clock.System.now() }
     val now = nowInstant.epochSeconds
 
@@ -147,7 +150,7 @@ internal fun CourseDetailDesktop(
                                 role = Role.Tab
                                 selected = tab == index
                             }) {
-                                DesktopPill(title, selected = tab == index, height = 38.dp, onClick = { tab = index })
+                                DesktopPill(title, selected = tab == index, height = 38.dp, onClick = { onTabChange(index) })
                             }
                         }
                     }
@@ -203,6 +206,7 @@ internal fun CourseDetailDesktop(
                         canDownload = canDownload,
                         canPrepareAssignment = canPrepareAssignment,
                         onPrepareAssignment = onPrepareAssignment,
+                        onOpenTask = onOpenTask,
                         onContentOpenFailure = onContentOpenFailure,
                         onFile = onFile,
                         now = now,
@@ -790,6 +794,7 @@ private fun VirtualClassroom(
     canDownload: Boolean,
     canPrepareAssignment: Boolean,
     onPrepareAssignment: (AcademicTask) -> Unit,
+    onOpenTask: (AcademicTask) -> Unit,
     onContentOpenFailure: (Throwable) -> Unit,
     onFile: (CourseFile) -> Unit,
     now: Long,
@@ -897,7 +902,7 @@ private fun VirtualClassroom(
             DeliveriesCard(
                 pending = pending, pendingKnown = pendingKnown, tasksPartial = tasksPartial,
                 canPrepareAssignment = canPrepareAssignment, onPrepareAssignment = onPrepareAssignment,
-                now = now, modifier = Modifier.weight(1f),
+                onOpenTask = onOpenTask, now = now, modifier = Modifier.weight(1f),
             )
             RecentNoticesCard(
                 tasks = tasks, course = course, tasksPartial = tasksPartial, now = now,
@@ -1160,7 +1165,7 @@ private fun AttachmentRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(file.name, color = palette.strong, fontSize = 11.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
-            Text(fileFormatLabel(file), color = palette.faint, fontSize = 10.sp, maxLines = 1)
+            Text(fileFormatLabel(file.name, file.mimeType), color = palette.faint, fontSize = 10.sp, maxLines = 1)
         }
         DownloadAction(file, canDownload, onFile)
     }
@@ -1237,10 +1242,12 @@ private fun activityIconKind(type: String): DeskIconKind? {
 }
 
 /** Tipo de archivo por MIME o extensión; null cuando no hay archivo reconocible. */
-private fun fileIconKind(file: CourseFile?): DeskIconKind? {
-    if (file == null) return null
-    val mime = file.mimeType.lowercase()
-    val extension = file.name.substringAfterLast('.', "").lowercase()
+internal fun fileIconKind(file: CourseFile?): DeskIconKind? =
+    file?.let { fileIconKind(it.name, it.mimeType) }
+
+internal fun fileIconKind(name: String, mimeType: String): DeskIconKind? {
+    val mime = mimeType.lowercase()
+    val extension = name.substringAfterLast('.', "").lowercase()
     return when {
         mime == "application/pdf" || extension == "pdf" -> DeskIconKind.FILE_PDF
         mime.startsWith("image/") || extension in ImageExtensions -> DeskIconKind.IMAGE
@@ -1261,13 +1268,13 @@ private val SlideExtensions = setOf("ppt", "pptx", "odp")
 private val DocumentExtensions = setOf("doc", "docx", "odt", "txt", "rtf", "md")
 private val ArchiveExtensions = setOf("zip", "rar", "7z", "tar", "gz")
 
-private fun fileFormatLabel(file: CourseFile): String {
-    val extension = file.name.substringAfterLast('.', "").uppercase()
+internal fun fileFormatLabel(name: String, mimeType: String): String {
+    val extension = name.substringAfterLast('.', "").uppercase()
     if (extension.length in 1..5) return extension
-    return file.mimeType.substringAfter('/', "").uppercase().ifBlank { "Archivo" }
+    return mimeType.substringAfter('/', "").uppercase().ifBlank { "Archivo" }
 }
 
-private fun moduleTint(kind: DeskIconKind, palette: GlassPalette): Color = when (kind) {
+internal fun moduleTint(kind: DeskIconKind, palette: GlassPalette): Color = when (kind) {
     DeskIconKind.FILE_PDF -> palette.warning
     DeskIconKind.FILE_SHEET -> ApprovedGreen
     DeskIconKind.FILE_SLIDES -> CautionAmber
@@ -1284,7 +1291,7 @@ private fun moduleTint(kind: DeskIconKind, palette: GlassPalette): Color = when 
 }
 
 /** Etiqueta accesible del icono: el nombre del tipo, no el del recurso (que ya está al lado). */
-private fun iconDescription(kind: DeskIconKind): String = when (kind) {
+internal fun iconDescription(kind: DeskIconKind): String = when (kind) {
     DeskIconKind.FILE_PDF -> "Archivo PDF"
     DeskIconKind.FILE_SHEET -> "Hoja de cálculo"
     DeskIconKind.FILE_SLIDES -> "Presentación"
@@ -1307,6 +1314,7 @@ private fun DeliveriesCard(
     tasksPartial: Boolean,
     canPrepareAssignment: Boolean,
     onPrepareAssignment: (AcademicTask) -> Unit,
+    onOpenTask: (AcademicTask) -> Unit,
     now: Long,
     modifier: Modifier,
 ) {
@@ -1329,7 +1337,10 @@ private fun DeliveriesCard(
             dated.isEmpty() -> DesktopEmpty("Las tareas pendientes no tienen fecha publicada.")
             else -> dated.take(4).forEachIndexed { index, task ->
                 if (index > 0) Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClickLabel = "Abrir tarea ${task.name}") { onOpenTask(task) }
+                    .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     IconTile(DeskIconKind.SEND, palette.accent, 34.dp)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1350,13 +1361,15 @@ private fun DeliveriesCard(
                     task.dueAtEpochSeconds?.let { due ->
                         DesktopBadge(deadlineChip(due, now), color = if (due < now) palette.warning else CautionAmber)
                     }
+                    Spacer(Modifier.width(6.dp))
+                    DeskIcon(DeskIconKind.CHEVRON_RIGHT, Modifier.size(14.dp), color = palette.faint)
                 }
             }
         }
         if (dated.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
             Text(
-                "Intranet no publica los archivos adjuntos de cada entrega: aquí solo se listan el título y la fecha.",
+                "Abre una entrega para ver el enunciado, sus adjuntos y confirmar el envío.",
                 color = palette.faint, fontSize = 10.sp, lineHeight = 14.sp,
             )
         }
@@ -1415,7 +1428,7 @@ private fun RecentNoticesCard(
 /* ------------------------------------------------------------------ apoyo */
 
 @Composable
-private fun IconTile(kind: DeskIconKind, tint: Color, size: Dp, description: String? = null) {
+internal fun IconTile(kind: DeskIconKind, tint: Color, size: Dp, description: String? = null) {
     Box(
         Modifier.size(size).clip(RoundedCornerShape(size * 0.32f)).background(tint.copy(alpha = 0.14f)),
         contentAlignment = Alignment.Center,
@@ -1440,7 +1453,7 @@ private fun attendanceState(percentage: Double): String = when {
     else -> "En riesgo"
 }
 
-private fun dueDateLine(due: Long): String {
+internal fun dueDateLine(due: Long): String {
     val local = (Instant.fromEpochSeconds(due) - 5.hours).toString().take(16).replace('T', ' ')
     val date = institutionDateLabel(institutionDate(due)).replaceFirstChar { it.lowercase() }
     return "$date · ${local.takeLast(5)}"
@@ -1448,7 +1461,7 @@ private fun dueDateLine(due: Long): String {
 
 private fun dueLine(due: Long): String = "Vence ${dueDateLine(due)}"
 
-private fun deadlineChip(due: Long, now: Long): String {
+internal fun deadlineChip(due: Long, now: Long): String {
     if (due < now) return "Vencida"
     val text = deadlineText(due, now)
     return when (text) {

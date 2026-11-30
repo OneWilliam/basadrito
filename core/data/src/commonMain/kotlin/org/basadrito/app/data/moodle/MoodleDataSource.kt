@@ -78,6 +78,10 @@ class MoodleDataSource(
     suspend fun saveFileSubmission(token: String, assignmentId: Int, draftItemId: Long): Result<Unit> =
         api.saveFileSubmission(token, assignmentId, draftItemId)
 
+    /** Confirms the current draft for grading; the caller validates the draft first. */
+    suspend fun submitForGrading(token: String, assignmentId: Int, acceptedStatement: Boolean): Result<Unit> =
+        api.submitForGrading(token, assignmentId, acceptedStatement)
+
     suspend fun streamFile(token: String, fileUrl: String, write: suspend (ByteArray) -> Unit): Result<Unit> = api.streamFile(token, fileUrl, write)
 
     suspend fun getCourseTeachers(token: String, courseIds: List<Int>): Result<Map<Int, String>> =

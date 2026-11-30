@@ -73,6 +73,9 @@ fun CourseDetailRoute(courseId: Int, createViewModel: () -> DashboardViewModel, 
                 center?.publish(key, notices)
             }
         }
+        val taskDetail = remember(accountId, course.id, model, scope, selectAssignmentFile) {
+            TaskDetailController(accountId, course.id, model, scope, selectAssignmentFile)
+        }
         LaunchedEffect(files) { if (openCourseFile != null) files.refresh() }
         val warnings = buildList {
             if (grades?.isFailure == true) add(HomeNotice("course:${course.id}:grades", "No se pudieron consultar las notas", "Revisa tu conexión y vuelve a abrir el curso.", false))
@@ -83,6 +86,15 @@ fun CourseDetailRoute(courseId: Int, createViewModel: () -> DashboardViewModel, 
             canDownload = files.canDownload,
             savedFiles = files.savedFiles, onOpenSaved = files::openFile,
             canPrepareAssignment = draft.canSelect, onPrepareAssignment = draft::prepare,
+            taskDetail = taskDetail,
+            onOpenTask = taskDetail::open,
+            onDownloadTaskAttachment = { attachment ->
+                taskDetail.task?.let { task ->
+                    files.download(attachment.name, attachment.mimeType) { write ->
+                        model.streamTaskAttachment(course.id, task.id, attachment, write)
+                    }
+                }
+            },
             onContentOpenFailure = { error ->
                 model.report(DiagnosticOperation.CONTENT_OPEN, error)
                 center?.publish("course-link:${course.id}", listOf(HomeNotice("course-link:${course.id}", "No se pudo abrir el contenido", "Comprueba que haya una aplicación compatible e inténtalo de nuevo.", false)))
@@ -100,12 +112,16 @@ internal fun CourseDetailScreen(course: CourseSummary, courses: List<CourseSumma
     contents: Result<List<CourseContentSection>>? = null, canDownload: Boolean = false,
     savedFiles: List<DownloadedCourseFile> = emptyList(), onOpenSaved: (DownloadedCourseFile) -> Unit = {},
     canPrepareAssignment: Boolean = false, onPrepareAssignment: (AcademicTask) -> Unit = {},
+    taskDetail: TaskDetailController? = null,
+    onOpenTask: (AcademicTask) -> Unit = {},
+    onDownloadTaskAttachment: (org.basadrito.app.domain.academic.TaskAttachment) -> Unit = {},
     onContentOpenFailure: (Throwable) -> Unit = {},
     onSyllabus: (CourseGradeDetail) -> Unit = {}, onFile: (org.basadrito.app.domain.academic.CourseFile) -> Unit = {},
     onSimulate: (Int) -> Unit = {}) {
     var tab by rememberSaveable(course.id) { mutableIntStateOf(0) }
     var simulateAbsence by rememberSaveable(course.id) { mutableStateOf(false) }
     val scroll = rememberScrollState()
+    val desktopScroll = rememberScrollState()
     val scrolled by remember { derivedStateOf { scroll.value > 0 } }
     val attendance = remember(course, courses, academic.attendance) {
         uniqueCourseMatch(course, courses, academic.attendance) { it.course }
@@ -117,9 +133,17 @@ internal fun CourseDetailScreen(course: CourseSummary, courses: List<CourseSumma
         matchingCourseClasses(course, courses, academic.classes).orEmpty()
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-    if (maxWidth >= 840.dp) {
+    val openedTask = taskDetail?.task
+    if (openedTask != null && maxWidth >= 840.dp) {
+        TaskDetailDesktop(course, openedTask, taskDetail.state, taskDetail.canSelect, canDownload,
+            onBack = taskDetail::close, onRetry = taskDetail::load, onSelectFile = taskDetail::pick,
+            onSaveDraft = taskDetail::saveDraft, onRequestSubmit = taskDetail::requestSubmit,
+            onDismissConfirm = taskDetail::dismissConfirm, onConfirmSubmit = taskDetail::confirmSubmit,
+            onDownloadAttachment = onDownloadTaskAttachment)
+    } else if (maxWidth >= 840.dp) {
         CourseDetailDesktop(course, courses, academic, onBack, tasksPartial, grades, contents, canDownload, savedFiles,
-            onOpenSaved, canPrepareAssignment, onPrepareAssignment, onContentOpenFailure, onSyllabus, onFile, onSimulate)
+            onOpenSaved, canPrepareAssignment, onPrepareAssignment, onContentOpenFailure, onSyllabus, onFile, onSimulate,
+            onOpenTask = onOpenTask, tab = tab, onTabChange = { tab = it }, scroll = desktopScroll)
     } else {
     FeatureScreen(courseDisplayName(course.name), onBack, scrolled = scrolled) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {

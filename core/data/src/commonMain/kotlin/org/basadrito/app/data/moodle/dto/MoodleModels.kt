@@ -147,8 +147,16 @@ data class Assignment(
     @SerialName("teamsubmission") val teamSubmission: Int? = null,
     val configs: List<AssignmentPluginConfig>? = null,
     @SerialName("introattachments") val introAttachments: List<MoodleFile> = emptyList(),
+    /** Algunas versiones de Moodle publican los adjuntos del enunciado como `introfiles`. */
+    @SerialName("introfiles") val introFiles: List<MoodleFile> = emptyList(),
 ) {
     val hasDueDate: Boolean get() = dueDate > 0
+
+    /** Adjuntos del enunciado sin duplicar los que llegan por ambos campos. */
+    val attachmentFiles: List<MoodleFile>
+        get() = (introAttachments + introFiles)
+            .filter { it.filename.isNotBlank() && it.fileUrl.isNotBlank() }
+            .distinctBy { it.fileUrl }
 }
 
 @Serializable
@@ -200,6 +208,27 @@ data class Submission(
     val status: String = "",
     @SerialName("timecreated") val timeCreated: Long = 0,
     @SerialName("timemodified") val timeModified: Long = 0,
+    val plugins: List<SubmissionPlugin> = emptyList(),
+) {
+    /** Archivos realmente guardados en la entrega (borrador o enviada). */
+    val submissionFiles: List<MoodleFile>
+        get() = plugins.filter { it.type == "file" }.flatMap { it.fileAreas }
+            .filter { it.area.isBlank() || it.area == "submission_files" }
+            .flatMap { it.files }
+            .filter { it.filename.isNotBlank() }
+}
+
+@Serializable
+data class SubmissionPlugin(
+    val type: String = "",
+    val name: String = "",
+    @SerialName("fileareas") val fileAreas: List<SubmissionFileArea> = emptyList(),
+)
+
+@Serializable
+data class SubmissionFileArea(
+    val area: String = "",
+    val files: List<MoodleFile> = emptyList(),
 )
 
 

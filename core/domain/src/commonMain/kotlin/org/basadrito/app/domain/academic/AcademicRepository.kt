@@ -17,15 +17,31 @@ data class CourseAttendance(val course: String, val attended: Int, val dictated:
 
 enum class SubmissionState { UNKNOWN, NEW, DRAFT, SUBMITTED, REOPENED }
 
+/** Estado informado por Moodle; un valor nuevo del proveedor no se interpreta como pendiente. */
+fun submissionStateOf(providerStatus: String?): SubmissionState = when (providerStatus) {
+    "new" -> SubmissionState.NEW
+    "draft" -> SubmissionState.DRAFT
+    "submitted" -> SubmissionState.SUBMITTED
+    "reopened" -> SubmissionState.REOPENED
+    else -> SubmissionState.UNKNOWN
+}
+
 data class AcademicTask(val id: Int, val courseId: Int, val name: String,
     val dueAtEpochSeconds: Long?, val opensAtEpochSeconds: Long?,
-    val submission: SubmissionState, val graded: Boolean?) {
+    val submission: SubmissionState, val graded: Boolean?,
+    /** Enunciado publicado por el docente, ya sin etiquetas HTML. */
+    val description: String = "",
+    /** Adjuntos del enunciado; solo metadatos, el archivo se descarga por separado. */
+    val attachments: List<TaskAttachment> = emptyList()) {
     val pending: Boolean? get() = when {
         submission == SubmissionState.UNKNOWN -> null
         graded == true || submission == SubmissionState.SUBMITTED -> false
         else -> true
     }
 }
+
+/** Metadatos de un adjunto del enunciado; el tamaño es 0 cuando Moodle no lo informa. */
+data class TaskAttachment(val name: String, val mimeType: String, val sizeBytes: Long = 0)
 
 enum class AcademicSection { CREDITS, SCHEDULE, ATTENDANCE, TEACHERS, TASKS }
 
@@ -51,7 +67,7 @@ data class CourseGradeUnit(val name: String, val total: String, val ec: String, 
 data class CourseGradeDetail(val courseName: String, val section: String, val credits: String,
     val formula: String, val units: List<CourseGradeUnit>, val finalGrade: String?,
     val studentSectionId: String = "", val syllabusTeacherId: String = "")
-data class CourseFile(val name: String, val mimeType: String, val moduleId: Int)
+data class CourseFile(val name: String, val mimeType: String, val moduleId: Int, val sizeBytes: Long = 0)
 data class CourseModule(val name: String, val type: String, val url: String?, val files: List<CourseFile> = emptyList())
 data class CourseContentSection(val name: String, val modules: List<CourseModule>)
 data class DownloadedCourseFile(val id: String, val name: String, val mimeType: String)
@@ -72,6 +88,9 @@ interface AcademicRepository {
     suspend fun courseContents(courseId: Int): Result<List<CourseContentSection>> = Result.failure(UnsupportedOperationException())
     suspend fun streamSyllabus(studentSectionId: String, syllabusTeacherId: String, write: DownloadConsumer): Result<Unit> = Result.failure(UnsupportedOperationException())
     suspend fun streamCourseFile(courseId: Int, file: CourseFile, write: DownloadConsumer): Result<Unit> = Result.failure(UnsupportedOperationException())
+    /** Descarga un adjunto del enunciado; la ubicación real se resuelve en el origen autenticado. */
+    suspend fun streamTaskAttachment(courseId: Int, assignmentId: Int, attachment: TaskAttachment,
+        write: DownloadConsumer): Result<Unit> = Result.failure(UnsupportedOperationException())
     suspend fun downloadedFiles(courseId: Int): Result<List<DownloadedCourseFile>> = Result.failure(UnsupportedOperationException())
     suspend fun recordDownloadedFile(accountId: String, courseId: Int, file: DownloadedCourseFile): Result<Unit> = Result.failure(UnsupportedOperationException())
 }

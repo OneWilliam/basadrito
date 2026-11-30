@@ -11,6 +11,8 @@ import org.basadrito.app.data.diagnostics.*
 import org.basadrito.app.data.http.apiCall
 import org.basadrito.app.data.intranet.dto.AcademicRecord
 import org.basadrito.app.data.intranet.dto.MallaCourse
+import org.basadrito.app.data.moodle.dto.Assignment
+import org.basadrito.app.data.moodle.moodleIntroText
 import org.basadrito.app.data.moodle.summarizeWarnings
 import org.basadrito.app.data.intranet.format.toDoubleFlexible
 import org.basadrito.app.data.intranet.format.isoWeekRange
@@ -76,7 +78,7 @@ class AcademicRepositoryImpl(private val session: AcademicSession, private val c
         sections.map { section -> CourseContentSection(section.name, section.modules.map {
             CourseModule(it.name, it.modplural.ifBlank { it.modname }, it.url?.takeIf { url -> url.startsWith("https://") },
                 it.contents.filter { file -> it.id > 0 && file.type == "file" && file.fileUrl.isNotBlank() && file.filename.isNotBlank() }
-                    .map { file -> CourseFile(file.filename, file.mimetype, it.id) })
+                    .map { file -> CourseFile(file.filename, file.mimetype, it.id, file.fileSize.coerceAtLeast(0)) })
         }) }
     }.also { result -> result.exceptionOrNull()?.let { academicDiagnostics.report(AcademicOperation.COURSE_CONTENTS, it) } }
 
@@ -113,6 +115,30 @@ class AcademicRepositoryImpl(private val session: AcademicSession, private val c
         session.requireCurrent(connection)
         var size = 0L
         connection.clients.moodle.streamFile(token, content.fileUrl) { chunk ->
+            session.requireCurrent(connection)
+            size += chunk.size
+            write(chunk)
+        }.getOrThrow()
+        session.requireCurrent(connection)
+        require(size > 0) { "El archivo descargado está vacío." }
+    }
+
+    override suspend fun streamTaskAttachment(courseId: Int, assignmentId: Int, attachment: TaskAttachment,
+        write: DownloadConsumer): Result<Unit> = apiCall {
+        val connection = requireNotNull(session.authenticated()) { "No hay una sesión activa." }
+        require(connection.mode != AccessMode.LOCAL_ONLY && courseId > 0 && assignmentId > 0 &&
+            attachment.name.isNotBlank()) { "No se pudo identificar el adjunto." }
+        val token = requireNotNull(connection.moodle).token
+        val assignment = connection.clients.moodle.getAssignments(token, listOf(courseId)).getOrThrow()
+            .assignments.singleOrNull { it.id == assignmentId && it.course == courseId }
+            ?: error("No se pudo identificar la tarea en este curso.")
+        val candidates = assignment.attachmentFiles.filter { it.filename == attachment.name }
+        val match = candidates.singleOrNull()
+            ?: candidates.singleOrNull { attachment.sizeBytes <= 0 || it.fileSize == attachment.sizeBytes }
+            ?: error("No se pudo identificar un adjunto único del enunciado.")
+        session.requireCurrent(connection)
+        var size = 0L
+        connection.clients.moodle.streamFile(token, match.fileUrl) { chunk ->
             session.requireCurrent(connection)
             size += chunk.size
             write(chunk)
@@ -227,19 +253,9 @@ class AcademicRepositoryImpl(private val session: AcademicSession, private val c
                 val result = connection.clients.moodle.getSubmissionStatus(identity.token, assignment.id)
                 result.fold(onSuccess = { response ->
                     val attempt = response.lastAttempt
-                    val status = when (attempt?.submission?.status) {
-                        "new" -> SubmissionState.NEW
-                        "draft" -> SubmissionState.DRAFT
-                        "submitted" -> SubmissionState.SUBMITTED
-                        "reopened" -> SubmissionState.REOPENED
-                        else -> SubmissionState.UNKNOWN
-                    }
-                    AcademicTask(assignment.id, assignment.course, assignment.name,
-                        assignment.dueDate.takeIf { it > 0 }, assignment.allowSubmissionsFromDate.takeIf { it > 0 }, status, attempt?.graded) to null
+                    assignment.toTask(submissionStateOf(attempt?.submission?.status), attempt?.graded) to null
                 }, onFailure = { error ->
-                    AcademicTask(assignment.id, assignment.course, assignment.name,
-                        assignment.dueDate.takeIf { it > 0 }, assignment.allowSubmissionsFromDate.takeIf { it > 0 },
-                        SubmissionState.UNKNOWN, null) to error
+                    assignment.toTask(SubmissionState.UNKNOWN, null) to error
                 })
             } } }.awaitAll()
             results.firstNotNullOfOrNull { it.second }?.let { academicDiagnostics.report(AcademicOperation.SUBMISSION_STATUS, it, correlationId) }
@@ -291,6 +307,19 @@ class AcademicRepositoryImpl(private val session: AcademicSession, private val c
         state.initialized = results.any { it.value }
     }
 }
+
+/** Tarea del resumen académico: el enunciado y sus adjuntos viajan con ella para la pantalla de tarea. */
+private fun Assignment.toTask(submission: SubmissionState, graded: Boolean?) = AcademicTask(
+    id = id,
+    courseId = course,
+    name = name,
+    dueAtEpochSeconds = dueDate.takeIf { it > 0 },
+    opensAtEpochSeconds = allowSubmissionsFromDate.takeIf { it > 0 },
+    submission = submission,
+    graded = graded,
+    description = moodleIntroText(intro),
+    attachments = attachmentFiles.map { TaskAttachment(it.filename, it.mimeType, it.fileSize.coerceAtLeast(0)) },
+)
 
 /** Only explicit approval counts. Repeated attempts never add the same curriculum credits twice. */
 internal fun calculateCredits(curriculum: List<MallaCourse>, records: List<AcademicRecord>): CreditProgress {

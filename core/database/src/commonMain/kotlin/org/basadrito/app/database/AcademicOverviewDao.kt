@@ -35,7 +35,15 @@ data class AcademicTeacherEntity(val accountKey: String, val courseId: Int, val 
     foreignKeys = [ForeignKey(entity = AcademicSnapshotEntity::class, parentColumns = ["accountKey"],
         childColumns = ["accountKey"], onDelete = ForeignKey.CASCADE)])
 data class AcademicTaskEntity(val accountKey: String, val taskId: Int, val courseId: Int, val name: String,
-    val dueAtEpochSeconds: Long?, val opensAtEpochSeconds: Long?, val submission: String, val graded: Boolean?)
+    val dueAtEpochSeconds: Long?, val opensAtEpochSeconds: Long?, val submission: String, val graded: Boolean?,
+    @ColumnInfo(defaultValue = "") val description: String = "")
+
+/** Adjuntos del enunciado; solo metadatos, el archivo nunca se persiste. */
+@Entity(tableName = "academic_task_attachments", primaryKeys = ["accountKey", "taskId", "position"],
+    foreignKeys = [ForeignKey(entity = AcademicTaskEntity::class, parentColumns = ["accountKey", "taskId"],
+        childColumns = ["accountKey", "taskId"], onDelete = ForeignKey.CASCADE)])
+data class AcademicTaskAttachmentEntity(val accountKey: String, val taskId: Int, val position: Int,
+    val name: String, val mimeType: String, val sizeBytes: Long)
 
 @Entity(tableName = "task_notification_baselines", foreignKeys = [ForeignKey(entity = LocalAccountEntity::class,
     parentColumns = ["id"], childColumns = ["accountId"], onDelete = ForeignKey.CASCADE)])
@@ -55,6 +63,7 @@ data class AcademicGraph(
     @Relation(parentColumn = "accountKey", entityColumn = "accountKey") val attendance: List<AcademicAttendanceEntity>,
     @Relation(parentColumn = "accountKey", entityColumn = "accountKey") val teachers: List<AcademicTeacherEntity>,
     @Relation(parentColumn = "accountKey", entityColumn = "accountKey") val tasks: List<AcademicTaskEntity>,
+    @Relation(parentColumn = "accountKey", entityColumn = "accountKey") val taskAttachments: List<AcademicTaskAttachmentEntity>,
 ) {
     fun toSnapshot(): AcademicSnapshot {
         val dates = listOf(AcademicSection.CREDITS to snapshot.creditsAtMillis,
@@ -68,10 +77,17 @@ data class AcademicGraph(
             attendance = if (snapshot.attendanceAtMillis == null) null else attendance.sortedBy { it.position }.map {
                 CourseAttendance(it.course, it.attended, it.dictated) },
             teachers = if (snapshot.teachersAtMillis == null) null else teachers.associate { it.courseId to it.name },
-            tasks = if (snapshot.tasksAtMillis == null) null else tasks.sortedWith(compareBy<AcademicTaskEntity> {
-                it.dueAtEpochSeconds ?: Long.MAX_VALUE }.thenBy { it.taskId }).map {
-                AcademicTask(it.taskId, it.courseId, it.name, it.dueAtEpochSeconds, it.opensAtEpochSeconds,
-                    SubmissionState.valueOf(it.submission), it.graded) },
+            tasks = if (snapshot.tasksAtMillis == null) null else {
+                val attachmentsByTask = taskAttachments.groupBy { it.taskId }
+                tasks.sortedWith(compareBy<AcademicTaskEntity> {
+                    it.dueAtEpochSeconds ?: Long.MAX_VALUE }.thenBy { it.taskId }).map { row ->
+                    AcademicTask(row.taskId, row.courseId, row.name, row.dueAtEpochSeconds, row.opensAtEpochSeconds,
+                        SubmissionState.valueOf(row.submission), row.graded, row.description,
+                        attachmentsByTask[row.taskId].orEmpty().sortedBy { it.position }.map { attachment ->
+                            TaskAttachment(attachment.name, attachment.mimeType, attachment.sizeBytes)
+                        })
+                }
+            },
             updatedAtMillis = dates,
             tasksPartial = snapshot.tasksPartial,
         )
@@ -91,10 +107,12 @@ abstract class AcademicOverviewDao {
     @Insert abstract suspend fun putAttendance(rows: List<AcademicAttendanceEntity>)
     @Insert abstract suspend fun putTeachers(rows: List<AcademicTeacherEntity>)
     @Insert abstract suspend fun putTasks(rows: List<AcademicTaskEntity>)
+    @Insert abstract suspend fun putTaskAttachments(rows: List<AcademicTaskAttachmentEntity>)
     @Query("DELETE FROM academic_classes WHERE accountKey = :key") abstract suspend fun clearClasses(key: String)
     @Query("DELETE FROM academic_attendance WHERE accountKey = :key") abstract suspend fun clearAttendance(key: String)
     @Query("DELETE FROM academic_teachers WHERE accountKey = :key") abstract suspend fun clearTeachers(key: String)
     @Query("DELETE FROM academic_tasks WHERE accountKey = :key") abstract suspend fun clearTasks(key: String)
+    @Query("DELETE FROM academic_task_attachments WHERE accountKey = :key") abstract suspend fun clearTaskAttachments(key: String)
     @Query("SELECT * FROM task_notification_baselines WHERE accountId = :accountId") abstract suspend fun taskBaseline(accountId: String): TaskBaselineEntity?
     @Query("SELECT taskId FROM known_academic_tasks WHERE accountId = :accountId") abstract suspend fun knownTasks(accountId: String): List<Int>
     @Insert(onConflict = OnConflictStrategy.IGNORE) abstract suspend fun addBaseline(row: TaskBaselineEntity)
@@ -140,13 +158,16 @@ abstract class AcademicOverviewDao {
             data.updatedAtMillis[AcademicSection.CREDITS], data.updatedAtMillis[AcademicSection.SCHEDULE],
             data.updatedAtMillis[AcademicSection.ATTENDANCE], data.updatedAtMillis[AcademicSection.TEACHERS],
             data.updatedAtMillis[AcademicSection.TASKS], data.tasksPartial))
-        clearClasses(key); clearAttendance(key); clearTeachers(key); clearTasks(key)
+        clearClasses(key); clearAttendance(key); clearTeachers(key); clearTaskAttachments(key); clearTasks(key)
         putClasses(data.classes.orEmpty().mapIndexed { index, c -> AcademicClassEntity(key, index, c.course, c.detail,
             c.day, c.startTime, c.endTime, c.startIso, c.endIso) })
         putAttendance(data.attendance.orEmpty().mapIndexed { index, a -> AcademicAttendanceEntity(key, index, a.course, a.attended, a.dictated) })
         putTeachers(data.teachers.orEmpty().map { (id, name) -> AcademicTeacherEntity(key, id, name) })
         putTasks(data.tasks.orEmpty().map { AcademicTaskEntity(key, it.id, it.courseId, it.name,
-            it.dueAtEpochSeconds, it.opensAtEpochSeconds, it.submission.name, it.graded) })
+            it.dueAtEpochSeconds, it.opensAtEpochSeconds, it.submission.name, it.graded, it.description) })
+        putTaskAttachments(data.tasks.orEmpty().flatMap { task -> task.attachments.mapIndexed { index, attachment ->
+            AcademicTaskAttachmentEntity(key, task.id, index, attachment.name, attachment.mimeType, attachment.sizeBytes)
+        } })
         if (!isCurrent()) throw CancellationException("La cuenta cambió durante la actualización académica.")
         return true
     }

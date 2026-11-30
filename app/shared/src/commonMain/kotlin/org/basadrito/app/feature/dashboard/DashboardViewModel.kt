@@ -82,6 +82,11 @@ class DashboardViewModel(
     suspend fun recordDownloadedFile(accountId: String, courseId: Int, file: org.basadrito.app.domain.academic.DownloadedCourseFile) = academic.recordDownloadedFile(accountId, courseId, file)
     suspend fun inspectAssignment(accountId: String, courseId: Int, assignmentId: Int) = submissions.inspect(accountId, courseId, assignmentId)
     suspend fun saveAssignmentDraft(accountId: String, courseId: Int, assignmentId: Int, file: AssignmentUploadFile) = submissions.saveNewDraft(accountId, courseId, assignmentId, file)
+    suspend fun assignmentDetail(accountId: String, courseId: Int, assignmentId: Int) = submissions.detail(accountId, courseId, assignmentId)
+    suspend fun submitAssignment(accountId: String, courseId: Int, assignmentId: Int) =
+        submissions.submit(accountId, courseId, assignmentId, acceptedStatement = true)
+    suspend fun streamTaskAttachment(courseId: Int, assignmentId: Int, attachment: TaskAttachment, write: DownloadConsumer) =
+        academic.streamTaskAttachment(courseId, assignmentId, attachment, write)
     private val own = MutableStateFlow(emptyList<PersonalItem>())
     val personalItems = own.asStateFlow()
     private val ownError = MutableStateFlow<String?>(null)

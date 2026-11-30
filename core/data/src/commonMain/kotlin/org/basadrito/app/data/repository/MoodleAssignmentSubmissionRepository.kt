@@ -1,16 +1,32 @@
 package org.basadrito.app.data.repository
 
 import org.basadrito.app.data.http.apiCall
+import org.basadrito.app.data.moodle.dto.Assignment
+import org.basadrito.app.data.moodle.dto.LastAttempt
+import org.basadrito.app.data.moodle.moodleIntroText
 import org.basadrito.app.data.session.AcademicSession
+import org.basadrito.app.domain.academic.AssignmentSubmissionDetail
+import org.basadrito.app.domain.academic.AssignmentSubmissionFile
 import org.basadrito.app.domain.academic.AssignmentSubmissionRepository
 import org.basadrito.app.domain.academic.AssignmentUploadFile
 import org.basadrito.app.domain.academic.AssignmentUploadPolicy
+import org.basadrito.app.domain.academic.SubmissionState
+import org.basadrito.app.domain.academic.TaskAttachment
+import org.basadrito.app.domain.academic.submissionStateOf
 import org.basadrito.app.domain.auth.AccessMode
 
 /** Checks for existing and group submissions before saving; concurrent changes remain possible. */
 class MoodleAssignmentSubmissionRepository(private val session: AcademicSession) : AssignmentSubmissionRepository {
-    override suspend fun inspect(accountId: String, courseId: Int, assignmentId: Int): Result<AssignmentUploadPolicy> = apiCall {
-        require(courseId > 0 && assignmentId > 0)
+
+    private class Resolved(
+        val connection: AcademicSession.Connection,
+        val token: String,
+        val assignment: Assignment,
+        val attempt: LastAttempt?,
+    )
+
+    private suspend fun resolve(accountId: String, courseId: Int, assignmentId: Int): Resolved {
+        require(courseId > 0 && assignmentId > 0) { "No se pudo identificar la tarea." }
         val connection = requireNotNull(session.authenticated()) { "Inicia sesión para consultar la entrega." }
         require(connection.account?.id?.value == accountId) { "La cuenta cambió." }
         require(connection.mode != AccessMode.LOCAL_ONLY) { "Se necesita conexión para consultar la entrega." }
@@ -21,18 +37,60 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
             ?: error("No se pudo identificar la tarea en este curso.")
         val attempt = connection.clients.moodle.getSubmissionStatus(token, assignmentId).getOrThrow().lastAttempt
         session.requireCurrent(connection)
-        val fileConfig = assignment.configs?.filter { it.subtype == "assignsubmission" && it.plugin == "file" }.orEmpty()
+        return Resolved(connection, token, assignment, attempt)
+    }
+
+    /** Configuración de la entrega y motivo explícito cuando Moodle no permite prepararla desde la app. */
+    private fun Assignment.policy(attempt: LastAttempt?): AssignmentUploadPolicy {
+        val fileConfig = configs?.filter { it.subtype == "assignsubmission" && it.plugin == "file" }.orEmpty()
         val fileEnabled = fileConfig.any { it.name == "enabled" && it.value == "1" }
         val maxBytes = fileConfig.firstOrNull { it.name == "maxbytes" }?.value?.toLongOrNull()?.takeIf { it > 0 }
         val explanation = when {
-            assignment.teamSubmission != 0 -> "Las entregas grupales o sin configuración confirmada aún no están disponibles."
-            assignment.submissionDrafts != 1 -> "Esta tarea no permite confirmar que el guardado quede como borrador."
+            teamSubmission != 0 -> "Las entregas grupales o sin configuración confirmada aún no están disponibles."
+            submissionDrafts != 1 -> "Esta tarea no permite confirmar que el guardado quede como borrador."
             !fileEnabled -> "No se pudo confirmar que la tarea acepte archivos."
             attempt?.canEdit != true -> "Moodle no permite editar esta entrega."
-            attempt.submission != null && attempt.submission.status != "new" -> "Para proteger el contenido existente, esta entrega debe editarse en Moodle."
+            attempt.submission != null && attempt.submission.status != "new" ->
+                "Para proteger el contenido existente, esta entrega debe editarse en Moodle."
             else -> null
         }
-        AssignmentUploadPolicy(explanation == null, explanation, maxBytes)
+        return AssignmentUploadPolicy(explanation == null, explanation, maxBytes)
+    }
+
+    override suspend fun inspect(accountId: String, courseId: Int, assignmentId: Int): Result<AssignmentUploadPolicy> = apiCall {
+        val resolved = resolve(accountId, courseId, assignmentId)
+        resolved.assignment.policy(resolved.attempt)
+    }
+
+    override suspend fun detail(accountId: String, courseId: Int, assignmentId: Int): Result<AssignmentSubmissionDetail> = apiCall {
+        val resolved = resolve(accountId, courseId, assignmentId)
+        val attempt = resolved.attempt
+        val submission = attempt?.submission
+        val files = submission?.submissionFiles.orEmpty()
+            .map { AssignmentSubmissionFile(it.filename, it.mimeType, it.fileSize.coerceAtLeast(0)) }
+        val state = submissionStateOf(submission?.status)
+        val draft = submission?.status == "draft"
+        val canSubmit = draft && attempt.canSubmit == true && files.isNotEmpty()
+        val submitExplanation = when {
+            draft && files.isEmpty() -> "El borrador no tiene archivos para enviar."
+            state == SubmissionState.SUBMITTED || attempt?.graded == true ->
+                "La entrega ya se envió a calificación; la app no la reenvía."
+            draft && attempt.canSubmit != true -> "Moodle no permite confirmar esta entrega."
+            draft -> null
+            else -> "Primero guarda un borrador con tu archivo."
+        }
+        AssignmentSubmissionDetail(
+            description = moodleIntroText(resolved.assignment.intro),
+            attachments = resolved.assignment.attachmentFiles
+                .map { TaskAttachment(it.filename, it.mimeType, it.fileSize.coerceAtLeast(0)) },
+            state = state,
+            files = files,
+            graded = attempt?.graded == true,
+            grade = attempt?.feedback?.gradeForDisplay?.takeIf { it.isNotBlank() },
+            policy = resolved.assignment.policy(attempt),
+            canSubmit = canSubmit,
+            submitExplanation = submitExplanation,
+        )
     }
 
     override suspend fun saveNewDraft(accountId: String, courseId: Int, assignmentId: Int, file: AssignmentUploadFile): Result<Unit> = apiCall {
@@ -54,5 +112,23 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
         session.requireCurrent(connection)
         val status = connection.clients.moodle.getSubmissionStatus(token, assignmentId).getOrThrow().lastAttempt?.submission?.status
         require(status == "draft") { "No se pudo confirmar el estado del borrador. Consulta Moodle antes de reintentar." }
+    }
+
+    override suspend fun submit(accountId: String, courseId: Int, assignmentId: Int,
+        acceptedStatement: Boolean): Result<Unit> = apiCall {
+        require(acceptedStatement) { "Debes confirmar el envío para calificación." }
+        val resolved = resolve(accountId, courseId, assignmentId)
+        require(resolved.assignment.teamSubmission == 0) { "Las entregas grupales aún no están disponibles." }
+        val attempt = requireNotNull(resolved.attempt) { "No hay un borrador guardado para confirmar." }
+        val submission = requireNotNull(attempt.submission) { "No hay un borrador guardado para confirmar." }
+        require(attempt.canEdit == true) { "Moodle no permite editar esta entrega." }
+        require(submission.status == "draft") { "La entrega ya no está en borrador; revisa Moodle antes de reintentar." }
+        require(submission.submissionFiles.isNotEmpty()) { "El borrador no tiene archivos para enviar." }
+        require(attempt.canSubmit == true) { "Moodle no permite confirmar esta entrega." }
+        resolved.connection.clients.moodle.submitForGrading(resolved.token, assignmentId, true).getOrThrow()
+        session.requireCurrent(resolved.connection)
+        val status = resolved.connection.clients.moodle.getSubmissionStatus(resolved.token, assignmentId)
+            .getOrThrow().lastAttempt?.submission?.status
+        require(status == "submitted") { "Moodle no confirmó el envío. Revisa la entrega antes de reintentar." }
     }
 }
