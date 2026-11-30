@@ -147,16 +147,19 @@ internal fun ToolsScreen(
         Spacer(Modifier.height(8.dp))
     }
     } else {
-        // Compacto: diseño "05. Acceso rápido" (Figma 478:1524). La hoja es la pantalla;
-        // detrás queda el contenido atenuado y la cabecera de FeatureScreen.
-        FeatureScreen("Más herramientas", onBack = onBack, subtitle = "Acceso rápido a tus extras") {
-            QuickAccessSheet(
-                onAverages = onAverages,
-                onMap = onMap,
-                onConsultant = onConsultant,
-                onClose = onBack,
-            )
-        }
+        // Compacto: "05. Acceso rápido" (Figma 478:1524) se abre encima de la página actual
+        // desde el shell, no como destino. Este camino solo cubre el caso de que la ventana se
+        // encoja estando ya en Herramientas: el panel se dibuja sin cabecera y volver lo cierra.
+        QuickAccessSheet(
+            recents = recents,
+            onAverages = onAverages,
+            onMap = onMap,
+            onConsultant = onConsultant,
+            onCourses = onCourses,
+            onCalendar = onCalendar,
+            onCourse = onCourse,
+            onClose = onBack,
+        )
     }
     }
 }

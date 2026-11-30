@@ -46,7 +46,9 @@ import org.basadrito.app.feature.averages.AveragesScreen
 import org.basadrito.app.feature.averages.CourseTargetScreen
 import org.basadrito.app.feature.tools.CampusMapScreen
 import org.basadrito.app.feature.tools.ConsultantScreen
+import org.basadrito.app.feature.tools.QuickAccessSheet
 import org.basadrito.app.feature.tools.ToolsScreen
+import org.basadrito.app.feature.tools.recentEntries
 import org.basadrito.app.notifications.SystemNotifications
 import org.basadrito.app.notifications.ReminderDelivery
 
@@ -154,6 +156,13 @@ private fun AcademicNavigation(access: PortalAccess, authState: AuthUiState, cre
     }
     CompositionLocalProvider(LocalNotificationCenter provides notifications) {
     val darkAppearance = LocalDarkAppearance.current
+    // "Acceso rápido" no es un destino: se abre encima de la página actual y no toca la pila,
+    // así que al cerrarlo se vuelve exactamente a la página en la que estabas.
+    var toolsOpen by remember { mutableStateOf(false) }
+    // Dos filas, como el diseño; el resto de la actividad vive en el panel de Recientes del dashboard.
+    val recentTools = remember(academic, courseState.courses, now) {
+        recentEntries(academic, courseState.courses, now, limit = 2)
+    }
     if (notifications.open) HomeNotifications(notifications.notices, notifications.read,
         { notifications.read = it }, { notifications.open = false })
     MainNavigationScaffold(navigator.current, navigator::select,
@@ -174,6 +183,21 @@ private fun AcademicNavigation(access: PortalAccess, authState: AuthUiState, cre
         onBack = if (backStack.size > 1) navigator::back else null,
         backLabel = backDestination?.label(),
         backgroundGradient = backgroundGradient,
+        toolsOpen = toolsOpen,
+        onToolsOpen = { toolsOpen = true },
+        onToolsClose = { toolsOpen = false },
+        toolsSheet = {
+            QuickAccessSheet(
+                recents = recentTools,
+                onAverages = { toolsOpen = false; navigator.open(AppDestination.Averages) },
+                onMap = { toolsOpen = false; navigator.open(AppDestination.CampusMap) },
+                onConsultant = { toolsOpen = false; navigator.open(AppDestination.Consultant) },
+                onCourses = { toolsOpen = false; navigator.select(MainSection.COURSES) },
+                onCalendar = { toolsOpen = false; navigator.select(MainSection.CALENDAR) },
+                onCourse = { courseId -> toolsOpen = false; navigator.openCourse(courseId) },
+                onClose = { toolsOpen = false },
+            )
+        },
     ) {
         NavDisplay(
             backStack = backStack,

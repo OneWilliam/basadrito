@@ -60,6 +60,11 @@ internal fun MainNavigationScaffold(
     onBack: (() -> Unit)? = null,
     backLabel: String? = null,
     backgroundGradient: Boolean = false,
+    /** "Acceso rápido" abierto sobre la página actual, no como destino. */
+    toolsOpen: Boolean = false,
+    onToolsOpen: (() -> Unit)? = null,
+    onToolsClose: () -> Unit = {},
+    toolsSheet: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val glass = LocalGlassPalette.current
@@ -72,13 +77,21 @@ internal fun MainNavigationScaffold(
         } else {
             // En compacto la cabecera es de cada pantalla (FeatureHeader); el shell solo aporta
             // la barra inferior flotante, los insets y la franja de controles nativos si existen.
-            CompactShell(selected, onSelect, content)
+            CompactShell(selected, onSelect, toolsOpen, onToolsOpen, onToolsClose, toolsSheet, content)
         }
     }
 }
 
 @Composable
-private fun CompactShell(selected: AppDestination, onSelect: (MainSection) -> Unit, content: @Composable () -> Unit) {
+private fun CompactShell(
+    selected: AppDestination,
+    onSelect: (MainSection) -> Unit,
+    toolsOpen: Boolean,
+    onToolsOpen: (() -> Unit)?,
+    onToolsClose: () -> Unit,
+    toolsSheet: (@Composable () -> Unit)?,
+    content: @Composable () -> Unit,
+) {
     // En escritorio compacto los botones nativos de la ventana se dibujan sobre el
     // contenido: se reserva su franja superior. caption = 0 en Android, así que no afecta.
     val caption = LocalWindowCaptionHeight.current
@@ -88,12 +101,23 @@ private fun CompactShell(selected: AppDestination, onSelect: (MainSection) -> Un
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                 .padding(top = caption, bottom = 92.dp),
         ) { content() }
+        // El panel se dibuja sobre la página actual (que sigue montada y atenuada) y bajo la
+        // barra: así el contenido de debajo no cambia de destino al abrirlo.
+        if (toolsOpen && toolsSheet != null) toolsSheet()
         MainBottomBar(
             selected,
-            onSelect,
-            Modifier.align(Alignment.BottomCenter)
+            onSelect = { section ->
+                when {
+                    section == MainSection.TOOLS && onToolsOpen != null -> onToolsOpen()
+                    toolsOpen -> { onToolsClose(); onSelect(section) }
+                    else -> onSelect(section)
+                }
+            },
+            modifier = Modifier.align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                 .padding(horizontal = 18.dp, vertical = 12.dp),
+            toolsOpen = toolsOpen,
+            onToolsClose = onToolsClose,
         )
     }
 }
@@ -447,9 +471,18 @@ private fun RailCircle(selected: Boolean, description: String, onClick: () -> Un
     ) { icon(if (selected) Color.White else palette.strong) }
 }
 
-/** Barra inferior flotante del layout compacto: píldora compacta con selección circular, como el riel de escritorio. */
+/**
+ * Barra inferior flotante del layout compacto: píldora compacta con selección circular, como el riel
+ * de escritorio. Con "Acceso rápido" abierto, la sección Herramientas se vuelve la X que cierra el panel.
+ */
 @Composable
-internal fun MainBottomBar(selected: AppDestination, onSelect: (MainSection) -> Unit, modifier: Modifier = Modifier) {
+internal fun MainBottomBar(
+    selected: AppDestination,
+    onSelect: (MainSection) -> Unit,
+    modifier: Modifier = Modifier,
+    toolsOpen: Boolean = false,
+    onToolsClose: () -> Unit = {},
+) {
     val palette = LocalGlassPalette.current
     val shape = RoundedCornerShape(60.dp)
     Row(
@@ -460,19 +493,31 @@ internal fun MainBottomBar(selected: AppDestination, onSelect: (MainSection) -> 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MainSection.entries.forEach { section ->
+            // Con el panel abierto, la sección Herramientas pasa a ser el botón de cerrar (la X).
+            val closesTools = toolsOpen && section == MainSection.TOOLS
             val enabled = section.destination != null
-            val isSelected = section.isSelectedIn(selected)
+            val isSelected = !toolsOpen && section.isSelectedIn(selected)
             Box(
                 Modifier.size(48.dp).clip(CircleShape)
                     .background(if (isSelected) palette.accent else Color.Transparent)
-                    .selectable(isSelected, enabled = enabled, role = Role.Tab, onClick = { onSelect(section) })
-                    .semantics { contentDescription = if (enabled) section.label else "${section.label}, próximamente" }
-                    .alpha(if (enabled) 1f else 0.45f),
+                    .selectable(isSelected, enabled = enabled || closesTools, role = Role.Tab,
+                        onClick = { if (closesTools) onToolsClose() else onSelect(section) })
+                    .semantics {
+                        contentDescription = when {
+                            closesTools -> "Cerrar acceso rápido"
+                            enabled -> section.label
+                            else -> "${section.label}, próximamente"
+                        }
+                    }
+                    .alpha(if (enabled || closesTools) 1f else 0.45f),
                 contentAlignment = Alignment.Center,
             ) {
                 val tint = if (isSelected) Color.White else palette.strong
-                if (section == MainSection.TOOLS) GridIcon(Modifier.size(22.dp), tint)
-                else Icon(painterResource(section.icon()), null, Modifier.size(22.dp), tint = tint)
+                when {
+                    closesTools -> DeskIcon(DeskIconKind.CLOSE, Modifier.size(22.dp), tint)
+                    section == MainSection.TOOLS -> GridIcon(Modifier.size(22.dp), tint)
+                    else -> Icon(painterResource(section.icon()), null, Modifier.size(22.dp), tint = tint)
+                }
             }
         }
     }
