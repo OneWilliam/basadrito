@@ -1333,10 +1333,12 @@ private fun VirtualClassroom(
                     sections = sections,
                     active = active,
                     pendingBySection = pendingBySection,
+                    tasks = tasks.orEmpty(),
                     canDownload = canDownload,
                     onSelect = { selected = it.name },
                     onFile = onFile,
                     onOpenUrl = openUrl,
+                    onOpenTask = onOpenTask,
                 )
             }
         }
@@ -1432,10 +1434,12 @@ private fun ClassroomPanel(
     sections: List<CourseContentSection>,
     active: CourseContentSection,
     pendingBySection: Map<CourseContentSection, Int>,
+    tasks: List<AcademicTask>,
     canDownload: Boolean,
     onSelect: (CourseContentSection) -> Unit,
     onFile: (CourseFile) -> Unit,
     onOpenUrl: (String) -> Unit,
+    onOpenTask: (AcademicTask) -> Unit,
 ) {
     val palette = LocalGlassPalette.current
     val navScroll = rememberScrollState()
@@ -1532,7 +1536,14 @@ private fun ClassroomPanel(
                         DesktopEmpty("Esta sección no tiene recursos ni tareas publicadas.")
                     } else {
                         active.modules.forEach { module ->
-                            ClassroomModule(module, canDownload, onFile, onOpenUrl)
+                            ClassroomModule(
+                                module,
+                                tasks,
+                                canDownload,
+                                onFile,
+                                onOpenUrl,
+                                onOpenTask,
+                            )
                         }
                     }
                 }
@@ -1603,12 +1614,17 @@ private fun SectionNavRow(
 @Composable
 private fun ClassroomModule(
     module: CourseModule,
+    tasks: List<AcademicTask>,
     canDownload: Boolean,
     onFile: (CourseFile) -> Unit,
     onOpenUrl: (String) -> Unit,
+    onOpenTask: (AcademicTask) -> Unit,
 ) {
     val palette = LocalGlassPalette.current
     val kind = moduleIconKind(module)
+    // Solo un módulo de tarea y con una única tarea publicada abre la entrega; el resto conserva
+    // su enlace.
+    val task = remember(module, tasks) { taskForModule(module, tasks) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         IconTile(kind, moduleTint(kind, palette), 36.dp, description = iconDescription(kind))
         Spacer(Modifier.width(11.dp))
@@ -1633,24 +1649,70 @@ private fun ClassroomModule(
                     module.files.forEach { file -> AttachmentRow(file, canDownload, onFile) }
                 }
             }
-            module.url
-                ?.takeIf { it.isNotBlank() }
-                ?.let { url ->
-                    DesktopPill(
-                        label = "Abrir enlace",
-                        height = 30.dp,
-                        leading = {
-                            DeskIcon(
-                                DeskIconKind.LINK,
-                                Modifier.size(13.dp),
-                                color = palette.info,
-                                description = "Enlace externo",
-                            )
-                        },
-                        onClick = { onOpenUrl(url) },
-                    )
-                }
+            if (task != null) {
+                ModuleTaskAction(task, onClick = { onOpenTask(task) })
+            } else {
+                module.url
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { url ->
+                        DesktopPill(
+                            label = "Abrir enlace",
+                            height = 30.dp,
+                            leading = {
+                                DeskIcon(
+                                    DeskIconKind.LINK,
+                                    Modifier.size(13.dp),
+                                    color = palette.info,
+                                    description = "Enlace externo",
+                                )
+                            },
+                            onClick = { onOpenUrl(url) },
+                        )
+                    }
+            }
         }
+    }
+}
+
+/**
+ * Acción de la tarea publicada en la fila del módulo. Abre la pantalla de entrega (enunciado,
+ * adjuntos, borrador y confirmación de envío); el texto y la descripción reflejan el estado que
+ * informa Moodle y nunca afirman un estado desconocido.
+ */
+@Composable
+private fun ModuleTaskAction(task: AcademicTask, onClick: () -> Unit) {
+    val palette = LocalGlassPalette.current
+    val submitted = task.pending == false
+    val label =
+        when (task.pending) {
+            true -> "Entregar"
+            false -> "Ver entrega"
+            null -> "Ver tarea"
+        }
+    val description =
+        when (task.pending) {
+            true -> "Entregar tarea ${task.name}"
+            false -> "Ver entrega de la tarea ${task.name}"
+            null -> "Ver tarea ${task.name}"
+        }
+    val tint = if (submitted) palette.info else palette.accent
+    val shape = RoundedCornerShape(50)
+    Row(
+        Modifier.clip(shape)
+            .background(tint.copy(alpha = 0.12f))
+            .border(BorderStroke(1.dp, tint.copy(alpha = 0.3f)), shape)
+            .clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
+            .semantics { contentDescription = description }
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        DeskIcon(
+            if (submitted) DeskIconKind.ASSIGNMENT else DeskIconKind.SEND,
+            Modifier.size(13.dp),
+            color = tint,
+        )
+        Text(label, color = tint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -1780,6 +1842,86 @@ private fun activityIconKind(type: String): DeskIconKind? {
         label.contains("presentaci") -> DeskIconKind.FILE_SLIDES
         else -> null
     }
+}
+
+/** Módulo del aula virtual que publica una tarea de Moodle (assign). */
+internal fun isAssignmentModule(module: CourseModule): Boolean {
+    if (module.modName.equals("assign", ignoreCase = true)) return true
+    val type = module.type.trim().lowercase()
+    return type.contains("tarea") || type.contains("assign")
+}
+
+/** Nombres más cortos que esto solo se emparejan por igualdad: "Tarea" no identifica nada. */
+private const val MIN_LOOSE_TASK_NAME_LENGTH = 6
+
+/**
+ * Clave de nombre para emparejar módulos y tareas: sin tildes, mayúsculas ni signos, de modo que
+ * "Tarea 2: Ensayo" y "tarea 2 ensayo" coincidan.
+ */
+internal fun taskNameKey(raw: String): String =
+    raw.trim()
+        .lowercase()
+        .map { char ->
+            when (char) {
+                'á',
+                'à',
+                'ä',
+                'â' -> 'a'
+                'é',
+                'è',
+                'ë',
+                'ê' -> 'e'
+                'í',
+                'ì',
+                'ï',
+                'î' -> 'i'
+                'ó',
+                'ò',
+                'ö',
+                'ô' -> 'o'
+                'ú',
+                'ù',
+                'ü',
+                'û' -> 'u'
+                'ñ' -> 'n'
+                'ç' -> 'c'
+                else -> char
+            }
+        }
+        .filter { it.isLetterOrDigit() }
+        .joinToString("")
+
+/**
+ * Tarea que corresponde a un módulo del aula virtual. Primero por la instancia de Moodle (el id del
+ * assign, el mismo que usa la entrega); si el origen no la publica, por nombre normalizado.
+ * Devuelve null cuando no hay una única tarea: un módulo ambiguo conserva su enlace y nunca se
+ * inventa una entrega.
+ */
+internal fun taskForModule(module: CourseModule, tasks: List<AcademicTask>): AcademicTask? =
+    when {
+        !isAssignmentModule(module) -> null
+        module.instanceId > 0 ->
+            tasks.singleOrNull { it.id == module.instanceId } ?: taskByName(module, tasks)
+        else -> taskByName(module, tasks)
+    }
+
+/** Nombre normalizado como respaldo cuando el origen no publica la instancia del módulo. */
+private fun taskByName(module: CourseModule, tasks: List<AcademicTask>): AcademicTask? {
+    val key = taskNameKey(module.name)
+    val exact = if (key.isEmpty()) null else tasks.singleOrNull { taskNameKey(it.name) == key }
+    // Moodle puede publicar el módulo con un sufijo o prefijo distinto al de la tarea; solo se
+    // acepta cuando un único candidato lo contiene.
+    val loose =
+        if (key.length < MIN_LOOSE_TASK_NAME_LENGTH) null
+        else
+            tasks
+                .filter { task ->
+                    val other = taskNameKey(task.name)
+                    other.length >= MIN_LOOSE_TASK_NAME_LENGTH &&
+                        (other.contains(key) || key.contains(other))
+                }
+                .singleOrNull()
+    return exact ?: loose
 }
 
 /** Tipo de archivo por MIME o extensión; null cuando no hay archivo reconocible. */

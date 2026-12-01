@@ -157,6 +157,8 @@ class AcademicRepositoryImpl(
                                         file.fileSize.coerceAtLeast(0),
                                     )
                                 },
+                            instanceId = it.instance.coerceAtLeast(0),
+                            modName = it.modname,
                         )
                     },
                 )

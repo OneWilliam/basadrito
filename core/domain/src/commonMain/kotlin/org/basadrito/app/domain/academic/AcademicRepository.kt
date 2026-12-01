@@ -177,6 +177,10 @@ data class CourseModule(
     val type: String,
     val url: String?,
     val files: List<CourseFile> = emptyList(),
+    /** Id de la instancia publicada por Moodle; en una tarea coincide con el de la entrega. */
+    val instanceId: Int = 0,
+    /** Nombre técnico del módulo (`assign`, `forum`, `resource`…); vacío si no se informa. */
+    val modName: String = "",
 )
 
 data class CourseContentSection(val name: String, val modules: List<CourseModule>)

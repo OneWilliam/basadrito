@@ -264,6 +264,8 @@ data class CourseModule(
     val modplural: String = "",
     val description: String = "",
     @SerialName("url") val url: String? = null,
+    /** Id de la instancia del módulo (para una tarea, el mismo id que usa la entrega). */
+    val instance: Int = 0,
     val contents: List<ModuleContent> = emptyList(),
 )
 
