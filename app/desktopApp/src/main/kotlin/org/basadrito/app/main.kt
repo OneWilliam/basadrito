@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.res.loadImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -18,22 +19,37 @@ import com.jetbrains.WindowDecorations
 import java.awt.AWTEvent
 import java.awt.Color
 import java.awt.Dimension
+import java.awt.Frame
 import java.awt.Toolkit
 import java.awt.event.AWTEventListener
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import java.awt.event.MouseEvent
 import javax.swing.SwingUtilities
-import org.basadrito.app.designsystem.LocalWindowControlsInset
 import org.basadrito.app.designsystem.LocalWindowCaptionHeight
+import org.basadrito.app.designsystem.LocalWindowControlsInset
 import org.basadrito.app.designsystem.LocalWindowHitTestState
+import org.basadrito.app.designsystem.WindowControls
 import org.basadrito.app.designsystem.WindowHitTestState
 
 fun main() = application {
     val dependencies = remember { DesktopAppDependencies() }
     val notifications = remember { DesktopSystemNotifications() }
+    val piperVoice = remember { DesktopPiperVoice() }
+    val whisperStt = remember { DesktopWhisperStt() }
     var windowVisible by remember { mutableStateOf(true) }
     val windowState = rememberWindowState(width = 1360.dp, height = 900.dp)
-    val icon = remember { BitmapPainter(loadImageBitmap(requireNotNull(object {}.javaClass.getResourceAsStream("/basadrito.png")))) }
-    val trayAvailable = remember { notifications.start({ windowVisible = true }, { exitApplication() }) }
+    val icon = remember {
+        AppIcon.image(256)?.let { BitmapPainter(it.toComposeImageBitmap()) }
+            ?: BitmapPainter(
+                loadImageBitmap(
+                    requireNotNull(object {}.javaClass.getResourceAsStream("/basadrito.png"))
+                )
+            )
+    }
+    val trayAvailable = remember {
+        notifications.start({ windowVisible = true }, { exitApplication() })
+    }
     val decorations = remember {
         JBR.getWindowDecorations().also {
             check(it != null || !System.getProperty("os.name").startsWith("Windows")) {
@@ -46,8 +62,15 @@ fun main() = application {
     var darkAppearance by remember { mutableStateOf(false) }
     var windowControlsInset by remember { mutableStateOf(0.dp) }
     var windowCaptionHeight by remember { mutableStateOf(0.dp) }
-    SideEffect { titleBar?.putProperty("controls.dark", darkAppearance) }
-    DisposableEffect(dependencies) { onDispose { notifications.close(); dependencies.close() } }
+    var maximized by remember { mutableStateOf(false) }
+    DisposableEffect(dependencies) {
+        onDispose {
+            piperVoice.detener()
+            whisperStt.cancelar()
+            notifications.close()
+            dependencies.close()
+        }
+    }
     Window(
         onCloseRequest = { if (trayAvailable) windowVisible = false else exitApplication() },
         visible = windowVisible,
@@ -56,9 +79,16 @@ fun main() = application {
         icon = icon,
         undecorated = false,
     ) {
-        DisposableEffect(window, decorations, titleBar) {
+        // JBR lee las propiedades del título al adjuntarlo: cada cambio de tema
+        // debe volver a adjuntar para que los botones nativos se pinten claros u oscuros.
+        DisposableEffect(window) {
+            window.iconImages = AppIcon.windowImages()
+            onDispose {}
+        }
+        DisposableEffect(darkAppearance, window, decorations, titleBar) {
             window.minimumSize = Dimension(720, 520)
             if (decorations != null && titleBar != null) {
+                titleBar.putProperty("controls.dark", darkAppearance)
                 decorations.setCustomTitleBar(window, titleBar)
                 windowControlsInset = titleBar.rightInset.dp
                 windowCaptionHeight = titleBar.height.dp
@@ -66,50 +96,93 @@ fun main() = application {
             onDispose { if (decorations != null) decorations.setCustomTitleBar(window, null) }
         }
         SideEffect { window.background = if (darkAppearance) Color(0x0C0C0C) else Color(0xF4F1F1) }
+        DisposableEffect(window) {
+            val listener =
+                object : ComponentAdapter() {
+                    override fun componentResized(event: ComponentEvent) {
+                        maximized = window.extendedState and Frame.MAXIMIZED_BOTH != 0
+                    }
+                }
+            window.addComponentListener(listener)
+            onDispose { window.removeComponentListener(listener) }
+        }
+        val windowControls =
+            remember(window) {
+                WindowControls(
+                    minimize = { window.isMinimized = true },
+                    toggleMaximize = {
+                        val nowMaximized = window.extendedState and Frame.MAXIMIZED_BOTH != 0
+                        window.extendedState =
+                            if (nowMaximized) Frame.NORMAL else Frame.MAXIMIZED_BOTH
+                    },
+                    close = { if (trayAvailable) windowVisible = false else exitApplication() },
+                    isMaximized = { maximized },
+                )
+            }
         // Compose dibuja también sobre la franja de botones nativos. JBR conserva el arrastre
         // en el resto de la barra y cede el hit-test a Compose solo sobre los controles propios.
         DisposableEffect(window, titleBar, hitTestState) {
-            val bar = titleBar ?: return@DisposableEffect onDispose { }
+            val bar = titleBar ?: return@DisposableEffect onDispose {}
             val toolkit = Toolkit.getDefaultToolkit()
             val listener = AWTEventListener { event ->
-                if (event is MouseEvent && event.id != MouseEvent.MOUSE_EXITED && event.id != MouseEvent.MOUSE_WHEEL) {
+                if (
+                    event is MouseEvent &&
+                        event.id != MouseEvent.MOUSE_EXITED &&
+                        event.id != MouseEvent.MOUSE_WHEEL
+                ) {
                     val source = event.component
                     if (source != null && SwingUtilities.isDescendingFrom(source, window)) {
                         val point = SwingUtilities.convertPoint(source, event.point, window)
                         val inCaption = point.y <= bar.height
                         val controlsStart = window.width - bar.rightInset
-                        val overHeaderControls = inCaption && point.x < controlsStart &&
-                            hitTestState.isInteractive(point.x.toFloat())
+                        val overHeaderControls =
+                            inCaption &&
+                                point.x < controlsStart &&
+                                hitTestState.isInteractive(point.x.toFloat())
                         // JBR evalúa el hit-test por evento: hay que refrescarlo en cada uno.
-                        // Fuera de la franja el contenido recibe todo; dentro solo los botones propios.
+                        // Fuera de la franja el contenido recibe todo; dentro solo los botones
+                        // propios.
                         bar.forceHitTest(!inCaption || overHeaderControls)
                     }
                 }
             }
-            toolkit.addAWTEventListener(listener,
-                AWTEvent.MOUSE_EVENT_MASK or AWTEvent.MOUSE_MOTION_EVENT_MASK)
+            toolkit.addAWTEventListener(
+                listener,
+                AWTEvent.MOUSE_EVENT_MASK or AWTEvent.MOUSE_MOTION_EVENT_MASK,
+            )
             onDispose {
                 toolkit.removeAWTEventListener(listener)
                 bar.forceHitTest(false)
             }
         }
-        CompositionLocalProvider(LocalWindowControlsInset provides windowControlsInset,
+        CompositionLocalProvider(
+            LocalWindowControlsInset provides windowControlsInset,
             LocalWindowCaptionHeight provides windowCaptionHeight,
-            LocalWindowHitTestState provides hitTestState) {
-            App(dependencies.container, onDarkChanged = { darkAppearance = it },
+            LocalWindowHitTestState provides hitTestState,
+            org.basadrito.app.designsystem.LocalWindowControls provides windowControls,
+            org.basadrito.app.feature.tools.LocalConsultantVoice provides piperVoice,
+            org.basadrito.app.feature.tools.LocalConsultantStt provides whisperStt,
+        ) {
+            App(
+                dependencies.container,
+                onDarkChanged = { darkAppearance = it },
                 saveCourseFile = dependencies.courseFiles::save,
                 openCourseFile = dependencies.courseFiles::open,
                 discardCourseFile = dependencies.courseFiles::discard,
                 selectAssignmentFile = dependencies.courseFiles::selectAssignment,
-                systemNotifications = notifications)
+                systemNotifications = notifications,
+            )
         }
     }
 }
 
-internal fun createDesktopTitleBar(decorations: WindowDecorations): WindowDecorations.CustomTitleBar =
+internal fun createDesktopTitleBar(
+    decorations: WindowDecorations
+): WindowDecorations.CustomTitleBar =
     decorations.createCustomTitleBar().apply {
         height = 88f
-        putProperty("controls.visible", true)
+        // Los controles se dibujan en Compose dentro de la cabecera (mockup del usuario).
+        putProperty("controls.visible", false)
         putProperty("controls.background.normal", Color(0, 0, 0, 0))
         putProperty("controls.background.inactive", Color(0, 0, 0, 0))
     }

@@ -1,12 +1,13 @@
 package org.basadrito.app.navigation
 
 import androidx.navigation3.runtime.NavKey
-import org.basadrito.app.feature.auth.AuthUiState
 import org.basadrito.app.domain.auth.AccessMode
+import org.basadrito.app.feature.auth.AuthUiState
 
 /** Mutates Navigation 3's observable stack. Inicio remains the authenticated root. */
 internal class AppNavigator(private val backStack: MutableList<NavKey>) {
-    val current: AppDestination get() = backStack.last() as AppDestination
+    val current: AppDestination
+        get() = backStack.last() as AppDestination
 
     fun select(section: MainSection) {
         val destination = section.destination ?: return
@@ -38,6 +39,8 @@ internal class AppNavigator(private val backStack: MutableList<NavKey>) {
 }
 
 internal fun canShowAcademicNavigation(state: AuthUiState): Boolean =
-    !state.isRestoring && state.access?.let {
-        (it.intranetAvailable || it.mode == AccessMode.LOCAL_ONLY) && it.intranetRequirement == null
-    } == true
+    !state.isRestoring &&
+        state.access?.let {
+            (it.intranetAvailable || it.mode == AccessMode.LOCAL_ONLY) &&
+                it.intranetRequirement == null
+        } == true

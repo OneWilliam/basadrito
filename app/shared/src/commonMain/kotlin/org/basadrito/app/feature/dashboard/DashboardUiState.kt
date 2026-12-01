@@ -1,8 +1,8 @@
 package org.basadrito.app.feature.dashboard
 
-import org.basadrito.app.domain.courses.CourseSummary
-import org.basadrito.app.domain.courses.CourseSource
 import org.basadrito.app.domain.courses.CourseCacheWarning
+import org.basadrito.app.domain.courses.CourseSource
+import org.basadrito.app.domain.courses.CourseSummary
 
 data class DashboardUiState(
     val courses: List<CourseSummary> = emptyList(),

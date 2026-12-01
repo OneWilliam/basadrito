@@ -2,15 +2,15 @@ package org.basadrito.app.designsystem
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
- * Puente entre la composición y el hit-test de la barra de título nativa.
- * Registra las zonas con controles propios para que JBR ceda esos eventos a Compose
- * y conserve el arrastre en el resto de la franja.
+ * Puente entre la composición y el hit-test de la barra de título nativa. Registra las zonas con
+ * controles propios para que JBR ceda esos eventos a Compose y conserve el arrastre en el resto de
+ * la franja.
  */
 class WindowHitTestState {
     private val regions = mutableMapOf<String, ClosedFloatingPointRange<Float>>()

@@ -1,7 +1,7 @@
 package org.basadrito.app.feature.auth
 
-import org.basadrito.app.domain.auth.PortalAccess
 import org.basadrito.app.domain.auth.AccountIdentity
+import org.basadrito.app.domain.auth.PortalAccess
 
 data class AuthUiState(
     val username: String = "",

@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:McpTools.kt:McpTools$private suspend fun fechaCalendario: ToolOutcome</ID>
+    <ID>LongMethod:McpTools.kt:McpTools$fun specifications: List&lt;McpServerFeatures.SyncToolSpecification></ID>
+    <ID>LongMethod:McpTools.kt:McpTools$private suspend fun fechaCalendario: ToolOutcome</ID>
+    <ID>ReturnCount:McpTools.kt:McpTools$private suspend fun asistencia: ToolOutcome</ID>
+    <ID>ReturnCount:McpTools.kt:McpTools$private suspend fun creditos: ToolOutcome</ID>
+    <ID>ReturnCount:McpTools.kt:McpTools$private suspend fun fechaCalendario: ToolOutcome</ID>
+    <ID>ReturnCount:McpTools.kt:McpTools$private suspend fun proximaClase: ToolOutcome</ID>
+    <ID>ReturnCount:McpTools.kt:McpTools$private suspend fun tareasPendientes: ToolOutcome</ID>
+    <ID>SwallowedException:McpTools.kt:McpTools$error: CacheStorageException</ID>
+    <ID>TooGenericExceptionCaught:McpTools.kt:McpTools$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:StdioMain.kt:error: Throwable</ID>
+  </CurrentIssues>
+</SmellBaseline>

@@ -7,14 +7,23 @@ import kotlinx.serialization.Serializable
 @Serializable
 sealed interface AppDestination : NavKey {
     @Serializable data object Home : AppDestination
+
     @Serializable data object Courses : AppDestination
+
     @Serializable data class CourseDetail(val courseId: Int) : AppDestination
+
     @Serializable data object Settings : AppDestination
+
     @Serializable data object Calendar : AppDestination
+
     @Serializable data object Tools : AppDestination
+
     @Serializable data object Averages : AppDestination
+
     @Serializable data class CourseTarget(val courseId: Int) : AppDestination
+
     @Serializable data object CampusMap : AppDestination
+
     @Serializable data object Consultant : AppDestination
 }
 
@@ -28,15 +37,16 @@ internal enum class MainSection(val label: String, val destination: AppDestinati
 }
 
 /** Etiqueta breve para el botón de volver de la cabecera de escritorio. */
-internal fun AppDestination.label(): String = when (this) {
-    AppDestination.Home -> "Inicio"
-    AppDestination.Courses -> "Cursos"
-    is AppDestination.CourseDetail -> "Curso"
-    AppDestination.Settings -> "Ajustes"
-    AppDestination.Calendar -> "Calendario"
-    AppDestination.Tools -> "Herramientas"
-    AppDestination.Averages -> "Promedios"
-    is AppDestination.CourseTarget -> "Meta del curso"
-    AppDestination.CampusMap -> "Mapa del campus"
-    AppDestination.Consultant -> "Consultor"
-}
+internal fun AppDestination.label(): String =
+    when (this) {
+        AppDestination.Home -> "Inicio"
+        AppDestination.Courses -> "Cursos"
+        is AppDestination.CourseDetail -> "Curso"
+        AppDestination.Settings -> "Ajustes"
+        AppDestination.Calendar -> "Calendario"
+        AppDestination.Tools -> "Herramientas"
+        AppDestination.Averages -> "Promedios"
+        is AppDestination.CourseTarget -> "Meta del curso"
+        AppDestination.CampusMap -> "Mapa del campus"
+        AppDestination.Consultant -> "Consultor"
+    }

@@ -4,17 +4,25 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ReminderDeliveryTest {
-    @Test fun retriesUnavailableDeliveryAndDoesNotDuplicateSuccessfulReminder() {
+    @Test
+    fun retriesUnavailableDeliveryAndDoesNotDuplicateSuccessfulReminder() {
         var allowed = false
         val delivered = mutableListOf<String>()
-        val sink = object : SystemNotifications {
-            override fun show(accountId: String, id: String, title: String, body: String): Boolean {
-                if (!allowed) return false
-                delivered += id
-                return true
+        val sink =
+            object : SystemNotifications {
+                override fun show(
+                    accountId: String,
+                    id: String,
+                    title: String,
+                    body: String,
+                ): Boolean {
+                    if (!allowed) return false
+                    delivered += id
+                    return true
+                }
+
+                override fun clear() = Unit
             }
-            override fun clear() = Unit
-        }
         val reminders = ReminderDelivery("account-a", sink)
         reminders.deliver("task:1:123", "Tarea", "Detalle")
         allowed = true

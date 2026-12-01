@@ -3,8 +3,6 @@ package org.basadrito.app.data.intranet.dto
 import kotlinx.serialization.Serializable
 import org.basadrito.app.data.intranet.format.toDoubleFlexible
 
-
-
 /** Perfil del estudiante, extraído de `/perfil` (HTML). */
 @Serializable
 data class StudentProfile(
@@ -64,7 +62,8 @@ data class MallaCourse(
     val prerequisite: String = "",
     val cycle: Int = 0,
 ) {
-    val creditsValue: Double get() = credits.toDoubleFlexible() ?: 0.0
+    val creditsValue: Double
+        get() = credits.toDoubleFlexible() ?: 0.0
 }
 
 /** Un curso dentro de un ciclo o periodo del historial académico. */
@@ -82,7 +81,8 @@ data class AcademicRecord(
     val cycle: Int = 0,
     val isCurrent: Boolean? = null,
 ) {
-    val gradeValue: Double? get() = grade.toDoubleFlexible()
+    val gradeValue: Double?
+        get() = grade.toDoubleFlexible()
 }
 
 /** Asistencia acumulada de un curso. */
@@ -96,6 +96,23 @@ data class AttendanceEntry(
     val justified: Int = 0,
     /** Porcentaje de inasistencia reportado por la intranet. */
     val absencePercentage: Double? = null,
+    /** Período del que proviene la fila; vacío si la página no expone el selector. */
+    val periodId: String = "",
+    val periodLabel: String = "",
+)
+
+/**
+ * Asistencia de todos los períodos publicados. `entries` trae cada fila con su período y
+ * `currentPeriodId` es el que Intranet marca como seleccionado en la página. `partial` indica que
+ * algún período falló y quedó pendiente para el próximo refresco. `refreshed` indica que esta
+ * llamada descargó al menos un período (no fue todo caché).
+ */
+@Serializable
+data class AttendanceHistory(
+    val currentPeriodId: String = "",
+    val entries: List<AttendanceEntry> = emptyList(),
+    val partial: Boolean = false,
+    val refreshed: Boolean = false,
 )
 
 /** Nota de una unidad o parcial, con el peso de cada componente. */
@@ -110,7 +127,8 @@ data class UnitGradeDetail(
     val epPercent: Int = 0,
     val unitTotal: String = "-",
 ) {
-    val unitTotalValue: Double? get() = unitTotal.toDoubleFlexible()
+    val unitTotalValue: Double?
+        get() = unitTotal.toDoubleFlexible()
 }
 
 /** Detalle completo de notas de un curso. */
@@ -125,5 +143,6 @@ data class CourseGradeDetail(
     val studentSectionId: String = "",
     val syllabusTeacherId: String = "",
 ) {
-    val finalGradeValue: Double? get() = reportedFinalGrade?.toDoubleFlexible()
+    val finalGradeValue: Double?
+        get() = reportedFinalGrade?.toDoubleFlexible()
 }

@@ -1,32 +1,44 @@
 [versions]
-agp = "9.1.1"
+agp = "9.3.1"
 android-compileSdk = "37"
 android-minSdk = "24"
 android-targetSdk = "37"
 androidx-activity = "1.13.0"
 androidx-appcompat = "1.8.0"
-androidx-core = "1.19.0"
+androidx-core = "1.19.1"
 androidx-espresso = "3.7.0"
 androidx-lifecycle = "2.11.0"
-navigation3 = "1.1.1"
+navigation3 = "1.2.0"
 room = "2.8.5"
 sqlite = "2.7.1"
-ksp = "2.3.12"
+ksp = "2.3.14"
 androidx-testExt = "1.3.0"
 androidx-testRunner = "1.7.0"
-composeMultiplatform = "1.12.0"
+composeMultiplatform = "1.12.2"
 composeAndroid = "1.12.1"
+storytale = "0.0.7"
+hotswan = "2.3.0"
+sceneview = "4.76.0"
 junit = "4.13.2"
-kotlin = "2.4.20"
-kotlin-wrappers = "2026.9.1"
+kotlin = "2.4.21"
+kotlin-wrappers = "2026.11.5"
 kotlinx-coroutines = "1.11.0"
-ktor = "3.5.2"
-logback = "1.6.3"
+ktor = "3.6.2"
+logback = "1.6.8"
 material3 = "1.12.0-alpha03"
-kotlinx-serialization = "1.11.0"
+kotlinx-serialization = "1.13.0"
 dotenv = "6.5.1"
 flocon = "1.10.0"
 log4k = "2.5.0"
+mcp = "2.2.0"
+
+# -- Formato
+spotless = "8.12.0"
+ktfmt = "0.64"
+
+# -- Análisis estático
+# 2.0.0-alpha.7 lleva el compilador de Kotlin 2.4 (la 1.23.8 no parsea Kotlin 2.4).
+detekt = "2.0.0-alpha.7"
 
 [libraries]
 log4k = { module = "io.github.smyrgeorge:log4k", version.ref = "log4k" }
@@ -67,6 +79,8 @@ ktor-serverStatusPages = { module = "io.ktor:ktor-server-status-pages", version.
 ktor-serverCallLogging = { module = "io.ktor:ktor-server-call-logging", version.ref = "ktor" }
 ktor-serverTestHost = { module = "io.ktor:ktor-server-test-host-jvm", version.ref = "ktor" }
 wrappers-browser = { module = "org.jetbrains.kotlin-wrappers:kotlin-browser", version.ref = "kotlin-wrappers" }
+sceneview-compose = { module = "io.github.sceneview:sceneview-compose", version.ref = "sceneview" }
+hotswan-runtime = { module = "com.github.skydoves.compose.hotswan:interpreter-runtime-core", version.ref = "hotswan" }
 
 # -- Multiplatform
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
@@ -80,6 +94,9 @@ ktor-clientContentNegotiation = { module = "io.ktor:ktor-client-content-negotiat
 ktor-clientLogging = { module = "io.ktor:ktor-client-logging", version.ref = "ktor" }
 ktor-serializationJson = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 
+# -- MCP
+mcp-sdk = { module = "io.modelcontextprotocol.sdk:mcp", version.ref = "mcp" }
+
 # -- Engine
 ktor-clientOkhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-clientDarwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
@@ -92,7 +109,11 @@ androidApplication = { id = "com.android.application", version.ref = "agp" }
 androidMultiplatformLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
 composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+storytale = { id = "io.github.aryapreetam.storytale", version.ref = "storytale" }
+hotswanCompiler = { id = "com.github.skydoves.compose.hotswan.compiler", version.ref = "hotswan" }
 kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 ktor = { id = "io.ktor.plugin", version.ref = "ktor" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }
 kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

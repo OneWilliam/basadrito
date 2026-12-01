@@ -4,9 +4,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
-
-
-
 object MoodleFunctions {
     const val SERVICE = "moodle_mobile_app"
     const val SITE_INFO = "core_webservice_get_site_info"
@@ -20,9 +17,7 @@ object MoodleFunctions {
     const val ENROLLED_USERS = "core_enrol_get_enrolled_users"
 }
 
-@Serializable
-data class DraftUploadFile(@SerialName("itemid") val itemId: Long = 0)
-
+@Serializable data class DraftUploadFile(@SerialName("itemid") val itemId: Long = 0)
 
 @Serializable
 data class MoodleTokenResponse(
@@ -31,9 +26,9 @@ data class MoodleTokenResponse(
     val error: String? = null,
     @SerialName("errorcode") val errorCode: String? = null,
 ) {
-    val isSuccess: Boolean get() = !token.isNullOrBlank()
+    val isSuccess: Boolean
+        get() = !token.isNullOrBlank()
 }
-
 
 @Serializable
 data class MoodleWarning(
@@ -43,7 +38,6 @@ data class MoodleWarning(
     val message: String = "",
 )
 
-
 @Serializable
 data class MoodleSession(
     val token: String = "",
@@ -51,7 +45,6 @@ data class MoodleSession(
     val fullName: String = "",
     val username: String = "",
 )
-
 
 @Serializable
 data class SiteInfo(
@@ -61,15 +54,11 @@ data class SiteInfo(
     @SerialName("lastname") val lastName: String = "",
     val fullname: String = "",
     @SerialName("userid") val userId: Int = 0,
-
     @SerialName("siteurl") val siteUrl: String = "",
     @SerialName("userpictureurl") val userPictureUrl: String? = null,
     @SerialName("lang") val language: String = "",
-
     val release: String = "",
-
     val version: String = "",
-
     val functions: List<MoodleFunction> = emptyList(),
 )
 
@@ -78,7 +67,6 @@ data class MoodleFunction(
     val name: String = "",
     val version: String = "",
 )
-
 
 @Serializable
 data class Course(
@@ -96,9 +84,9 @@ data class Course(
     @SerialName("category") val categoryId: Int = 0,
 ) {
 
-    val displayLabel: String get() = displayName.ifBlank { fullname.ifBlank { shortName } }
+    val displayLabel: String
+        get() = displayName.ifBlank { fullname.ifBlank { shortName } }
 }
-
 
 @Serializable
 data class GradeResponse(
@@ -116,7 +104,6 @@ data class Grade(
     val gradeOrNull: Double?
         get() = rawGrade?.toDoubleOrNull() ?: grade.toDoubleOrNull()
 }
-
 
 @Serializable
 data class AssignmentResponse(
@@ -147,13 +134,27 @@ data class Assignment(
     @SerialName("teamsubmission") val teamSubmission: Int? = null,
     val configs: List<AssignmentPluginConfig>? = null,
     @SerialName("introattachments") val introAttachments: List<MoodleFile> = emptyList(),
+    /** Algunas versiones de Moodle publican los adjuntos del enunciado como `introfiles`. */
+    @SerialName("introfiles") val introFiles: List<MoodleFile> = emptyList(),
 ) {
-    val hasDueDate: Boolean get() = dueDate > 0
+    val hasDueDate: Boolean
+        get() = dueDate > 0
+
+    /** Adjuntos del enunciado sin duplicar los que llegan por ambos campos. */
+    val attachmentFiles: List<MoodleFile>
+        get() =
+            (introAttachments + introFiles)
+                .filter { it.filename.isNotBlank() && it.fileUrl.isNotBlank() }
+                .distinctBy { it.fileUrl }
 }
 
 @Serializable
-data class AssignmentPluginConfig(val plugin: String = "", val subtype: String = "", val name: String = "", val value: String = "")
-
+data class AssignmentPluginConfig(
+    val plugin: String = "",
+    val subtype: String = "",
+    val name: String = "",
+    val value: String = "",
+)
 
 @Serializable
 data class MoodleFile(
@@ -164,7 +165,6 @@ data class MoodleFile(
     @SerialName("timemodified") val timeModified: Long = 0,
     @SerialName("mimetype") val mimeType: String = "",
 )
-
 
 @Serializable
 data class SubmissionStatus(
@@ -188,10 +188,7 @@ data class Feedback(
     @SerialName("gradefordisplay") val gradeForDisplay: String = "",
 )
 
-@Serializable
-data class GradeValue(
-    val rawgrade: Double? = null,
-)
+@Serializable data class GradeValue(val rawgrade: Double? = null)
 
 @Serializable
 data class Submission(
@@ -200,8 +197,31 @@ data class Submission(
     val status: String = "",
     @SerialName("timecreated") val timeCreated: Long = 0,
     @SerialName("timemodified") val timeModified: Long = 0,
+    val plugins: List<SubmissionPlugin> = emptyList(),
+) {
+    /** Archivos realmente guardados en la entrega (borrador o enviada). */
+    val submissionFiles: List<MoodleFile>
+        get() =
+            plugins
+                .filter { it.type == "file" }
+                .flatMap { it.fileAreas }
+                .filter { it.area.isBlank() || it.area == "submission_files" }
+                .flatMap { it.files }
+                .filter { it.filename.isNotBlank() }
+}
+
+@Serializable
+data class SubmissionPlugin(
+    val type: String = "",
+    val name: String = "",
+    @SerialName("fileareas") val fileAreas: List<SubmissionFileArea> = emptyList(),
 )
 
+@Serializable
+data class SubmissionFileArea(
+    val area: String = "",
+    val files: List<MoodleFile> = emptyList(),
+)
 
 @Serializable
 data class EnrolledUser(
@@ -220,13 +240,13 @@ data class EnrolledRole(
     @SerialName("shortname") val shortName: String = "",
     @SerialName("idnumber") val idNumber: String = "",
 ) {
-    val isTeacher: Boolean get() = shortName in TEACHER_ROLES
+    val isTeacher: Boolean
+        get() = shortName in TEACHER_ROLES
 
     companion object {
         val TEACHER_ROLES = setOf("editingteacher", "teacher", "coursecreator")
     }
 }
-
 
 @Serializable
 data class CourseSection(
@@ -235,7 +255,6 @@ data class CourseSection(
     val summary: String = "",
     val modules: List<CourseModule> = emptyList(),
 )
-
 
 @Serializable
 data class CourseModule(

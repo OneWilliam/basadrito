@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fondo del dashboard (Figma: dashboard/surface/canvas). -->
+    <color name="basadrito_background">#FF05060F</color>
+</resources>

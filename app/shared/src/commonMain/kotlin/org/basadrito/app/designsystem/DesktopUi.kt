@@ -12,7 +12,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -25,10 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Primitivas compartidas por los destinos de escritorio (1440 × 1024 del diseño).
- * Las pantallas componen estas piezas; no repiten radios, alturas ni tipografía.
+ * Primitivas compartidas por los destinos de escritorio (1440 × 1024 del diseño). Las pantallas
+ * componen estas piezas; no repiten radios, alturas ni tipografía.
  */
-
 private val cardShape = RoundedCornerShape(22.dp)
 
 @Composable
@@ -41,13 +46,30 @@ fun DesktopPageHeader(
     val palette = LocalGlassPalette.current
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = palette.strong, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) Text(subtitle, color = palette.muted, fontSize = 13.sp, lineHeight = 18.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                title,
+                color = palette.strong,
+                fontSize = 32.sp,
+                lineHeight = 38.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null)
+                Text(
+                    subtitle,
+                    color = palette.muted,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-            content = actions)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = actions,
+        )
     }
 }
 
@@ -60,9 +82,28 @@ fun DesktopCard(
     borderColor: Color = LocalGlassPalette.current.cardBorder,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val palette = LocalGlassPalette.current
     val shape = RoundedCornerShape(radius)
+    // Fondo y borde en gradiente vertical, como en Figma: la tarjeta baja de tono
+    // hacia abajo y el contorno se apaga de #2b2d3a a #171923.
     Column(
-        modifier.clip(shape).background(color).border(BorderStroke(1.dp, borderColor), shape).padding(padding),
+        modifier
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(palette.cardTop, palette.cardBottom)))
+            .drawBehind {
+                val inset = 0.5.dp.toPx()
+                drawRoundRect(
+                    brush =
+                        Brush.verticalGradient(
+                            listOf(palette.cardBorderTop, palette.cardBorderBottom)
+                        ),
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - inset * 2, size.height - inset * 2),
+                    cornerRadius = CornerRadius(radius.toPx() - inset, radius.toPx() - inset),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
+            .padding(padding),
         content = content,
     )
 }
@@ -78,7 +119,10 @@ fun DesktopPanel(
     val palette = LocalGlassPalette.current
     val shape = RoundedCornerShape(radius)
     Column(
-        modifier.clip(shape).background(palette.panel).border(BorderStroke(1.dp, palette.panelBorder), shape)
+        modifier
+            .clip(shape)
+            .background(palette.panel)
+            .border(BorderStroke(1.dp, palette.panelBorder), shape)
             .padding(padding),
         content = content,
     )
@@ -86,13 +130,30 @@ fun DesktopPanel(
 
 @Composable
 fun DesktopSectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier, color = LocalGlassPalette.current.strong, fontSize = 17.sp, lineHeight = 22.sp,
-        fontWeight = FontWeight.Bold)
+    Text(
+        text,
+        modifier,
+        color = LocalGlassPalette.current.strong,
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.Bold,
+    )
 }
 
 @Composable
-fun DesktopLabel(text: String, modifier: Modifier = Modifier, color: Color = LocalGlassPalette.current.faint) {
-    Text(text, modifier, color = color, fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium)
+fun DesktopLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = LocalGlassPalette.current.faint,
+) {
+    Text(
+        text,
+        modifier,
+        color = color,
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
+        fontWeight = FontWeight.Medium,
+    )
 }
 
 @Composable
@@ -115,14 +176,22 @@ fun DesktopProgress(
 ) {
     val shape = RoundedCornerShape(50)
     Box(modifier.fillMaxWidth().height(height).clip(shape).background(track)) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(shape).background(color))
+        Box(
+            Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f))
+                .fillMaxHeight()
+                .clip(shape)
+                .background(color)
+        )
     }
 }
 
 @Composable
 fun DesktopLegendDot(color: Color, label: String) {
     val palette = LocalGlassPalette.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(color))
         Text(label, color = palette.faint, fontSize = 10.sp)
     }
@@ -143,16 +212,28 @@ fun DesktopPill(
         Modifier.height(height)
             .clip(shape)
             .background(if (selected) palette.strong else palette.card)
-            .border(BorderStroke(1.dp, if (selected) Color.Transparent else palette.cardBorder), shape)
-            .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
+            .border(
+                BorderStroke(1.dp, if (selected) Color.Transparent else palette.cardBorder),
+                shape,
+            )
+            .then(
+                if (onClick != null)
+                    Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                else Modifier
+            )
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         leading?.invoke()
-        Text(label, color = if (selected) palette.base else if (enabled) palette.muted else palette.faint,
-            fontSize = 12.sp, lineHeight = 16.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1)
+        Text(
+            label,
+            color = if (selected) palette.base else if (enabled) palette.muted else palette.faint,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+        )
     }
 }
 
@@ -167,7 +248,10 @@ fun DesktopOutlinePill(
     val palette = LocalGlassPalette.current
     val shape = RoundedCornerShape(50)
     Row(
-        modifier.height(38.dp).clip(shape).background(palette.card)
+        modifier
+            .height(38.dp)
+            .clip(shape)
+            .background(palette.card)
             .border(BorderStroke(1.dp, palette.cardBorder), shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
@@ -175,8 +259,13 @@ fun DesktopOutlinePill(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         leading?.invoke()
-        Text(label, color = if (enabled) palette.strong else palette.faint, fontSize = 12.sp,
-            fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(
+            label,
+            color = if (enabled) palette.strong else palette.faint,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
     }
 }
 
@@ -191,14 +280,23 @@ fun DesktopSolidPill(
     val palette = LocalGlassPalette.current
     val shape = RoundedCornerShape(50)
     Row(
-        modifier.height(38.dp).clip(shape).background(palette.strong)
+        modifier
+            .height(38.dp)
+            .clip(shape)
+            .background(palette.strong)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         leading?.invoke()
-        Text(label, color = palette.base, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(
+            label,
+            color = palette.base,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }
 
@@ -212,11 +310,19 @@ fun DesktopIconCircle(
     content: @Composable () -> Unit,
 ) {
     Box(
-        Modifier.size(size).clip(CircleShape).background(background)
-            .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
+        Modifier.size(size)
+            .clip(CircleShape)
+            .background(background)
+            .then(
+                if (onClick != null)
+                    Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                else Modifier
+            )
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
-    ) { content() }
+    ) {
+        content()
+    }
 }
 
 @Composable
@@ -227,43 +333,92 @@ fun DesktopBadge(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier.clip(RoundedCornerShape(50)).background(background).padding(horizontal = 8.dp, vertical = 3.dp),
+        modifier
+            .clip(RoundedCornerShape(50))
+            .background(background)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = color, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(
+            text,
+            color = color,
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
     }
 }
 
 @Composable
-fun DesktopStat(value: String, label: String, unit: String? = null, modifier: Modifier = Modifier, valueColor: Color? = null) {
+fun DesktopStat(
+    value: String,
+    label: String,
+    unit: String? = null,
+    modifier: Modifier = Modifier,
+    valueColor: Color? = null,
+    labelMaxLines: Int = 1,
+) {
     val palette = LocalGlassPalette.current
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(value, color = valueColor ?: palette.strong, fontSize = 24.sp, lineHeight = 28.sp,
-                fontWeight = FontWeight.Bold, maxLines = 1)
-            if (unit != null) Text(unit, color = palette.faint, fontSize = 11.sp, lineHeight = 14.sp,
-                modifier = Modifier.padding(bottom = 3.dp))
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                value,
+                color = valueColor ?: palette.strong,
+                fontSize = 24.sp,
+                lineHeight = 28.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            if (unit != null)
+                Text(
+                    unit,
+                    color = palette.faint,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    modifier = Modifier.padding(bottom = 3.dp),
+                )
         }
-        Text(label, color = palette.faint, fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1)
+        Text(
+            label,
+            color = palette.faint,
+            fontSize = 10.sp,
+            lineHeight = 13.sp,
+            maxLines = labelMaxLines,
+        )
     }
 }
 
 @Composable
 fun DesktopEmpty(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier, color = LocalGlassPalette.current.faint, fontSize = 12.sp, lineHeight = 17.sp)
+    Text(
+        text,
+        modifier,
+        color = LocalGlassPalette.current.faint,
+        fontSize = 12.sp,
+        lineHeight = 17.sp,
+    )
 }
 
 /** Tarjeta de color de marca: promedio, meta o resumen. Color plano, sin degradado. */
 @Composable
 fun DesktopAccentCard(
     modifier: Modifier = Modifier,
-    color: Color = Color(0xFF4B4DBB),
+    color: Color = Color(0xFF5537D9),
     radius: Dp = 22.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
+    // Figma: la tarjeta de promedio es un degradado violeta, más claro arriba
+    // (#7b5cff) y cerrando en violet/600 (#5537d9), no un relleno plano.
     Column(
-        modifier.clip(shape).background(color).padding(20.dp),
+        modifier
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Color(0xFF7B5CFF), color)))
+            .padding(20.dp),
         content = content,
     )
 }
@@ -277,16 +432,21 @@ fun DesktopDayMarks(activeDays: Set<String>, accent: Color, modifier: Modifier =
         days.forEachIndexed { index, day ->
             val active = activeDays.contains(day)
             Box(
-                Modifier.size(20.dp).clip(CircleShape)
+                Modifier.size(20.dp)
+                    .clip(CircleShape)
                     .background(if (active) accent else palette.card)
                     .semantics {
                         contentDescription = "$day: ${if (active) "con clase" else "sin clase"}"
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(listOf("L", "M", "X", "J", "V", "S")[index],
-                    color = if (active) palette.onAccent else palette.faint, fontSize = 9.sp,
-                    fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+                Text(
+                    listOf("L", "M", "X", "J", "V", "S")[index],
+                    color = if (active) palette.onAccent else palette.faint,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }
@@ -296,22 +456,25 @@ fun DesktopDayMarks(activeDays: Set<String>, accent: Color, modifier: Modifier =
 @Composable
 fun DesktopCourseGlyph(index: Int, modifier: Modifier = Modifier, size: Dp = 34.dp) {
     val accent = desktopCourseAccent(index)
-    Box(modifier.size(size).clip(RoundedCornerShape(11.dp)).background(accent.copy(alpha = 0.16f)),
-        contentAlignment = Alignment.Center) {
+    Box(
+        modifier.size(size).clip(RoundedCornerShape(11.dp)).background(accent.copy(alpha = 0.16f)),
+        contentAlignment = Alignment.Center,
+    ) {
         Box(Modifier.size(size * 0.42f).clip(RoundedCornerShape(4.dp)).background(accent))
     }
 }
 
 /** Acentos estables por posición de curso, equivalentes a los del diseño. */
-fun desktopCourseAccent(index: Int): Color = when (index.mod(6)) {
-    0 -> Color(0xFF4C86E9)
-    1 -> Color(0xFFF25D7D)
-    2 -> Color(0xFF29C2D6)
-    3 -> Color(0xFFF2A03F)
-    4 -> Color(0xFF7B6CF0)
-    5 -> Color(0xFF49C79A)
-    else -> Color(0xFF4C86E9)
-}
+fun desktopCourseAccent(index: Int): Color =
+    when (index.mod(6)) {
+        0 -> Color(0xFF4C86E9)
+        1 -> Color(0xFFF25D7D)
+        2 -> Color(0xFF29C2D6)
+        3 -> Color(0xFFF2A03F)
+        4 -> Color(0xFF7B6CF0)
+        5 -> Color(0xFF49C79A)
+        else -> Color(0xFF4C86E9)
+    }
 
 @Composable
 fun DesktopSearchField(
@@ -324,19 +487,25 @@ fun DesktopSearchField(
     val palette = LocalGlassPalette.current
     val shape = RoundedCornerShape(50)
     Row(
-        modifier.height(44.dp).clip(shape).background(palette.card)
-            .border(BorderStroke(1.dp, palette.cardBorder), shape).padding(horizontal = 14.dp),
+        modifier
+            .height(44.dp)
+            .clip(shape)
+            .background(palette.card)
+            .border(BorderStroke(1.dp, palette.cardBorder), shape)
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         leading?.invoke()
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text(placeholder, color = palette.faint, fontSize = 12.sp, maxLines = 1)
+            if (query.isEmpty())
+                Text(placeholder, color = palette.faint, fontSize = 12.sp, maxLines = 1)
             androidx.compose.foundation.text.BasicTextField(
                 value = query,
                 onValueChange = onQuery,
                 singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = palette.strong, fontSize = 12.sp),
+                textStyle =
+                    androidx.compose.ui.text.TextStyle(color = palette.strong, fontSize = 12.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(palette.accent),
                 modifier = Modifier.fillMaxWidth(),
             )

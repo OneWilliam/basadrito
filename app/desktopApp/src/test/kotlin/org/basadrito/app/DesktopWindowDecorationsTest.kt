@@ -12,9 +12,11 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class DesktopWindowDecorationsTest {
-    @Test fun windowsKeepsItsFrameWithTransparentCaptionControls() {
+    @Test
+    fun windowsKeepsItsFrameWithTransparentCaptionControls() {
         if (!System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) return
-        val decorations = assertNotNull(JBR.getWindowDecorations(), "Desktop must run on JBR, not a standard JDK")
+        val decorations =
+            assertNotNull(JBR.getWindowDecorations(), "Desktop must run on JBR, not a standard JDK")
         EventQueue.invokeAndWait {
             val frame = Frame("Basadrito")
             try {

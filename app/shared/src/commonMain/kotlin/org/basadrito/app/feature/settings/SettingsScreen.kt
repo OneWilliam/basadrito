@@ -55,93 +55,178 @@ private enum class SettingsSection(val label: String, val available: Boolean) {
 private const val AppearanceSubtitle = "Tema, color de acento e idioma"
 private const val PalettePending = "La paleta de acento estará disponible más adelante."
 private const val LanguagePending = "Por ahora la aplicación solo está disponible en español."
-private const val SilentHoursPending = "El horario silencioso se aplicará cuando el sistema de notificaciones lo admita."
+private const val SilentHoursPending =
+    "El horario silencioso se aplicará cuando el sistema de notificaciones lo admita."
 
 @Composable
-fun SettingsScreen(access: PortalAccess, onBack: () -> Unit, themeMode: ThemeMode,
-    onThemeChange: (ThemeMode) -> Unit, onReconnect: () -> Unit,
-    backgroundGradient: Boolean = false, onBackgroundGradientChange: (Boolean) -> Unit = {},
-    accounts: List<AccountIdentity> = emptyList(), accountsError: String? = null,
-    accountOperationInProgress: Boolean = false, onLoadAccounts: () -> Unit = {},
-    onSwitchAccount: (String) -> Unit = {}, onDeleteAccount: () -> Unit = {}, onSignOut: () -> Unit) {
+fun SettingsScreen(
+    access: PortalAccess,
+    onBack: () -> Unit,
+    themeMode: ThemeMode,
+    onThemeChange: (ThemeMode) -> Unit,
+    onReconnect: () -> Unit,
+    backgroundGradient: Boolean = false,
+    onBackgroundGradientChange: (Boolean) -> Unit = {},
+    accounts: List<AccountIdentity> = emptyList(),
+    accountsError: String? = null,
+    accountOperationInProgress: Boolean = false,
+    onLoadAccounts: () -> Unit = {},
+    onSwitchAccount: (String) -> Unit = {},
+    onDeleteAccount: () -> Unit = {},
+    onSignOut: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     var showAppearance by rememberSaveable { mutableStateOf(false) }
     var showAccounts by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(access.accountId) { onLoadAccounts() }
-    if (showAccounts) AccountSwitchDialog(access, accounts, { showAccounts = false }, onSwitchAccount)
-    if (confirmDelete) DeleteDataDialog(accountOperationInProgress, onDeleteAccount) { confirmDelete = false }
-    if (showAppearance) AppearanceDialog(themeMode, onThemeChange, backgroundGradient, onBackgroundGradientChange) { showAppearance = false }
+    if (showAccounts)
+        AccountSwitchDialog(access, accounts, { showAccounts = false }, onSwitchAccount)
+    if (confirmDelete)
+        DeleteDataDialog(accountOperationInProgress, onDeleteAccount) { confirmDelete = false }
+    if (showAppearance)
+        AppearanceDialog(themeMode, onThemeChange, backgroundGradient, onBackgroundGradientChange) {
+            showAppearance = false
+        }
     val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-    if (maxWidth >= 840.dp) {
-        SettingsDesktop(
-            access = access,
-            accounts = accounts,
-            themeMode = themeMode,
-            onThemeChange = onThemeChange,
-            backgroundGradient = backgroundGradient,
-            onBackgroundGradientChange = onBackgroundGradientChange,
-            onAccounts = { showAccounts = true },
-            onDelete = { confirmDelete = true },
-            onReconnect = onReconnect,
-            onSignOut = onSignOut,
-            accountsError = accountsError,
-            accountOperationInProgress = accountOperationInProgress,
-        )
-    } else {
-    FeatureScreen("Ajustes", onBack, scrolled = scroll.value > 0) {
-      Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 208.dp)) {
-          FeatureBackdrop(Modifier.fillMaxWidth().height(184.dp))
-          Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().align(Alignment.TopCenter)
-              .padding(start = 16.dp, end = 16.dp, top = 120.dp, bottom = 12.dp)) {
-            ProfileCard(access)
-          }
-        }
-        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("APARIENCIA", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-            Surface(onClick = { showAppearance = true }, shape = RoundedCornerShape(18.dp), color = colors.surface) {
-                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Modo oscuro", style = MaterialTheme.typography.bodyMedium)
-                        Text("Claro, oscuro o según el sistema", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        if (maxWidth >= 840.dp) {
+            SettingsDesktop(
+                access = access,
+                accounts = accounts,
+                themeMode = themeMode,
+                onThemeChange = onThemeChange,
+                backgroundGradient = backgroundGradient,
+                onBackgroundGradientChange = onBackgroundGradientChange,
+                onAccounts = { showAccounts = true },
+                onDelete = { confirmDelete = true },
+                onReconnect = onReconnect,
+                onSignOut = onSignOut,
+                accountsError = accountsError,
+                accountOperationInProgress = accountOperationInProgress,
+            )
+        } else {
+            FeatureScreen("Ajustes", onBack, scrolled = scroll.value > 0) {
+                Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                    Box(Modifier.fillMaxWidth().heightIn(min = 208.dp)) {
+                        FeatureBackdrop(Modifier.fillMaxWidth().height(184.dp))
+                        Column(
+                            Modifier.widthIn(max = 640.dp)
+                                .fillMaxWidth()
+                                .align(Alignment.TopCenter)
+                                .padding(start = 16.dp, end = 16.dp, top = 120.dp, bottom = 12.dp)
+                        ) {
+                            ProfileCard(access)
+                        }
                     }
-                    Text(themeMode.label, style = MaterialTheme.typography.labelMedium)
+                    Column(
+                        Modifier.widthIn(max = 640.dp)
+                            .fillMaxWidth()
+                            .align(Alignment.CenterHorizontally)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Text(
+                            "APARIENCIA",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.onSurfaceVariant,
+                        )
+                        Surface(
+                            onClick = { showAppearance = true },
+                            shape = RoundedCornerShape(18.dp),
+                            color = colors.surface,
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Modo oscuro", style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        "Claro, oscuro o según el sistema",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.onSurfaceVariant,
+                                    )
+                                }
+                                Text(themeMode.label, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                        Text(
+                            "CUENTAS VINCULADAS",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.onSurfaceVariant,
+                        )
+                        Surface(shape = RoundedCornerShape(18.dp), color = colors.surface) {
+                            Column(Modifier.fillMaxWidth()) {
+                                LinkedAccount(
+                                    "Moodle (Aula Virtual)",
+                                    access.mode != AccessMode.LOCAL_ONLY,
+                                )
+                                HorizontalDivider(color = colors.outlineVariant)
+                                LinkedAccount("Intranet UNJBG", access.intranetAvailable)
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { showAccounts = true },
+                            enabled = !accountOperationInProgress,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Cambiar de cuenta")
+                        }
+                        Text(
+                            "DATOS",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.onSurfaceVariant,
+                        )
+                        Surface(shape = RoundedCornerShape(20.dp), color = colors.surface) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    if (access.mode == AccessMode.LOCAL_ONLY)
+                                        "Lectura local sin conexión. El acceso a los portales aún no se ha comprobado."
+                                    else if (access.sessionRemembered)
+                                        "Tu acceso está guardado en este dispositivo."
+                                    else
+                                        "No se pudo guardar el acceso. Tendrás que iniciar sesión al volver a abrir la app."
+                                )
+                                if (access.mode == AccessMode.LOCAL_ONLY)
+                                    TextButton(onClick = onReconnect) { Text("Comprobar conexión") }
+                                Text(
+                                    "Al cerrar sesión se conserva lo descargado de esta cuenta, bloqueado hasta que vuelvas a identificarte.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant,
+                                )
+                                accountsError?.let {
+                                    Text(
+                                        it,
+                                        color = colors.error,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                                TextButton(
+                                    onClick = { confirmDelete = true },
+                                    enabled = !accountOperationInProgress,
+                                ) {
+                                    Text("Borrar datos de esta cuenta")
+                                }
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = onSignOut,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors =
+                                ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
+                        ) {
+                            Text("Cerrar sesión", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
-            }
-            Text("CUENTAS VINCULADAS", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-            Surface(shape = RoundedCornerShape(18.dp), color = colors.surface) {
-                Column(Modifier.fillMaxWidth()) {
-                    LinkedAccount("Moodle (Aula Virtual)", access.mode != AccessMode.LOCAL_ONLY)
-                    HorizontalDivider(color = colors.outlineVariant)
-                    LinkedAccount("Intranet UNJBG", access.intranetAvailable)
-                }
-            }
-            OutlinedButton(onClick = { showAccounts = true }, enabled = !accountOperationInProgress, modifier = Modifier.fillMaxWidth()) { Text("Cambiar de cuenta") }
-            Text("DATOS", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-            Surface(shape = RoundedCornerShape(20.dp), color = colors.surface) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (access.mode == AccessMode.LOCAL_ONLY) "Lectura local sin conexión. El acceso a los portales aún no se ha comprobado."
-                        else if (access.sessionRemembered) "Tu acceso está guardado en este dispositivo."
-                        else "No se pudo guardar el acceso. Tendrás que iniciar sesión al volver a abrir la app.")
-                    if (access.mode == AccessMode.LOCAL_ONLY) TextButton(onClick = onReconnect) { Text("Comprobar conexión") }
-                    Text("Al cerrar sesión se conserva lo descargado de esta cuenta, bloqueado hasta que vuelvas a identificarte.",
-                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                    accountsError?.let { Text(it, color = colors.error, style = MaterialTheme.typography.bodySmall) }
-                    TextButton(onClick = { confirmDelete = true }, enabled = !accountOperationInProgress) { Text("Borrar datos de esta cuenta") }
-                }
-            }
-            OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error)) {
-                Text("Cerrar sesión", fontWeight = FontWeight.SemiBold)
             }
         }
-      }
-    }
-    }
     }
 }
 
@@ -154,22 +239,61 @@ private fun AccountSwitchDialog(
     onDismiss: () -> Unit,
     onSwitchAccount: (String) -> Unit,
 ) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Cambiar de cuenta") },
-        text = { Column {
-            Text("Para abrir otra cuenta tendrás que volver a iniciar sesión.")
-            accounts.filter { it.id != access.accountId }.forEach { account ->
-                TextButton(onClick = { onDismiss(); onSwitchAccount(account.universityCode.value) }) { Text(account.universityCode.value) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Cambiar de cuenta") },
+        text = {
+            Column {
+                Text("Para abrir otra cuenta tendrás que volver a iniciar sesión.")
+                accounts
+                    .filter { it.id != access.accountId }
+                    .forEach { account ->
+                        TextButton(
+                            onClick = {
+                                onDismiss()
+                                onSwitchAccount(account.universityCode.value)
+                            }
+                        ) {
+                            Text(account.universityCode.value)
+                        }
+                    }
+                TextButton(
+                    onClick = {
+                        onDismiss()
+                        onSwitchAccount("")
+                    }
+                ) {
+                    Text("Usar otra cuenta")
+                }
             }
-            TextButton(onClick = { onDismiss(); onSwitchAccount("") }) { Text("Usar otra cuenta") }
-        } }, confirmButton = { TextButton(onDismiss) { Text("Cancelar") } })
+        },
+        confirmButton = { TextButton(onDismiss) { Text("Cancelar") } },
+    )
 }
 
 @Composable
 private fun DeleteDataDialog(enabled: Boolean, onDeleteAccount: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Borrar datos de esta cuenta") },
-        text = { Text("Se eliminarán los cursos, la agenda y los archivos descargados de esta cuenta en el dispositivo.") },
-        confirmButton = { TextButton(onClick = { onDismiss(); onDeleteAccount() }, enabled = enabled) { Text("Borrar datos") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancelar") } })
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Borrar datos de esta cuenta") },
+        text = {
+            Text(
+                "Se eliminarán los cursos, la agenda y los archivos descargados de esta cuenta en el dispositivo."
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onDismiss()
+                    onDeleteAccount()
+                },
+                enabled = enabled,
+            ) {
+                Text("Borrar datos")
+            }
+        },
+        dismissButton = { TextButton(onDismiss) { Text("Cancelar") } },
+    )
 }
 
 @Composable
@@ -180,29 +304,51 @@ private fun AppearanceDialog(
     onBackgroundGradientChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(onDismissRequest = onDismiss,
-        title = { Text("Apariencia") }, confirmButton = { TextButton(onDismiss) { Text("Listo") } },
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Apariencia") },
+        confirmButton = { TextButton(onDismiss) { Text("Listo") } },
         text = {
             Column(Modifier.selectableGroup()) {
                 ThemeMode.entries.forEach { mode ->
-                    Row(Modifier.fillMaxWidth().selectable(themeMode == mode, role = Role.RadioButton,
-                        onClick = { onThemeChange(mode); onDismiss() }).padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .selectable(
+                                themeMode == mode,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    onThemeChange(mode)
+                                    onDismiss()
+                                },
+                            )
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         RadioButton(selected = themeMode == mode, onClick = null)
                         Text(mode.label, Modifier.padding(start = 12.dp))
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Column(Modifier.weight(1f)) {
                         Text("Fondo degradado")
-                        Text("Malla de color detrás de la interfaz",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "Malla de color detrás de la interfaz",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    Switch(checked = backgroundGradient, onCheckedChange = onBackgroundGradientChange)
+                    Switch(
+                        checked = backgroundGradient,
+                        onCheckedChange = onBackgroundGradientChange,
+                    )
                 }
             }
-        })
+        },
+    )
 }
 
 /* ------------------------------ Escritorio ------------------------------ */
@@ -238,7 +384,10 @@ private fun SettingsDesktop(
                 subtitle = "Personaliza tu experiencia en Basadrito",
             )
             Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Row(
+                Modifier.fillMaxWidth().weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
                 ProfilePanel(
                     access = access,
                     accounts = accounts,
@@ -249,13 +398,14 @@ private fun SettingsDesktop(
                             selected = section
                             unavailable = null
                             scope.launch {
-                                val target = when (section) {
-                                    SettingsSection.APPEARANCE -> appearanceCard
-                                    SettingsSection.NOTIFICATIONS -> notificationsCard
-                                    SettingsSection.ACCOUNTS -> accountsCard
-                                    SettingsSection.DATA -> dataCard
-                                    else -> null
-                                }
+                                val target =
+                                    when (section) {
+                                        SettingsSection.APPEARANCE -> appearanceCard
+                                        SettingsSection.NOTIFICATIONS -> notificationsCard
+                                        SettingsSection.ACCOUNTS -> accountsCard
+                                        SettingsSection.DATA -> dataCard
+                                        else -> null
+                                    }
                                 target?.bringIntoView()
                             }
                         } else {
@@ -270,16 +420,32 @@ private fun SettingsDesktop(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Box(Modifier.fillMaxWidth().bringIntoViewRequester(appearanceCard)) {
-                        AppearanceCard(themeMode, onThemeChange, backgroundGradient, onBackgroundGradientChange)
+                        AppearanceCard(
+                            themeMode,
+                            onThemeChange,
+                            backgroundGradient,
+                            onBackgroundGradientChange,
+                        )
                     }
                     Box(Modifier.fillMaxWidth().bringIntoViewRequester(notificationsCard)) {
                         NotificationsCard()
                     }
                     Box(Modifier.fillMaxWidth().bringIntoViewRequester(accountsCard)) {
-                        LinkedAccountsCard(access, accountOperationInProgress, onReconnect, onAccounts)
+                        LinkedAccountsCard(
+                            access,
+                            accountOperationInProgress,
+                            onReconnect,
+                            onAccounts,
+                        )
                     }
                     Box(Modifier.fillMaxWidth().bringIntoViewRequester(dataCard)) {
-                        DataCard(access, accountsError, accountOperationInProgress, onReconnect, onDelete)
+                        DataCard(
+                            access,
+                            accountsError,
+                            accountOperationInProgress,
+                            onReconnect,
+                            onDelete,
+                        )
                     }
                     Spacer(Modifier.height(4.dp))
                 }
@@ -299,40 +465,80 @@ private fun ProfilePanel(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalGlassPalette.current
-    val initials = remember(access.student.fullName) {
-        access.student.fullName.trim().split(Regex("\\s+")).filter(String::isNotBlank)
-            .take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString("")
-    }
-    val universityCode = remember(accounts, access.accountId) {
-        accounts.firstOrNull { it.id == access.accountId }?.universityCode?.value
-    }
+    val initials =
+        remember(access.student.fullName) {
+            access.student.fullName
+                .trim()
+                .split(Regex("\\s+"))
+                .filter(String::isNotBlank)
+                .take(2)
+                .mapNotNull { it.firstOrNull()?.uppercase() }
+                .joinToString("")
+        }
+    val universityCode =
+        remember(accounts, access.accountId) {
+            accounts.firstOrNull { it.id == access.accountId }?.universityCode?.value
+        }
     GlassPanel(modifier, radius = 28.dp) {
         Column(Modifier.fillMaxSize().padding(22.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
                 Box(
                     Modifier.size(56.dp).clip(CircleShape).background(palette.indigo),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(initials.ifBlank { "B" }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        initials.ifBlank { "B" },
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(access.student.fullName, color = palette.strong, fontSize = 15.sp, lineHeight = 20.sp,
-                        fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(access.student.username, color = palette.muted, fontSize = 11.sp, lineHeight = 15.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        access.student.fullName,
+                        color = palette.strong,
+                        fontSize = 15.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        access.student.username,
+                        color = palette.muted,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
             Spacer(Modifier.height(12.dp))
             Box(
-                Modifier.clip(RoundedCornerShape(50)).background(palette.card)
+                Modifier.clip(RoundedCornerShape(50))
+                    .background(palette.card)
                     .border(BorderStroke(1.dp, palette.cardBorder), RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
-                Text("UNJBG", color = palette.faint, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    "UNJBG",
+                    color = palette.faint,
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                )
             }
             if (universityCode != null) {
                 Spacer(Modifier.height(6.dp))
-                Text("Código universitario $universityCode", color = palette.faint, fontSize = 10.sp, lineHeight = 14.sp)
+                Text(
+                    "Código universitario $universityCode",
+                    color = palette.faint,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                )
             }
             Spacer(Modifier.height(14.dp))
             DesktopDivider()
@@ -351,7 +557,12 @@ private fun ProfilePanel(
                 Spacer(Modifier.height(8.dp))
             }
             if (unavailable != null) {
-                Text("${unavailable.label} · En preparación", color = palette.faint, fontSize = 10.sp, lineHeight = 14.sp)
+                Text(
+                    "${unavailable.label} · En preparación",
+                    color = palette.faint,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                )
                 Spacer(Modifier.height(8.dp))
             }
             DesktopDivider()
@@ -365,12 +576,23 @@ private fun ProfilePanel(
                 Spacer(Modifier.weight(1f))
                 LogoutIcon(Modifier.size(17.dp), palette.accent)
                 Spacer(Modifier.width(8.dp))
-                Text("Cerrar sesión", color = palette.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Cerrar sesión",
+                    color = palette.accent,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 Spacer(Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
-            Text("Basadrito v1.0 · Producto I", Modifier.fillMaxWidth(), color = palette.faint,
-                fontSize = 10.sp, lineHeight = 13.sp, textAlign = TextAlign.Center)
+            Text(
+                "Basadrito v1.0 · Producto I",
+                Modifier.fillMaxWidth(),
+                color = palette.faint,
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
@@ -379,7 +601,9 @@ private fun ProfilePanel(
 private fun SettingsMenuOption(section: SettingsSection, selected: Boolean, onClick: () -> Unit) {
     val palette = LocalGlassPalette.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(13.dp))
+        Modifier.fillMaxWidth()
+            .heightIn(min = 40.dp)
+            .clip(RoundedCornerShape(13.dp))
             .background(if (selected) palette.accentSoft else Color.Transparent)
             .selectable(selected = selected, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -387,8 +611,13 @@ private fun SettingsMenuOption(section: SettingsSection, selected: Boolean, onCl
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SettingsMenuIcon(section, if (selected) palette.accent else palette.muted)
-        Text(section.label, color = if (selected) palette.accent else palette.strong, fontSize = 13.sp,
-            lineHeight = 17.sp, fontWeight = FontWeight.Medium)
+        Text(
+            section.label,
+            color = if (selected) palette.accent else palette.strong,
+            fontSize = 13.sp,
+            lineHeight = 17.sp,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
 
@@ -416,9 +645,16 @@ private fun AppearanceCard(
     val palette = LocalGlassPalette.current
     var palettePending by rememberSaveable { mutableStateOf(false) }
     var languagePending by rememberSaveable { mutableStateOf(false) }
-    DesktopCard(Modifier.fillMaxWidth(), radius = 24.dp, padding = 22.dp,
-        color = palette.panel, borderColor = palette.panelBorder) {
-        SettingsCardHeader("Apariencia", AppearanceSubtitle) { tint -> SunIcon(Modifier.size(19.dp), tint) }
+    DesktopCard(
+        Modifier.fillMaxWidth(),
+        radius = 24.dp,
+        padding = 22.dp,
+        color = palette.panel,
+        borderColor = palette.panelBorder,
+    ) {
+        SettingsCardHeader("Apariencia", AppearanceSubtitle) { tint ->
+            SunIcon(Modifier.size(19.dp), tint)
+        }
         Spacer(Modifier.height(14.dp))
         DesktopDivider()
         SettingsRowLayout("Tema", "Claro, oscuro o según el sistema") {
@@ -426,16 +662,22 @@ private fun AppearanceCard(
         }
         DesktopDivider()
         SettingsRowLayout("Fondo degradado", "Malla de color detrás de la interfaz") {
-            GlassSwitch(backgroundGradient, onCheckedChange = onBackgroundGradientChange)
+            SettingsSwitch(backgroundGradient, onCheckedChange = onBackgroundGradientChange)
         }
         DesktopDivider()
         SettingsRowLayout("Paleta de colores", "Elige el color de acento de la app") {
-            PalettePicker { palettePending = true; languagePending = false }
+            PalettePicker {
+                palettePending = true
+                languagePending = false
+            }
         }
         if (palettePending) SettingsNote(PalettePending)
         DesktopDivider()
         SettingsRowLayout("Idioma", "Idioma de la aplicación") {
-            LanguageChip { languagePending = true; palettePending = false }
+            LanguageChip {
+                languagePending = true
+                palettePending = false
+            }
         }
         if (languagePending) SettingsNote(LanguagePending)
     }
@@ -448,19 +690,28 @@ private fun NotificationsCard() {
     val silentHours by rememberSaveable { mutableStateOf("22:00 – 07:00") }
     var attendanceReminder by rememberSaveable { mutableStateOf(true) }
     var schedulePending by rememberSaveable { mutableStateOf(false) }
-    DesktopCard(Modifier.fillMaxWidth(), radius = 24.dp, padding = 22.dp,
-        color = palette.panel, borderColor = palette.panelBorder) {
-        SettingsCardHeader("Notificaciones", "Alertas push programables") { tint -> DeskIcon(DeskIconKind.BELL, Modifier.size(19.dp), tint) }
+    DesktopCard(
+        Modifier.fillMaxWidth(),
+        radius = 24.dp,
+        padding = 22.dp,
+        color = palette.panel,
+        borderColor = palette.panelBorder,
+    ) {
+        SettingsCardHeader("Notificaciones", "Alertas push programables") { tint ->
+            DeskIcon(DeskIconKind.BELL, Modifier.size(19.dp), tint)
+        }
         Spacer(Modifier.height(14.dp))
         DesktopDivider()
         SettingsRowLayout("Alertas push", "Tareas, asistencia y calendario") {
-            GlassSwitch(pushAlerts, onCheckedChange = { pushAlerts = it })
+            SettingsSwitch(pushAlerts, onCheckedChange = { pushAlerts = it })
         }
         DesktopDivider()
         SettingsRowLayout("Horario silencioso", "Cuándo no recibir alertas") {
             val shape = RoundedCornerShape(50)
             Row(
-                Modifier.height(34.dp).clip(shape).background(palette.card)
+                Modifier.height(34.dp)
+                    .clip(shape)
+                    .background(palette.card)
                     .border(BorderStroke(1.dp, palette.cardBorder), shape)
                     .clickable(role = Role.Button, onClick = { schedulePending = true })
                     .padding(horizontal = 12.dp),
@@ -474,12 +725,18 @@ private fun NotificationsCard() {
         }
         SettingsNote(SilentHoursPending, muted = !schedulePending)
         DesktopDivider()
-        SettingsRowLayout("Recordatorio de asistencia", "Pregunta «¿Asististe hoy?» al terminar tu clase") {
-            GlassSwitch(attendanceReminder, onCheckedChange = { attendanceReminder = it })
+        SettingsRowLayout(
+            "Recordatorio de asistencia",
+            "Pregunta «¿Asististe hoy?» al terminar tu clase",
+        ) {
+            SettingsSwitch(attendanceReminder, onCheckedChange = { attendanceReminder = it })
         }
         Spacer(Modifier.height(10.dp))
-        SettingsNote("Las alertas solo se envían mientras la sesión está activa en este dispositivo. " +
-            "Estas preferencias aún no se guardan entre sesiones.", muted = true)
+        SettingsNote(
+            "Las alertas solo se envían mientras la sesión está activa en este dispositivo. " +
+                "Estas preferencias aún no se guardan entre sesiones.",
+            muted = true,
+        )
     }
 }
 
@@ -495,37 +752,81 @@ private fun LinkedAccountsCard(
     val moodleConnected = online
     val intranetConnected = online && access.intranetAvailable
     val canSync = online && !accountOperationInProgress
-    DesktopCard(Modifier.fillMaxWidth(), radius = 24.dp, padding = 22.dp,
-        color = palette.panel, borderColor = palette.panelBorder) {
-        SettingsCardHeader("Cuentas vinculadas", "Moodle e Intranet se sincronizan por separado") { tint ->
+    DesktopCard(
+        Modifier.fillMaxWidth(),
+        radius = 24.dp,
+        padding = 22.dp,
+        color = palette.panel,
+        borderColor = palette.panelBorder,
+    ) {
+        SettingsCardHeader("Cuentas vinculadas", "Moodle e Intranet se sincronizan por separado") {
+            tint ->
             LinkIcon(Modifier.size(19.dp), tint)
         }
         Spacer(Modifier.height(14.dp))
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth < 720.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AccountTile("Moodle (Aula Virtual)", DeskIconKind.BOOK, moodleConnected, canSync, onReconnect)
-                    AccountTile("Intranet UNJBG", DeskIconKind.USER, intranetConnected, canSync, onReconnect)
+                    AccountTile(
+                        "Moodle (Aula Virtual)",
+                        DeskIconKind.BOOK,
+                        moodleConnected,
+                        canSync,
+                        onReconnect,
+                    )
+                    AccountTile(
+                        "Intranet UNJBG",
+                        DeskIconKind.USER,
+                        intranetConnected,
+                        canSync,
+                        onReconnect,
+                    )
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AccountTile("Moodle (Aula Virtual)", DeskIconKind.BOOK, moodleConnected, canSync, onReconnect,
-                        Modifier.weight(1f))
-                    AccountTile("Intranet UNJBG", DeskIconKind.USER, intranetConnected, canSync, onReconnect,
-                        Modifier.weight(1f))
+                    AccountTile(
+                        "Moodle (Aula Virtual)",
+                        DeskIconKind.BOOK,
+                        moodleConnected,
+                        canSync,
+                        onReconnect,
+                        Modifier.weight(1f),
+                    )
+                    AccountTile(
+                        "Intranet UNJBG",
+                        DeskIconKind.USER,
+                        intranetConnected,
+                        canSync,
+                        onReconnect,
+                        Modifier.weight(1f),
+                    )
                 }
             }
         }
         Spacer(Modifier.height(14.dp))
         DesktopDivider()
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Cuentas en este dispositivo", color = palette.strong, fontSize = 12.sp, lineHeight = 16.sp,
-                    fontWeight = FontWeight.Medium)
-                Text(access.student.username, color = palette.faint, fontSize = 10.sp, lineHeight = 14.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "Cuentas en este dispositivo",
+                    color = palette.strong,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    access.student.username,
+                    color = palette.faint,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             DesktopOutlinePill(
                 label = "Cambiar de cuenta",
@@ -548,8 +849,11 @@ private fun AccountTile(
 ) {
     val palette = LocalGlassPalette.current
     GlassCard(modifier, radius = 18.dp, color = palette.card, borderColor = palette.cardBorder) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Box(
                 Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(palette.accentSoft),
                 contentAlignment = Alignment.Center,
@@ -557,19 +861,39 @@ private fun AccountTile(
                 DeskIcon(icon, Modifier.size(20.dp), palette.accent)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, color = palette.strong, fontSize = 12.sp, lineHeight = 16.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(if (connected) palette.info else palette.warning))
-                    Text(if (connected) "Conectado" else "Sin conexión",
-                        color = palette.muted, fontSize = 10.sp, lineHeight = 13.sp)
+                Text(
+                    title,
+                    color = palette.strong,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Box(
+                        Modifier.size(6.dp)
+                            .clip(CircleShape)
+                            .background(if (connected) palette.info else palette.warning)
+                    )
+                    Text(
+                        if (connected) "Conectado" else "Sin conexión",
+                        color = palette.muted,
+                        fontSize = 10.sp,
+                        lineHeight = 13.sp,
+                    )
                 }
             }
             DesktopOutlinePill(
                 label = "Sincronizar",
                 onClick = onSync,
                 enabled = canSync,
-                leading = { RefreshIcon(Modifier.size(14.dp), if (canSync) palette.muted else palette.faint) },
+                leading = {
+                    RefreshIcon(Modifier.size(14.dp), if (canSync) palette.muted else palette.faint)
+                },
             )
         }
     }
@@ -584,8 +908,13 @@ private fun DataCard(
     onDelete: () -> Unit,
 ) {
     val palette = LocalGlassPalette.current
-    DesktopCard(Modifier.fillMaxWidth(), radius = 24.dp, padding = 22.dp,
-        color = palette.panel, borderColor = palette.panelBorder) {
+    DesktopCard(
+        Modifier.fillMaxWidth(),
+        radius = 24.dp,
+        padding = 22.dp,
+        color = palette.panel,
+        borderColor = palette.panelBorder,
+    ) {
         SettingsCardHeader("Datos y caché", "Almacenamiento local de esta cuenta") { tint ->
             DeskIcon(DeskIconKind.LAYERS, Modifier.size(19.dp), tint)
         }
@@ -593,14 +922,22 @@ private fun DataCard(
         DesktopDivider()
         Spacer(Modifier.height(12.dp))
         Text(
-            if (access.mode == AccessMode.LOCAL_ONLY) "Lectura local sin conexión. El acceso a los portales aún no se ha comprobado."
+            if (access.mode == AccessMode.LOCAL_ONLY)
+                "Lectura local sin conexión. El acceso a los portales aún no se ha comprobado."
             else if (access.sessionRemembered) "Tu acceso está guardado en este dispositivo."
-            else "No se pudo guardar el acceso. Tendrás que iniciar sesión al volver a abrir la app.",
-            color = palette.strong, fontSize = 13.sp, lineHeight = 19.sp,
+            else
+                "No se pudo guardar el acceso. Tendrás que iniciar sesión al volver a abrir la app.",
+            color = palette.strong,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
         )
         Spacer(Modifier.height(4.dp))
-        Text("Al cerrar sesión se conserva lo descargado de esta cuenta, bloqueado hasta que vuelvas a identificarte.",
-            color = palette.faint, fontSize = 11.sp, lineHeight = 16.sp)
+        Text(
+            "Al cerrar sesión se conserva lo descargado de esta cuenta, bloqueado hasta que vuelvas a identificarte.",
+            color = palette.faint,
+            fontSize = 11.sp,
+            lineHeight = 16.sp,
+        )
         accountsError?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, color = palette.warning, fontSize = 11.sp, lineHeight = 16.sp)
@@ -615,15 +952,23 @@ private fun DataCard(
                 )
             }
             GlassPill(
-                Modifier.clickable(enabled = !accountOperationInProgress, role = Role.Button, onClick = onDelete),
+                Modifier.clickable(
+                    enabled = !accountOperationInProgress,
+                    role = Role.Button,
+                    onClick = onDelete,
+                ),
                 height = 38.dp,
                 color = palette.warningSoft,
                 borderColor = Color.Transparent,
             ) {
                 DeskIcon(DeskIconKind.ALERT, Modifier.size(14.dp), palette.warning)
                 Spacer(Modifier.width(7.dp))
-                Text("Borrar datos de esta cuenta", color = palette.warning, fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium)
+                Text(
+                    "Borrar datos de esta cuenta",
+                    color = palette.warning,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
             }
         }
     }
@@ -632,107 +977,116 @@ private fun DataCard(
 /* ---------------------------- Piezas internas ---------------------------- */
 
 @Composable
-private fun SettingsCardHeader(
-    title: String,
-    subtitle: String,
-    icon: @Composable (Color) -> Unit,
-) {
-    val palette = LocalGlassPalette.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(
-            Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(palette.accentSoft),
-            contentAlignment = Alignment.Center,
-        ) { icon(palette.accent) }
-        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(title, color = palette.strong, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = palette.faint, fontSize = 11.sp, lineHeight = 15.sp)
-        }
-    }
-}
-
-@Composable
-private fun SettingsRowLayout(
-    title: String,
-    subtitle: String,
-    control: @Composable () -> Unit,
-) {
-    val palette = LocalGlassPalette.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = palette.strong, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
-            Text(subtitle, color = palette.faint, fontSize = 11.sp, lineHeight = 15.sp)
-        }
-        control()
-    }
-}
-
-@Composable
 private fun ThemeSegmented(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
     val palette = LocalGlassPalette.current
     val shape = RoundedCornerShape(50)
     val options = listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)
     Row(
-        Modifier.height(38.dp).clip(shape).background(palette.card)
+        Modifier.height(38.dp)
+            .clip(shape)
+            .background(palette.card)
             .border(BorderStroke(1.dp, palette.cardBorder), shape)
-            .padding(4.dp).selectableGroup(),
+            .padding(4.dp)
+            .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         options.forEach { mode ->
             val selected = themeMode == mode
             Row(
-                Modifier.height(30.dp).clip(shape)
+                Modifier.height(30.dp)
+                    .clip(shape)
                     .background(if (selected) palette.panel else Color.Transparent)
-                    .border(BorderStroke(1.dp, if (selected) palette.cardBorder else Color.Transparent), shape)
-                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onThemeChange(mode) })
+                    .border(
+                        BorderStroke(1.dp, if (selected) palette.cardBorder else Color.Transparent),
+                        shape,
+                    )
+                    .selectable(
+                        selected = selected,
+                        role = Role.RadioButton,
+                        onClick = { onThemeChange(mode) },
+                    )
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 when (mode) {
-                    ThemeMode.LIGHT -> SunIcon(Modifier.size(14.dp), if (selected) palette.strong else palette.muted)
-                    ThemeMode.DARK -> MoonIcon(Modifier.size(14.dp), if (selected) palette.strong else palette.muted)
-                    ThemeMode.SYSTEM -> MonitorIcon(Modifier.size(14.dp), if (selected) palette.strong else palette.muted)
+                    ThemeMode.LIGHT ->
+                        SunIcon(
+                            Modifier.size(14.dp),
+                            if (selected) palette.strong else palette.muted,
+                        )
+                    ThemeMode.DARK ->
+                        MoonIcon(
+                            Modifier.size(14.dp),
+                            if (selected) palette.strong else palette.muted,
+                        )
+                    ThemeMode.SYSTEM ->
+                        MonitorIcon(
+                            Modifier.size(14.dp),
+                            if (selected) palette.strong else palette.muted,
+                        )
                 }
-                Text(themeLabel(mode), color = if (selected) palette.strong else palette.muted, fontSize = 12.sp,
-                    lineHeight = 16.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+                Text(
+                    themeLabel(mode),
+                    color = if (selected) palette.strong else palette.muted,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                )
             }
         }
     }
 }
 
-private fun themeLabel(mode: ThemeMode): String = when (mode) {
-    ThemeMode.LIGHT -> "Claro"
-    ThemeMode.DARK -> "Oscuro"
-    ThemeMode.SYSTEM -> "Sistema"
-}
+private fun themeLabel(mode: ThemeMode): String =
+    when (mode) {
+        ThemeMode.LIGHT -> "Claro"
+        ThemeMode.DARK -> "Oscuro"
+        ThemeMode.SYSTEM -> "Sistema"
+    }
 
 @Composable
 private fun PalettePicker(onUnavailable: () -> Unit) {
     val active = LocalGlassPalette.current.accent
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         PaletteSwatch(active, selected = true, description = "Paleta de color actual", onClick = {})
         PaletteAlternatives.forEach { color ->
-            PaletteSwatch(color, selected = false, description = "Paleta adicional no disponible", onClick = onUnavailable)
+            PaletteSwatch(
+                color,
+                selected = false,
+                description = "Paleta adicional no disponible",
+                onClick = onUnavailable,
+            )
         }
     }
 }
 
-private val PaletteAlternatives = listOf(
-    Color(0xFF6C4BE0),
-    Color(0xFF3D6BE5),
-    Color(0xFF22B573),
-    Color(0xFFE9B21C),
-)
+private val PaletteAlternatives =
+    listOf(
+        Color(0xFF6C4BE0),
+        Color(0xFF3D6BE5),
+        Color(0xFF22B573),
+        Color(0xFFE9B21C),
+    )
 
 @Composable
-private fun PaletteSwatch(color: Color, selected: Boolean, description: String, onClick: () -> Unit) {
+private fun PaletteSwatch(
+    color: Color,
+    selected: Boolean,
+    description: String,
+    onClick: () -> Unit,
+) {
     val palette = LocalGlassPalette.current
     Box(
-        Modifier.size(32.dp).clip(CircleShape)
-            .border(BorderStroke(2.dp, if (selected) palette.strong else Color.Transparent), CircleShape)
+        Modifier.size(32.dp)
+            .clip(CircleShape)
+            .border(
+                BorderStroke(2.dp, if (selected) palette.strong else Color.Transparent),
+                CircleShape,
+            )
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -746,7 +1100,9 @@ private fun LanguageChip(onClick: () -> Unit) {
     val palette = LocalGlassPalette.current
     val shape = RoundedCornerShape(50)
     Row(
-        Modifier.height(34.dp).clip(shape).background(palette.card)
+        Modifier.height(34.dp)
+            .clip(shape)
+            .background(palette.card)
             .border(BorderStroke(1.dp, palette.cardBorder), shape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "Idioma: Español" }
@@ -760,35 +1116,13 @@ private fun LanguageChip(onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun GlassSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val palette = LocalGlassPalette.current
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        modifier = modifier,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = Color.White,
-            checkedTrackColor = palette.accent,
-            checkedBorderColor = Color.Transparent,
-            uncheckedThumbColor = palette.muted,
-            uncheckedTrackColor = palette.track,
-            uncheckedBorderColor = palette.cardBorder,
-        ),
-    )
-}
-
-@Composable
-private fun SettingsNote(text: String, muted: Boolean = false) {
-    val palette = LocalGlassPalette.current
-    Text(text, Modifier.fillMaxWidth().padding(top = 4.dp),
-        color = if (muted) palette.faint else palette.accent, fontSize = 11.sp, lineHeight = 15.sp)
-}
-
 /* ------------------------------ Iconos propios ------------------------------ */
 
 @Composable
-private fun PaletteIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.current.strong) {
+private fun PaletteIcon(
+    modifier: Modifier = Modifier,
+    color: Color = LocalGlassPalette.current.strong,
+) {
     Canvas(modifier) {
         val stroke = 1.5.dp.toPx()
         drawCircle(color, size.minDimension * 0.38f, style = Stroke(stroke))
@@ -801,66 +1135,125 @@ private fun PaletteIcon(modifier: Modifier = Modifier, color: Color = LocalGlass
 }
 
 @Composable
-private fun LinkIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.current.strong) {
+private fun LinkIcon(
+    modifier: Modifier = Modifier,
+    color: Color = LocalGlassPalette.current.strong,
+) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
         val stroke = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round)
         rotate(degrees = -40f) {
-            drawRoundRect(color, Offset(w * 0.10f, h * 0.42f), Size(w * 0.34f, h * 0.17f),
-                CornerRadius(w * 0.085f), style = stroke)
-            drawRoundRect(color, Offset(w * 0.56f, h * 0.42f), Size(w * 0.34f, h * 0.17f),
-                CornerRadius(w * 0.085f), style = stroke)
+            drawRoundRect(
+                color,
+                Offset(w * 0.10f, h * 0.42f),
+                Size(w * 0.34f, h * 0.17f),
+                CornerRadius(w * 0.085f),
+                style = stroke,
+            )
+            drawRoundRect(
+                color,
+                Offset(w * 0.56f, h * 0.42f),
+                Size(w * 0.34f, h * 0.17f),
+                CornerRadius(w * 0.085f),
+                style = stroke,
+            )
         }
     }
 }
 
 @Composable
-private fun MonitorIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.current.strong) {
+private fun MonitorIcon(
+    modifier: Modifier = Modifier,
+    color: Color = LocalGlassPalette.current.strong,
+) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
         val stroke = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round)
-        drawRoundRect(color, Offset(w * 0.15f, h * 0.22f), Size(w * 0.70f, h * 0.48f),
-            CornerRadius(w * 0.08f), style = stroke)
-        drawLine(color, Offset(w * 0.50f, h * 0.70f), Offset(w * 0.50f, h * 0.82f), 1.5.dp.toPx(),
-            cap = StrokeCap.Round)
-        drawLine(color, Offset(w * 0.34f, h * 0.84f), Offset(w * 0.66f, h * 0.84f), 1.5.dp.toPx(),
-            cap = StrokeCap.Round)
+        drawRoundRect(
+            color,
+            Offset(w * 0.15f, h * 0.22f),
+            Size(w * 0.70f, h * 0.48f),
+            CornerRadius(w * 0.08f),
+            style = stroke,
+        )
+        drawLine(
+            color,
+            Offset(w * 0.50f, h * 0.70f),
+            Offset(w * 0.50f, h * 0.82f),
+            1.5.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color,
+            Offset(w * 0.34f, h * 0.84f),
+            Offset(w * 0.66f, h * 0.84f),
+            1.5.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
     }
 }
 
 @Composable
-private fun GlobeIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.current.strong) {
+private fun GlobeIcon(
+    modifier: Modifier = Modifier,
+    color: Color = LocalGlassPalette.current.strong,
+) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
         val stroke = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round)
         drawCircle(color, size.minDimension * 0.36f, style = stroke)
-        drawLine(color, Offset(w * 0.14f, h * 0.50f), Offset(w * 0.86f, h * 0.50f), 1.5.dp.toPx(),
-            cap = StrokeCap.Round)
-        drawOval(color, topLeft = Offset(w * 0.31f, h * 0.14f), size = Size(w * 0.38f, h * 0.72f), style = stroke)
+        drawLine(
+            color,
+            Offset(w * 0.14f, h * 0.50f),
+            Offset(w * 0.86f, h * 0.50f),
+            1.5.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+        drawOval(
+            color,
+            topLeft = Offset(w * 0.31f, h * 0.14f),
+            size = Size(w * 0.38f, h * 0.72f),
+            style = stroke,
+        )
     }
 }
 
 @Composable
-private fun RefreshIcon(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.current.strong) {
+private fun RefreshIcon(
+    modifier: Modifier = Modifier,
+    color: Color = LocalGlassPalette.current.strong,
+) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
         val stroke = 1.5.dp.toPx()
-        drawArc(color, startAngle = -60f, sweepAngle = 280f, useCenter = false,
-            style = Stroke(stroke, cap = StrokeCap.Round))
-        drawPath(Path().apply {
-            moveTo(w * 0.58f, h * 0.10f)
-            lineTo(w * 0.84f, h * 0.22f)
-            lineTo(w * 0.68f, h * 0.40f)
-        }, color, style = Stroke(stroke, cap = StrokeCap.Round))
+        drawArc(
+            color,
+            startAngle = -60f,
+            sweepAngle = 280f,
+            useCenter = false,
+            style = Stroke(stroke, cap = StrokeCap.Round),
+        )
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.58f, h * 0.10f)
+                lineTo(w * 0.84f, h * 0.22f)
+                lineTo(w * 0.68f, h * 0.40f)
+            },
+            color,
+            style = Stroke(stroke, cap = StrokeCap.Round),
+        )
     }
 }
 
 @Composable
-private fun ChevronGlyph(modifier: Modifier = Modifier, color: Color = LocalGlassPalette.current.faint) {
+private fun ChevronGlyph(
+    modifier: Modifier = Modifier,
+    color: Color = LocalGlassPalette.current.faint,
+) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
@@ -880,12 +1273,18 @@ private fun ChevronGlyph(modifier: Modifier = Modifier, color: Color = LocalGlas
 
 @Composable
 private fun LinkedAccount(title: String, connected: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        Modifier.fillMaxWidth().padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
-            Text(if (connected) "Conectado" else "Sin conexión", Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.labelSmall)
+            Text(
+                if (connected) "Conectado" else "Sin conexión",
+                Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelSmall,
+            )
         }
     }
 }
@@ -894,16 +1293,32 @@ private fun LinkedAccount(title: String, connected: Boolean) {
 private fun ProfileCard(access: PortalAccess) {
     val colors = MaterialTheme.colorScheme
     Surface(shape = RoundedCornerShape(20.dp), color = colors.surface, shadowElevation = 6.dp) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            val initials = access.student.fullName.trim().split(Regex("\\s+"))
-                .filter(String::isNotBlank).take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString("")
-            Box(Modifier.size(46.dp).background(BasadritoColors.profileAvatar, CircleShape), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            val initials =
+                access.student.fullName
+                    .trim()
+                    .split(Regex("\\s+"))
+                    .filter(String::isNotBlank)
+                    .take(2)
+                    .mapNotNull { it.firstOrNull()?.uppercase() }
+                    .joinToString("")
+            Box(
+                Modifier.size(46.dp).background(BasadritoColors.profileAvatar, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(initials, color = BasadritoColors.ink, fontWeight = FontWeight.Bold)
             }
             Column(Modifier.weight(1f)) {
                 Text(access.student.fullName, fontWeight = FontWeight.SemiBold)
-                Text(access.student.username, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    access.student.username,
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }

@@ -3,14 +3,26 @@ package org.basadrito.app.domain.courses
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
-data class CourseSummary(val id: Int, val name: String, val shortName: String,
-    val startsAtEpochSeconds: Long? = null, val endsAtEpochSeconds: Long? = null)
+data class CourseSummary(
+    val id: Int,
+    val name: String,
+    val shortName: String,
+    val startsAtEpochSeconds: Long? = null,
+    val endsAtEpochSeconds: Long? = null,
+)
 
-enum class CourseSource { REMOTE, CACHE }
+enum class CourseSource {
+    REMOTE,
+    CACHE,
+}
 
-enum class CourseCacheWarning { READ_FAILED, WRITE_FAILED }
+enum class CourseCacheWarning {
+    READ_FAILED,
+    WRITE_FAILED,
+}
 
-class CoursesStorageException : IllegalStateException("No se pudieron abrir los cursos guardados. Intenta nuevamente.")
+class CoursesStorageException :
+    IllegalStateException("No se pudieron abrir los cursos guardados. Intenta nuevamente.")
 
 data class CourseSnapshot(
     val courses: List<CourseSummary>,
@@ -40,4 +52,7 @@ data class CourseFeed(
     val failure: CourseFailure? = null,
 )
 
-enum class CourseFailure { STORAGE, REMOTE }
+enum class CourseFailure {
+    STORAGE,
+    REMOTE,
+}

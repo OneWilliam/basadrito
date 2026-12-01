@@ -1,19 +1,19 @@
 package org.basadrito.app
 
+import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import kotlinx.coroutines.CompletableDeferred
-import android.net.Uri
-import android.graphics.Color
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import kotlinx.coroutines.CompletableDeferred
 import org.basadrito.app.designsystem.BasadritoTheme
 import org.basadrito.app.feature.auth.AuthUiState
 import org.basadrito.app.feature.auth.LoginScreen
@@ -27,40 +27,66 @@ class MainActivity : ComponentActivity() {
         setContent {
             val dependencies = application as BasadritoApplication
             val selection = remember { arrayOfNulls<CompletableDeferred<Uri?>>(1) }
-            val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                selection[0]?.complete(uri)
-            }
-            val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+            val picker =
+                rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                    selection[0]?.complete(uri)
+                }
+            val notificationPermission =
+                rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
             val requestNotificationPermission = rememberUpdatedState {
-                if (android.os.Build.VERSION.SDK_INT >= 33) notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                if (android.os.Build.VERSION.SDK_INT >= 33)
+                    notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             }
-            val systemNotifications = remember { AndroidSystemNotifications(this, dependencies.diagnostics) { requestNotificationPermission.value() } }
-            App(dependencies.container, saveCourseFile = { account, course, name, mime, bytes ->
-                AndroidCourseFiles(this).save(account, course, name, mime, bytes)
-            }, openCourseFile = { account, course, file ->
-                AndroidCourseFiles(this).open(account, course, file)
-            }, discardCourseFile = { account, course, file ->
-                AndroidCourseFiles(this).discard(account, course, file)
-            }, selectAssignmentFile = {
-                check(selection[0] == null) { "Ya hay un selector abierto." }
-                val pending = CompletableDeferred<Uri?>()
-                selection[0] = pending
-                try {
-                    picker.launch(arrayOf("*/*"))
-                    pending.await()?.let { AndroidCourseFiles(this).readSelection(it) }
-                } finally { selection[0] = null }
-            }, systemNotifications = systemNotifications, onDarkChanged = { dark ->
-                val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
-                    else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-            }) { onConfirmed, onSignOut ->
-                IntranetEvaluationPanel(
-                    prepareBrowser = dependencies.evaluationSession::prepareBrowser,
-                    confirmAccess = dependencies.evaluationSession::confirmAccess,
-                    clearBrowser = dependencies.evaluationSession::clearBrowser,
-                    onConfirmed = onConfirmed,
-                    onSignOut = onSignOut,
-                )
+            val systemNotifications = remember {
+                AndroidSystemNotifications(this, dependencies.diagnostics) {
+                    requestNotificationPermission.value()
+                }
+            }
+            val consultantVoice = remember { AndroidConsultantVoice(this) }
+            androidx.compose.runtime.DisposableEffect(consultantVoice) {
+                onDispose { consultantVoice.liberar() }
+            }
+            androidx.compose.runtime.CompositionLocalProvider(
+                org.basadrito.app.feature.tools.LocalConsultantVoice provides consultantVoice
+            ) {
+                App(
+                    dependencies.container,
+                    saveCourseFile = { account, course, name, mime, bytes ->
+                        AndroidCourseFiles(this).save(account, course, name, mime, bytes)
+                    },
+                    openCourseFile = { account, course, file ->
+                        AndroidCourseFiles(this).open(account, course, file)
+                    },
+                    discardCourseFile = { account, course, file ->
+                        AndroidCourseFiles(this).discard(account, course, file)
+                    },
+                    selectAssignmentFile = {
+                        check(selection[0] == null) { "Ya hay un selector abierto." }
+                        val pending = CompletableDeferred<Uri?>()
+                        selection[0] = pending
+                        try {
+                            picker.launch(arrayOf("*/*"))
+                            pending.await()?.let { AndroidCourseFiles(this).readSelection(it) }
+                        } finally {
+                            selection[0] = null
+                        }
+                    },
+                    systemNotifications = systemNotifications,
+                    onDarkChanged = { dark ->
+                        val style =
+                            if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
+                            else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                    },
+                ) { onConfirmed, onSignOut ->
+                    IntranetEvaluationPanel(
+                        prepareBrowser = dependencies.evaluationSession::prepareBrowser,
+                        confirmAccess = dependencies.evaluationSession::confirmAccess,
+                        clearBrowser = dependencies.evaluationSession::clearBrowser,
+                        onConfirmed = onConfirmed,
+                        onSignOut = onSignOut,
+                    )
+                }
             }
         }
     }

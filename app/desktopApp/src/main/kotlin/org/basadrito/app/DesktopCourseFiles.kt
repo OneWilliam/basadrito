@@ -43,8 +43,15 @@ internal class DesktopCourseFiles(private val root: File) : AccountFileCleanup {
             val temp = Files.createTempFile(journalRoot.toPath(), "pending-", ".tmp")
             try {
                 Files.writeString(temp, account.universityCode.value)
-                Files.move(temp, marker(account.id).toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            } finally { Files.deleteIfExists(temp) }
+                Files.move(
+                    temp,
+                    marker(account.id).toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } finally {
+                Files.deleteIfExists(temp)
+            }
             Unit
         }
     }
@@ -52,29 +59,45 @@ internal class DesktopCourseFiles(private val root: File) : AccountFileCleanup {
     override suspend fun pending(): List<PendingAccountDeletion> = lock.withLock {
         withContext(Dispatchers.IO) {
             if (!journalRoot.exists()) return@withContext emptyList()
-            checkNotNull(journalRoot.listFiles()).filter { it.isFile && it.name.endsWith(".delete") }.map {
-                val id = AccountId(it.name.removeSuffix(".delete"))
-                marker(id)
-                PendingAccountDeletion(AccountIdentity(id, UniversityCode(it.readText())))
-            }
+            checkNotNull(journalRoot.listFiles())
+                .filter { it.isFile && it.name.endsWith(".delete") }
+                .map {
+                    val id = AccountId(it.name.removeSuffix(".delete"))
+                    marker(id)
+                    PendingAccountDeletion(AccountIdentity(id, UniversityCode(it.readText())))
+                }
         }
     }
 
     override suspend fun clearPending(accountId: AccountId) = lock.withLock {
-        withContext(Dispatchers.IO) { Files.deleteIfExists(marker(accountId).toPath()); Unit }
+        withContext(Dispatchers.IO) {
+            Files.deleteIfExists(marker(accountId).toPath())
+            Unit
+        }
     }
 
     override suspend fun delete(accountId: AccountId) = lock.withLock {
         withContext(Dispatchers.IO) {
             val directory = accountDirectory(accountId.value)
-            check(!directory.exists() || directory.deleteRecursively()) { "No se pudieron borrar los archivos de la cuenta." }
+            check(!directory.exists() || directory.deleteRecursively()) {
+                "No se pudieron borrar los archivos de la cuenta."
+            }
         }
     }
 
-    suspend fun save(account: String, course: Int, name: String, mime: String, source: DownloadSource): DownloadedCourseFile = lock.withLock {
+    suspend fun save(
+        account: String,
+        course: Int,
+        name: String,
+        mime: String,
+        source: DownloadSource,
+    ): DownloadedCourseFile = lock.withLock {
         require(course > 0)
         val directory = File(accountDirectory(account), course.toString())
-        val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_").trim('.', '_').takeLast(100).ifBlank { "archivo" }
+        val safeName =
+            name.replace(Regex("[^A-Za-z0-9._-]"), "_").trim('.', '_').takeLast(100).ifBlank {
+                "archivo"
+            }
         var promoted: File? = null
         try {
             withContext(Dispatchers.IO) {
@@ -83,17 +106,25 @@ internal class DesktopCourseFiles(private val root: File) : AccountFileCleanup {
                 try {
                     var size = 0L
                     temp.outputStream().use { output ->
-                        source { chunk -> output.write(chunk); size += chunk.size }.getOrThrow()
+                        source { chunk ->
+                            output.write(chunk)
+                            size += chunk.size
+                        }
+                            .getOrThrow()
                     }
                     require(size > 0) { "El archivo descargado está vacío." }
                     val target = File(directory, "${UUID.randomUUID()}-$safeName")
                     Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
                     promoted = target
                     DownloadedCourseFile(target.name, name.take(200).ifBlank { safeName }, mime)
-                } finally { Files.deleteIfExists(temp.toPath()) }
+                } finally {
+                    Files.deleteIfExists(temp.toPath())
+                }
             }
         } catch (error: Exception) {
-            withContext(NonCancellable + Dispatchers.IO) { promoted?.let { Files.deleteIfExists(it.toPath()) } }
+            withContext(NonCancellable + Dispatchers.IO) {
+                promoted?.let { Files.deleteIfExists(it.toPath()) }
+            }
             throw error
         }
     }
@@ -103,25 +134,42 @@ internal class DesktopCourseFiles(private val root: File) : AccountFileCleanup {
         return File(File(accountDirectory(account), course.toString()), file.id)
     }
 
-    suspend fun open(account: String, course: Int, file: DownloadedCourseFile) = withContext(Dispatchers.IO) {
-        val target = target(account, course, file)
-        check(target.isFile && Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN))
-        Desktop.getDesktop().open(target)
-    }
+    suspend fun open(account: String, course: Int, file: DownloadedCourseFile) =
+        withContext(Dispatchers.IO) {
+            val target = target(account, course, file)
+            check(
+                target.isFile &&
+                    Desktop.isDesktopSupported() &&
+                    Desktop.getDesktop().isSupported(Desktop.Action.OPEN)
+            )
+            Desktop.getDesktop().open(target)
+        }
 
     suspend fun discard(account: String, course: Int, file: DownloadedCourseFile) = lock.withLock {
-        withContext(Dispatchers.IO) { Files.deleteIfExists(target(account, course, file).toPath()); Unit }
+        withContext(Dispatchers.IO) {
+            Files.deleteIfExists(target(account, course, file).toPath())
+            Unit
+        }
     }
 
     suspend fun selectAssignment(): AssignmentUploadFile? {
-        val selected = withContext(Dispatchers.Swing) {
-            val chooser = JFileChooser()
-            if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
-        } ?: return null
+        val selected =
+            withContext(Dispatchers.Swing) {
+                val chooser = JFileChooser()
+                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION)
+                    chooser.selectedFile
+                else null
+            } ?: return null
         return withContext(Dispatchers.IO) {
             val bytes = selected.inputStream().use { it.readNBytes(20 * 1024 * 1024 + 1) }
-            require(bytes.isNotEmpty() && bytes.size <= 20 * 1024 * 1024) { "El archivo está vacío o supera 20 MB." }
-            AssignmentUploadFile(selected.name.take(200), Files.probeContentType(selected.toPath()) ?: "application/octet-stream", bytes)
+            require(bytes.isNotEmpty() && bytes.size <= 20 * 1024 * 1024) {
+                "El archivo está vacío o supera 20 MB."
+            }
+            AssignmentUploadFile(
+                selected.name.take(200),
+                Files.probeContentType(selected.toPath()) ?: "application/octet-stream",
+                bytes,
+            )
         }
     }
 }

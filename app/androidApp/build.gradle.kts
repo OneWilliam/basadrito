@@ -3,6 +3,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
+    // HotSwan retirado: su ASM no lee bytecode de Java 25 (major 69) y el
+    // target JVM de :app:shared queda instrumentado, rompiendo "run" en escritorio.
 }
 
 kotlin {
@@ -10,6 +12,7 @@ kotlin {
         jvmTarget = JvmTarget.JVM_11
     }
 }
+
 dependencies {
     implementation(libs.log4k)
     implementation(project(":app:shared"))
@@ -53,7 +56,7 @@ android {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
         }
     }

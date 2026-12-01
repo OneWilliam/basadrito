@@ -10,13 +10,16 @@ interface SessionStore {
 
     /** Check the guard inside the same critical section as the atomic write/clear. */
     suspend fun save(session: SavedSession, isCurrent: () -> Boolean): Boolean
+
     fun clear(isCurrent: () -> Boolean = { true })
 }
 
 /** Platforms without a protected store continue to authenticate in memory. */
 object NoSessionStore : SessionStore {
     override suspend fun load(): SavedSession? = null
+
     override suspend fun save(session: SavedSession, isCurrent: () -> Boolean) = false
+
     override fun clear(isCurrent: () -> Boolean) = Unit
 }
 

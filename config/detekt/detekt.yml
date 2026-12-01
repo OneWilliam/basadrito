@@ -1,0 +1,31 @@
+# Detekt 2.0 (alpha) para Basadrito.
+#
+# En build.gradle.kts está activo `buildUponDefaultConfig`: este archivo solo
+# ajusta lo que duplica a otro tooling o choca con convenciones ya establecidas.
+#
+# El formato NO se revisa aquí: Spotless + ktfmt ya lo imponen (4 espacios, 100
+# columnas). Detekt 2.0 no incluye el ruleset `formatting` (ktlint) en el CLI;
+# para activarlo habría que añadir `dev.detekt:detekt-rules-ktlint-wrapper` como
+# `detektPlugin`, cosa que no se hace para no duplicar a ktfmt.
+
+naming:
+  FunctionNaming:
+    # Compose exige PascalCase en los composables y el proyecto usa verbos HTTP
+    # en mayúsculas (POST) como helpers privados; ambos son convención, no error.
+    functionPattern: '[a-zA-Z][a-zA-Z0-9]*'
+
+style:
+  MaxLineLength:
+    # ktfmt ya corta a 100 columnas; repetir la regla solo genera ruido.
+    active: false
+  MagicNumber:
+    # Fechas, porcentajes, tamaños en dp y colores de Compose son legítimos y
+    # están por todo el código; la regla solo aporta ruido.
+    active: false
+  StringShouldBeRawString:
+    # Exigiría reescribir las regex y plantillas ya formateadas por ktfmt.
+    active: false
+  WildcardImport:
+    # ktfmt ordena los imports pero no los expande; los comodines son
+    # deliberados en tests y en los entry points de iOS.
+    active: false

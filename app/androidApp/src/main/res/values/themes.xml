@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema propio: el manifest usaba Theme.Material.Light, así que el arranque
+         pintaba blanco antes de que Compose dibujara el fondo oscuro. -->
+    <style name="Theme.Basadrito" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/basadrito_background</item>
+        <item name="android:statusBarColor">@color/basadrito_background</item>
+        <item name="android:navigationBarColor">@color/basadrito_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

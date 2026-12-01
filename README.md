@@ -12,6 +12,7 @@ Aplicación para consultar y organizar la vida académica de estudiantes de la U
 - [Estrategia de datos y DB](#estrategia-de-datos-y-db)
 - [Tecnologías y herramientas](#tecnologías-y-herramientas)
 - [Comenzar](#comenzar)
+- [Formato del código](#formato-del-código)
 - [Pruebas y contribuciones](#pruebas-y-contribuciones)
 - [Documentación](#documentación)
 
@@ -115,6 +116,7 @@ Consulta [datos y persistencia](docs/diseno/datos-y-persistencia.md) para esquem
 | Coroutines y Flow | Operaciones asíncronas y estado observable | Coroutines utilizadas; observación de caché prevista. |
 | Gradle Wrapper y catálogo de versiones | Compilación y dependencias reproducibles | Configurados. |
 | kotlin.test, coroutines-test y Ktor MockEngine | Pruebas de reglas, coordinación y protocolo controlado | Pruebas JVM disponibles. |
+| Spotless + ktfmt | Formato único de `.kt` y `.kts`, incluidos los scripts Gradle | Configurado; `check` incluye `spotlessCheck`. |
 | Integration probe + dotenv | Comprobar los proveedores desde consola | Disponible. |
 | DevTools / Network | Analizar formularios, solicitudes y redirecciones | Herramienta de investigación. |
 | ADB y emulador/dispositivo | Instalar y observar Android | Necesarios al ejecutar la app. |
@@ -154,9 +156,22 @@ Copia `.env.example` a `.env` en la raíz y completa tus credenciales localmente
 
 El probe informa acceso a Moodle/Intranet, comprobación del perfil y resultado de cursos. Su salida distingue fallos de integración aunque Gradle termine correctamente. `classes` solo compila; `run` ejecuta. Los archivos `.env` y `local.properties` permanecen fuera de Git.
 
+## Formato del código
+
+El repositorio usa **Spotless** con **ktfmt** (estilo `kotlinlang`) como único formateador. Cubre todos los archivos `.kt` de `src/` en cada módulo y todos los `*.gradle.kts`, incluidos los `build.gradle.kts` de los módulos y los scripts de la raíz.
+
+La configuración vive una sola vez en el `build.gradle.kts` de la raíz y se replica en los subproyectos, así que un módulo nuevo queda cubierto sin configuración extra. Se eligió `kotlinlangStyle` porque el repositorio ya usa 4 espacios y 100 columnas y `gradle.properties` declara `kotlin.code.style=official`; el estilo de Google (2 espacios) no correspondía.
+
+```powershell
+.\gradlew.bat spotlessApply   # reescribe los archivos
+.\gradlew.bat spotlessCheck   # solo verifica, sin escribir
+```
+
+`spotlessCheck` forma parte de `check`, de modo que `.\gradlew.bat check` falla si el código no está formateado. Antes de abrir un cambio, ejecuta `spotlessApply` y revisa que el diff solo contenga formato. Se excluyen `build/`, `.gradle/`, `**/build/**` y los archivos `*.generated.kt`.
+
 ## Pruebas y contribuciones
 
-Para contribuir, entrega una funcionalidad o corrección revisable: describe su comportamiento, añade pruebas de sus reglas y errores, y actualiza el documento afectado. Mantén los contratos independientes de formatos externos y evita imports de implementaciones de `data` en las pantallas y ViewModels compartidos.
+Para contribuir, entrega una funcionalidad o corrección revisable: describe su comportamiento, añade pruebas de sus reglas y errores, y actualiza el documento afectado. Mantén los contratos independientes de formatos externos y evita imports de implementaciones de `data` en las pantallas y ViewModels compartidos. Antes de entregar, ejecuta `spotlessApply` para que el cambio llegue ya formateado.
 
 La [estrategia de calidad](docs/desarrollo/calidad.md) distingue pruebas de dominio, repositorio, parser, DB, ViewModel y UI. La comprobación manual complementa las pruebas automáticas; no las sustituye. Las fixtures y registros deben estar anonimizados y sin tokens, cookies o contraseñas.
 

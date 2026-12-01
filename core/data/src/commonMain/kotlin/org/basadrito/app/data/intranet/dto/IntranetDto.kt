@@ -3,18 +3,13 @@ package org.basadrito.app.data.intranet.dto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-
-
-
 @Serializable
 data class ScheduleEventDto(
     val title: String = "",
     val description: String = "",
-
     val start: String = "",
     val end: String = "",
 )
-
 
 @Serializable
 data class AttendanceDto(
@@ -26,14 +21,12 @@ data class AttendanceDto(
     val absencesPercentage: Double? = null,
 )
 
-
 @Serializable
 data class ProgressDto(
     val courseName: String = "",
     val courseCode: String = "",
     val course: String = "",
     val credits: String = "",
-
     @SerialName("try") val attempt: String = "",
     val grade: String = "",
     val term: String = "",

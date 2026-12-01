@@ -32,11 +32,19 @@ plugins {
 }
 
 include(":app:androidApp")
+
 include(":app:desktopApp")
+
 include(":app:shared")
+
 include(":app:webApp")
+
 include(":core:domain")
+
 include(":core:data")
+
 include(":core:database")
+
 include(":server")
+
 include(":tools:integration-probe")
