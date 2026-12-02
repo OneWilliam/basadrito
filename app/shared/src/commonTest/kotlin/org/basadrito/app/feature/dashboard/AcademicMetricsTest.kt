@@ -73,12 +73,14 @@ class AcademicMetricsTest {
                 course("Química", "5", null),
             )
         val rows = unitPerformance(grades)
-        assertEquals(3, rows.size)
+        // Solo entran cursos con al menos una nota: "Química" no tiene ninguna
+        // unidad calificada, así que no es un hueco en la gráfica.
+        assertEquals(2, rows.size)
         assertEquals(12.5, rows[0].u1)
         assertEquals(17.0, rows[0].u2)
         assertEquals(8.0, rows[1].u1)
         assertNull(rows[1].u2)
-        assertNull(rows[2].u1)
+        assertTrue(rows.none { it.course.contains("Química", ignoreCase = true) })
     }
 
     @Test
