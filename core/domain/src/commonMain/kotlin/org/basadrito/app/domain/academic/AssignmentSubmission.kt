@@ -9,12 +9,22 @@ data class AssignmentUploadPolicy(
 
 data class AssignmentUploadFile(val name: String, val mimeType: String, val bytes: ByteArray)
 
-/** Archivo ya guardado en Moodle; el tamaño es 0 cuando el proveedor no lo informa. */
-data class AssignmentSubmissionFile(val name: String, val mimeType: String, val sizeBytes: Long = 0)
+/**
+ * Archivo ya guardado en Moodle. [url] es la dirección tokenizada que publica el proveedor para
+ * abrirlo; vacía cuando no la informa, en cuyo caso la app no ofrece descargarlo. El tamaño es 0
+ * cuando el proveedor no lo informa.
+ */
+data class AssignmentSubmissionFile(
+    val name: String,
+    val mimeType: String,
+    val sizeBytes: Long = 0,
+    val url: String = "",
+)
 
 /**
  * Estado real de la entrega consultado al proveedor, junto con el enunciado publicado. [canSubmit]
- * solo es true cuando existe un borrador con archivos y Moodle permite confirmarlo.
+ * solo es true cuando existe un borrador con archivos y Moodle permite confirmarlo. [canEdit] y
+ * [canReplaceFile] reproducen lo que Moodle autoriza: nunca se habilitan acciones por suposición.
  */
 data class AssignmentSubmissionDetail(
     val description: String,
@@ -26,6 +36,10 @@ data class AssignmentSubmissionDetail(
     val policy: AssignmentUploadPolicy,
     val canSubmit: Boolean,
     val submitExplanation: String?,
+    /** true solo cuando Moodle informa que la entrega aún se puede editar. */
+    val canEdit: Boolean = false,
+    /** true cuando Moodle permite reemplazar los archivos guardados desde la app. */
+    val canReplaceFile: Boolean = false,
 )
 
 interface AssignmentSubmissionRepository {
@@ -49,6 +63,26 @@ interface AssignmentSubmissionRepository {
         assignmentId: Int,
         file: AssignmentUploadFile,
     ): Result<Unit>
+
+    /**
+     * Reemplaza los archivos de una entrega existente que Moodle aún permite editar (borrador o
+     * reabierta). El conjunto anterior de archivos se sustituye; no se agrega.
+     */
+    suspend fun replaceDraftFile(
+        accountId: String,
+        courseId: Int,
+        assignmentId: Int,
+        file: AssignmentUploadFile,
+    ): Result<Unit> = Result.failure(UnsupportedOperationException())
+
+    /** Descarga un archivo ya guardado en la entrega; la ubicación se resuelve en Moodle. */
+    suspend fun streamSubmissionFile(
+        accountId: String,
+        courseId: Int,
+        assignmentId: Int,
+        file: AssignmentSubmissionFile,
+        write: DownloadConsumer,
+    ): Result<Unit> = Result.failure(UnsupportedOperationException())
 
     /** Confirms the saved draft for grading; this is irreversible from the app. */
     suspend fun submit(

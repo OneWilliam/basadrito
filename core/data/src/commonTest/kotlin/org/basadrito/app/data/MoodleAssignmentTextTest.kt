@@ -92,5 +92,11 @@ class MoodleAssignmentTextTest {
                     ),
             )
         assertEquals(listOf("entrega.docx"), submission.submissionFiles.map { it.filename })
+        // La dirección publicada es la que permite abrir el archivo ya entregado.
+        assertEquals("https://aula/3", submission.submissionFiles.single().fileUrl)
+        assertEquals(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            submission.submissionFiles.single().mimeType,
+        )
     }
 }

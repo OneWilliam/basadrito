@@ -131,12 +131,27 @@ class DashboardViewModel(
     suspend fun submitAssignment(accountId: String, courseId: Int, assignmentId: Int) =
         submissions.submit(accountId, courseId, assignmentId, acceptedStatement = true)
 
+    suspend fun replaceAssignmentDraft(
+        accountId: String,
+        courseId: Int,
+        assignmentId: Int,
+        file: AssignmentUploadFile,
+    ) = submissions.replaceDraftFile(accountId, courseId, assignmentId, file)
+
     suspend fun streamTaskAttachment(
         courseId: Int,
         assignmentId: Int,
         attachment: TaskAttachment,
         write: DownloadConsumer,
     ) = academic.streamTaskAttachment(courseId, assignmentId, attachment, write)
+
+    suspend fun streamSubmissionFile(
+        accountId: String,
+        courseId: Int,
+        assignmentId: Int,
+        file: AssignmentSubmissionFile,
+        write: DownloadConsumer,
+    ) = submissions.streamSubmissionFile(accountId, courseId, assignmentId, file, write)
 
     private val own = MutableStateFlow(emptyList<PersonalItem>())
     val personalItems = own.asStateFlow()

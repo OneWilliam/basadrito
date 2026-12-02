@@ -26,8 +26,12 @@ internal class CourseFilesController(
     var savedFiles by mutableStateOf(emptyList<DownloadedCourseFile>())
         private set
 
-    var downloading by mutableStateOf(false)
+    /** Nombre del archivo en curso; null cuando no hay ninguna descarga activa. */
+    var downloadingName by mutableStateOf<String?>(null)
         private set
+
+    val downloading
+        get() = downloadingName != null
 
     val canDownload
         get() = save != null && !downloading
@@ -79,7 +83,7 @@ internal class CourseFilesController(
     fun download(name: String, mime: String, request: DownloadSource) {
         val saver = save ?: return
         if (downloading) return
-        downloading = true
+        downloadingName = name
         scope.launch {
             try {
                 val file =
@@ -108,7 +112,7 @@ internal class CourseFilesController(
                     ),
                 )
             } finally {
-                downloading = false
+                downloadingName = null
             }
         }
     }

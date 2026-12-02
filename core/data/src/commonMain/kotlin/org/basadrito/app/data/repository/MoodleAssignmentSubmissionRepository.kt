@@ -10,6 +10,7 @@ import org.basadrito.app.domain.academic.AssignmentSubmissionFile
 import org.basadrito.app.domain.academic.AssignmentSubmissionRepository
 import org.basadrito.app.domain.academic.AssignmentUploadFile
 import org.basadrito.app.domain.academic.AssignmentUploadPolicy
+import org.basadrito.app.domain.academic.DownloadConsumer
 import org.basadrito.app.domain.academic.SubmissionState
 import org.basadrito.app.domain.academic.TaskAttachment
 import org.basadrito.app.domain.academic.submissionStateOf
@@ -18,6 +19,14 @@ import org.basadrito.app.domain.auth.AccessMode
 /** Checks for existing and group submissions before saving; concurrent changes remain possible. */
 class MoodleAssignmentSubmissionRepository(private val session: AcademicSession) :
     AssignmentSubmissionRepository {
+
+    private companion object {
+        /** Mismo límite que la selección de archivos de la app. */
+        const val MAX_UPLOAD_BYTES = 20L * 1024 * 1024
+
+        /** Estados en los que Moodle conserva el guardado como borrador editable. */
+        val REPLACEABLE_STATUSES = setOf("draft", "reopened")
+    }
 
     private class Resolved(
         val connection: AcademicSession.Connection,
@@ -51,9 +60,13 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
 
     /**
      * Configuración de la entrega y motivo explícito cuando Moodle no permite prepararla desde la
-     * app.
+     * app. [replaceExisting] evalúa reemplazar los archivos ya guardados en un borrador reabierto;
+     * fuera de ese caso, una entrega existente se conserva y se deriva a Moodle.
      */
-    private fun Assignment.policy(attempt: LastAttempt?): AssignmentUploadPolicy {
+    private fun Assignment.uploadPolicy(
+        attempt: LastAttempt?,
+        replaceExisting: Boolean = false,
+    ): AssignmentUploadPolicy {
         val fileConfig =
             configs?.filter { it.subtype == "assignsubmission" && it.plugin == "file" }.orEmpty()
         val fileEnabled = fileConfig.any { it.name == "enabled" && it.value == "1" }
@@ -64,18 +77,40 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
                 ?.toLongOrNull()
                 ?.takeIf { it > 0 }
         val explanation =
-            when {
-                teamSubmission != 0 ->
-                    "Las entregas grupales o sin configuración confirmada aún no están disponibles."
-                submissionDrafts != 1 ->
-                    "Esta tarea no permite confirmar que el guardado quede como borrador."
-                !fileEnabled -> "No se pudo confirmar que la tarea acepte archivos."
-                attempt?.canEdit != true -> "Moodle no permite editar esta entrega."
-                attempt.submission != null && attempt.submission.status != "new" ->
-                    "Para proteger el contenido existente, esta entrega debe editarse en Moodle."
-                else -> null
-            }
+            uploadRestriction(fileEnabled) ?: editRestriction(attempt, replaceExisting)
         return AssignmentUploadPolicy(explanation == null, explanation, maxBytes)
+    }
+
+    /** Restricciones de la tarea que impiden cualquier carga de archivos desde la app. */
+    private fun Assignment.uploadRestriction(fileEnabled: Boolean): String? =
+        when {
+            teamSubmission != 0 ->
+                "Las entregas grupales o sin configuración confirmada aún no están disponibles."
+            submissionDrafts != 1 ->
+                "Esta tarea no permite confirmar que el guardado quede como borrador."
+            !fileEnabled -> "No se pudo confirmar que la tarea acepte archivos."
+            else -> null
+        }
+
+    /**
+     * Restricciones del estado actual de la entrega: solo se edita cuando Moodle informa canedit y
+     * el estado admite conservar el guardado como borrador.
+     */
+    private fun Assignment.editRestriction(
+        attempt: LastAttempt?,
+        replaceExisting: Boolean,
+    ): String? {
+        val submission = attempt?.submission
+        return when {
+            attempt?.canEdit != true -> "Moodle no permite editar esta entrega."
+            replaceExisting && submission == null ->
+                "La entrega no tiene archivos guardados que reemplazar."
+            replaceExisting && submission?.status.orEmpty() !in REPLACEABLE_STATUSES ->
+                "Moodle no permite reemplazar los archivos de una entrega en este estado."
+            !replaceExisting && submission != null && submission.status != "new" ->
+                "Para proteger el contenido existente, esta entrega debe editarse en Moodle."
+            else -> null
+        }
     }
 
     override suspend fun inspect(
@@ -84,7 +119,7 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
         assignmentId: Int,
     ): Result<AssignmentUploadPolicy> = apiCall {
         val resolved = resolve(accountId, courseId, assignmentId)
-        resolved.assignment.policy(resolved.attempt)
+        resolved.assignment.uploadPolicy(resolved.attempt)
     }
 
     override suspend fun detail(
@@ -97,7 +132,12 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
         val submission = attempt?.submission
         val files =
             submission?.submissionFiles.orEmpty().map {
-                AssignmentSubmissionFile(it.filename, it.mimeType, it.fileSize.coerceAtLeast(0))
+                AssignmentSubmissionFile(
+                    it.filename,
+                    it.mimeType,
+                    it.fileSize.coerceAtLeast(0),
+                    it.fileUrl,
+                )
             }
         val state = submissionStateOf(submission?.status)
         val draft = submission?.status == "draft"
@@ -121,9 +161,12 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
             files = files,
             graded = attempt?.graded == true,
             grade = attempt?.feedback?.gradeForDisplay?.takeIf { it.isNotBlank() },
-            policy = resolved.assignment.policy(attempt),
+            policy = resolved.assignment.uploadPolicy(attempt),
             canSubmit = canSubmit,
             submitExplanation = submitExplanation,
+            canEdit = attempt?.canEdit == true,
+            canReplaceFile =
+                resolved.assignment.uploadPolicy(attempt, replaceExisting = true).canStartFileDraft,
         )
     }
 
@@ -138,7 +181,9 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
             initial.explanation ?: "No se puede preparar esta entrega."
         }
         require(
-            file.name.isNotBlank() && file.bytes.isNotEmpty() && file.bytes.size <= 20 * 1024 * 1024
+            file.name.isNotBlank() &&
+                file.bytes.isNotEmpty() &&
+                file.bytes.size.toLong() <= MAX_UPLOAD_BYTES
         )
         val maxBytes = initial.maxBytes
         require(maxBytes == null || file.bytes.size.toLong() <= maxBytes) {
@@ -170,6 +215,95 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
         require(status == "draft") {
             "No se pudo confirmar el estado del borrador. Consulta Moodle antes de reintentar."
         }
+    }
+
+    override suspend fun replaceDraftFile(
+        accountId: String,
+        courseId: Int,
+        assignmentId: Int,
+        file: AssignmentUploadFile,
+    ): Result<Unit> = apiCall {
+        val resolved = resolve(accountId, courseId, assignmentId)
+        val attempt =
+            requireNotNull(resolved.attempt) { "No hay un borrador guardado que reemplazar." }
+        require(attempt.canEdit == true) { "Moodle no permite editar esta entrega." }
+        require(attempt.submission?.status.orEmpty() in REPLACEABLE_STATUSES) {
+            "Moodle no permite reemplazar los archivos de una entrega en este estado."
+        }
+        val policy = resolved.assignment.uploadPolicy(attempt, replaceExisting = true)
+        require(policy.canStartFileDraft) {
+            policy.explanation ?: "No se puede reemplazar el archivo desde la app."
+        }
+        require(
+            file.name.isNotBlank() &&
+                file.bytes.isNotEmpty() &&
+                file.bytes.size.toLong() <= MAX_UPLOAD_BYTES
+        )
+        val maxBytes = policy.maxBytes
+        require(maxBytes == null || file.bytes.size.toLong() <= maxBytes) {
+            "El archivo supera el tamaño permitido."
+        }
+        val connection = resolved.connection
+        val token = resolved.token
+        val draft =
+            connection.clients.moodle.uploadDraftFile(token, file.name, file.bytes).getOrThrow()
+        session.requireCurrent(connection)
+        // Moodle puede cambiar el estado mientras se sube: se vuelve a leer antes de sobrescribir.
+        val current = resolve(accountId, courseId, assignmentId)
+        session.requireCurrent(connection)
+        val currentPolicy = current.assignment.uploadPolicy(current.attempt, replaceExisting = true)
+        require(currentPolicy.canStartFileDraft) {
+            "La entrega cambió mientras se preparaba; revisa Moodle antes de reintentar."
+        }
+        require(currentPolicy.maxBytes?.let { file.bytes.size.toLong() <= it } != false) {
+            "El límite de tamaño de la tarea cambió."
+        }
+        connection.clients.moodle.saveFileSubmission(token, assignmentId, draft).getOrThrow()
+        session.requireCurrent(connection)
+        val status =
+            connection.clients.moodle
+                .getSubmissionStatus(token, assignmentId)
+                .getOrThrow()
+                .lastAttempt
+                ?.submission
+                ?.status
+        require(status.orEmpty() in REPLACEABLE_STATUSES) {
+            "No se pudo confirmar el estado del borrador. Consulta Moodle antes de reintentar."
+        }
+    }
+
+    override suspend fun streamSubmissionFile(
+        accountId: String,
+        courseId: Int,
+        assignmentId: Int,
+        file: AssignmentSubmissionFile,
+        write: DownloadConsumer,
+    ): Result<Unit> = apiCall {
+        val resolved = resolve(accountId, courseId, assignmentId)
+        require(file.name.isNotBlank() && file.url.isNotBlank()) {
+            "Moodle no publica la dirección de este archivo."
+        }
+        val candidates =
+            resolved.attempt?.submission?.submissionFiles.orEmpty().filter {
+                it.filename == file.name && it.fileUrl.isNotBlank()
+            }
+        // La dirección debe pertenecer a esta entrega; si Moodle la regeneró, se acepta la única
+        // que coincida en nombre y tamaño.
+        val match =
+            candidates.singleOrNull { it.fileUrl == file.url }
+                ?: candidates.singleOrNull { file.sizeBytes <= 0 || it.fileSize == file.sizeBytes }
+                ?: error("No se pudo identificar un archivo único de tu entrega.")
+        session.requireCurrent(resolved.connection)
+        var size = 0L
+        resolved.connection.clients.moodle
+            .streamFile(resolved.token, match.fileUrl) { chunk ->
+                session.requireCurrent(resolved.connection)
+                size += chunk.size
+                write(chunk)
+            }
+            .getOrThrow()
+        session.requireCurrent(resolved.connection)
+        require(size > 0) { "El archivo descargado está vacío." }
     }
 
     override suspend fun submit(

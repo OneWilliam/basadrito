@@ -46,14 +46,17 @@ internal fun TaskDetailDesktop(
     ui: TaskDetailUiState,
     canSelectFile: Boolean,
     canDownload: Boolean,
+    downloadingFile: String?,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onSelectFile: () -> Unit,
     onSaveDraft: () -> Unit,
+    onReplaceFile: () -> Unit,
     onRequestSubmit: () -> Unit,
     onDismissConfirm: () -> Unit,
     onConfirmSubmit: () -> Unit,
     onDownloadAttachment: (TaskAttachment) -> Unit,
+    onDownloadSubmissionFile: (AssignmentSubmissionFile) -> Unit,
 ) {
     val palette = LocalGlassPalette.current
     val scroll = rememberScrollState()
@@ -162,10 +165,14 @@ internal fun TaskDetailDesktop(
                             detail,
                             status,
                             canSelectFile,
+                            canDownload,
+                            downloadingFile,
                             onRetry,
                             onSelectFile,
                             onSaveDraft,
+                            onReplaceFile,
                             onRequestSubmit,
+                            onDownloadSubmissionFile,
                         )
                     }
                 }
@@ -301,15 +308,39 @@ private fun TaskAttachmentRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        DownloadAttachmentAction(attachment.name, canDownload, onDownload)
+        DownloadFileAction(attachment.name, canDownload, false, onDownload)
     }
 }
 
 @Composable
-private fun DownloadAttachmentAction(name: String, canDownload: Boolean, onDownload: () -> Unit) {
+private fun DownloadFileAction(
+    name: String,
+    canDownload: Boolean,
+    downloading: Boolean,
+    onDownload: () -> Unit,
+) {
     val palette = LocalGlassPalette.current
     val label = "Descargar $name"
-    if (canDownload) {
+    if (downloading) {
+        Row(
+            Modifier.semantics { contentDescription = "$label, descargando" }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularProgressIndicator(
+                Modifier.size(12.dp),
+                color = palette.accent,
+                strokeWidth = 2.dp,
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                "Descargando…",
+                color = palette.accent,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    } else if (canDownload) {
         Row(
             Modifier.clip(RoundedCornerShape(50))
                 .clickable(role = Role.Button, onClickLabel = label, onClick = onDownload)
@@ -345,10 +376,14 @@ private fun SubmissionCard(
     detail: AssignmentSubmissionDetail?,
     status: TaskStatus,
     canSelectFile: Boolean,
+    canDownload: Boolean,
+    downloadingFile: String?,
     onRetry: () -> Unit,
     onSelectFile: () -> Unit,
     onSaveDraft: () -> Unit,
+    onReplaceFile: () -> Unit,
     onRequestSubmit: () -> Unit,
+    onDownloadFile: (AssignmentSubmissionFile) -> Unit,
 ) {
     val palette = LocalGlassPalette.current
     DesktopCard(Modifier.fillMaxWidth()) {
@@ -370,9 +405,13 @@ private fun SubmissionCard(
                     ui,
                     detail,
                     canSelectFile,
+                    canDownload,
+                    downloadingFile,
                     onSelectFile,
                     onSaveDraft,
+                    onReplaceFile,
                     onRequestSubmit,
+                    onDownloadFile,
                 )
         }
         if (ui.actionError != null) {
@@ -397,30 +436,88 @@ private fun SubmissionCard(
     }
 }
 
+/**
+ * Cuerpo de "Tu entrega". Los archivos guardados siempre se pueden abrir o descargar; las acciones
+ * de envío dependen del estado real de Moodle: pendiente permite preparar el borrador, borrador
+ * permite confirmarlo y, solo si Moodle lo autoriza, reemplazar el archivo; reabierta permite
+ * editar; enviada o calificada solo se consulta.
+ */
 @Composable
 private fun SubmissionBody(
     ui: TaskDetailUiState,
     detail: AssignmentSubmissionDetail,
     canSelectFile: Boolean,
+    canDownload: Boolean,
+    downloadingFile: String?,
     onSelectFile: () -> Unit,
     onSaveDraft: () -> Unit,
+    onReplaceFile: () -> Unit,
     onRequestSubmit: () -> Unit,
+    onDownloadFile: (AssignmentSubmissionFile) -> Unit,
 ) {
-    val palette = LocalGlassPalette.current
-    val busy = ui.busy
     DesktopLabel("Archivos en Moodle")
     Spacer(Modifier.height(6.dp))
     if (detail.files.isEmpty()) {
         DesktopEmpty("Aún no hay archivos guardados en esta entrega.")
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            detail.files.forEach { file -> SubmissionFileRow(file) }
+            detail.files.forEach { file ->
+                SubmissionFileRow(file, canDownload, downloadingFile == file.name) {
+                    onDownloadFile(file)
+                }
+            }
         }
     }
     Spacer(Modifier.height(12.dp))
     DesktopDivider()
     Spacer(Modifier.height(12.dp))
 
+    when {
+        detail.graded || detail.state == SubmissionState.SUBMITTED ->
+            SubmissionNote(
+                "Entrega cerrada",
+                detail.submitExplanation
+                    ?: "La entrega ya se envió a calificación; aquí solo puedes ver y descargar " +
+                        "los archivos.",
+            )
+        detail.state == SubmissionState.NEW ->
+            NewDraftSection(ui, detail, canSelectFile, onSelectFile, onSaveDraft)
+        detail.state == SubmissionState.DRAFT || detail.state == SubmissionState.REOPENED -> {
+            EditableFileSection(ui, detail, canSelectFile, onSelectFile, onReplaceFile)
+            if (detail.state == SubmissionState.DRAFT) {
+                Spacer(Modifier.height(12.dp))
+                DesktopDivider()
+                Spacer(Modifier.height(12.dp))
+                SubmitSection(ui, detail, onRequestSubmit)
+            }
+        }
+        else ->
+            SubmissionNote(
+                "Estado no disponible",
+                "Moodle no informa un estado editable para esta entrega; aquí solo puedes ver y " +
+                    "descargar los archivos.",
+            )
+    }
+}
+
+@Composable
+private fun SubmissionNote(title: String, message: String) {
+    val palette = LocalGlassPalette.current
+    Text(title, color = palette.strong, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(6.dp))
+    Text(message, color = palette.muted, fontSize = 11.sp, lineHeight = 16.sp)
+}
+
+@Composable
+private fun NewDraftSection(
+    ui: TaskDetailUiState,
+    detail: AssignmentSubmissionDetail,
+    canSelectFile: Boolean,
+    onSelectFile: () -> Unit,
+    onSaveDraft: () -> Unit,
+) {
+    val palette = LocalGlassPalette.current
+    val busy = ui.busy
     Text(
         "Adjuntar archivo",
         color = palette.strong,
@@ -492,11 +589,116 @@ private fun SubmissionBody(
         fontSize = 10.sp,
         lineHeight = 14.sp,
     )
+}
 
-    Spacer(Modifier.height(12.dp))
-    DesktopDivider()
-    Spacer(Modifier.height(12.dp))
+/**
+ * Reemplazo de los archivos de un borrador o de una entrega reabierta. Si Moodle no autoriza la
+ * edición, la acción no se muestra y se explica el motivo informado por el proveedor.
+ */
+@Composable
+private fun EditableFileSection(
+    ui: TaskDetailUiState,
+    detail: AssignmentSubmissionDetail,
+    canSelectFile: Boolean,
+    onSelectFile: () -> Unit,
+    onReplaceFile: () -> Unit,
+) {
+    val palette = LocalGlassPalette.current
+    val busy = ui.busy
+    val reopened = detail.state == SubmissionState.REOPENED
+    Text(
+        if (reopened) "Editar entrega" else "Reemplazar archivo",
+        color = palette.strong,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+    Spacer(Modifier.height(6.dp))
+    when {
+        !detail.canReplaceFile ->
+            Text(
+                detail.policy.explanation
+                    ?: "Moodle no permite cambiar los archivos de esta entrega.",
+                color = palette.muted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            )
+        !canSelectFile ->
+            Text(
+                "La selección de archivos no está disponible en este equipo.",
+                color = palette.muted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            )
+        else -> {
+            Text(
+                if (reopened)
+                    "Moodle reabrió esta entrega y permite editarla. El archivo nuevo reemplaza " +
+                        "a los archivos guardados."
+                else
+                    "Moodle permite editar este borrador. El archivo nuevo reemplaza a los " +
+                        "archivos guardados.",
+                color = palette.muted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                ui.pickedFile?.let { "Archivo listo: ${it.name}" }
+                    ?: "Selecciona el archivo que reemplazará la entrega.",
+                color = palette.muted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            DesktopOutlinePill(
+                label = if (ui.pickedFile == null) "Seleccionar archivo" else "Cambiar archivo",
+                onClick = onSelectFile,
+                enabled = !busy,
+                leading = {
+                    DeskIcon(DeskIconKind.PLUS, Modifier.size(14.dp), color = palette.strong)
+                },
+            )
+            Spacer(Modifier.height(8.dp))
+            DesktopSolidPill(
+                label = if (ui.savingDraft) "Guardando…" else "Reemplazar archivo",
+                onClick = onReplaceFile,
+                enabled = ui.pickedFile != null && !busy,
+                leading = {
+                    if (ui.savingDraft)
+                        CircularProgressIndicator(
+                            Modifier.size(13.dp),
+                            color = palette.base,
+                            strokeWidth = 2.dp,
+                        )
+                    else DeskIcon(DeskIconKind.SAVE, Modifier.size(14.dp), color = palette.base)
+                },
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Guardar el reemplazo no envía la entrega: sigue en borrador hasta que la confirmes.",
+                color = palette.faint,
+                fontSize = 10.sp,
+                lineHeight = 14.sp,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                uploadLimitLine(detail.policy.maxBytes),
+                color = palette.faint,
+                fontSize = 10.sp,
+                lineHeight = 14.sp,
+            )
+        }
+    }
+}
 
+@Composable
+private fun SubmitSection(
+    ui: TaskDetailUiState,
+    detail: AssignmentSubmissionDetail,
+    onRequestSubmit: () -> Unit,
+) {
+    val palette = LocalGlassPalette.current
+    val busy = ui.busy
     Text(
         "Confirmar envío",
         color = palette.strong,
@@ -510,39 +712,50 @@ private fun SubmissionBody(
         fontSize = 11.sp,
         lineHeight = 16.sp,
     )
-    Spacer(Modifier.height(8.dp))
-    DesktopSolidPill(
-        label = if (ui.submitting) "Enviando…" else "Confirmar envío",
-        onClick = onRequestSubmit,
-        enabled = detail.canSubmit && !busy,
-        leading = {
-            if (ui.submitting)
-                CircularProgressIndicator(
-                    Modifier.size(13.dp),
-                    color = palette.base,
-                    strokeWidth = 2.dp,
-                )
-            else DeskIcon(DeskIconKind.SEND, Modifier.size(14.dp), color = palette.base)
-        },
-    )
-    Spacer(Modifier.height(6.dp))
-    Text(
-        "El envío para calificación no se puede deshacer desde la app.",
-        color = palette.faint,
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
-    )
+    if (detail.canSubmit) {
+        Spacer(Modifier.height(8.dp))
+        DesktopSolidPill(
+            label = if (ui.submitting) "Enviando…" else "Confirmar envío",
+            onClick = onRequestSubmit,
+            enabled = !busy,
+            leading = {
+                if (ui.submitting)
+                    CircularProgressIndicator(
+                        Modifier.size(13.dp),
+                        color = palette.base,
+                        strokeWidth = 2.dp,
+                    )
+                else DeskIcon(DeskIconKind.SEND, Modifier.size(14.dp), color = palette.base)
+            },
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "El envío para calificación no se puede deshacer desde la app.",
+            color = palette.faint,
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
+        )
+    }
 }
 
+/**
+ * Archivo ya guardado en Moodle, con icono por tipo, tamaño informado y acción de abrirlo. La
+ * acción solo aparece cuando Moodle publica una dirección y la plataforma puede guardar archivos.
+ */
 @Composable
-private fun SubmissionFileRow(file: AssignmentSubmissionFile) {
+private fun SubmissionFileRow(
+    file: AssignmentSubmissionFile,
+    canDownload: Boolean,
+    downloading: Boolean,
+    onDownload: () -> Unit,
+) {
     val palette = LocalGlassPalette.current
     val kind = fileIconKind(file.name, file.mimeType) ?: DeskIconKind.FILE_TEXT
     Row(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(palette.track.copy(alpha = 0.14f))
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(start = 10.dp, top = 7.dp, end = 6.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         DeskIcon(
@@ -568,6 +781,12 @@ private fun SubmissionFileRow(file: AssignmentSubmissionFile) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        DownloadFileAction(
+            file.name,
+            canDownload = canDownload && file.url.isNotBlank(),
+            downloading = downloading,
+            onDownload = onDownload,
+        )
     }
 }
 

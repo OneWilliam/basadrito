@@ -25,6 +25,7 @@ import org.basadrito.app.designsystem.HomeNotice
 import org.basadrito.app.designsystem.LocalNotificationCenter
 import org.basadrito.app.domain.academic.AcademicSnapshot
 import org.basadrito.app.domain.academic.AcademicTask
+import org.basadrito.app.domain.academic.AssignmentSubmissionFile
 import org.basadrito.app.domain.academic.AssignmentUploadFile
 import org.basadrito.app.domain.academic.AttendancePeriod
 import org.basadrito.app.domain.academic.CourseContentSection
@@ -162,6 +163,7 @@ fun CourseDetailRoute(
             grades,
             contents,
             canDownload = files.canDownload,
+            downloadingFile = files.downloadingName,
             savedFiles = files.savedFiles,
             onOpenSaved = files::openFile,
             canPrepareAssignment = draft.canSelect,
@@ -172,6 +174,13 @@ fun CourseDetailRoute(
                 taskDetail.task?.let { task ->
                     files.download(attachment.name, attachment.mimeType) { write ->
                         model.streamTaskAttachment(course.id, task.id, attachment, write)
+                    }
+                }
+            },
+            onDownloadSubmissionFile = { file ->
+                taskDetail.task?.let { task ->
+                    files.download(file.name, file.mimeType) { write ->
+                        model.streamSubmissionFile(accountId, course.id, task.id, file, write)
                     }
                 }
             },
@@ -215,6 +224,7 @@ internal fun CourseDetailScreen(
     grades: Result<List<CourseGradeDetail>>? = null,
     contents: Result<List<CourseContentSection>>? = null,
     canDownload: Boolean = false,
+    downloadingFile: String? = null,
     savedFiles: List<DownloadedCourseFile> = emptyList(),
     onOpenSaved: (DownloadedCourseFile) -> Unit = {},
     canPrepareAssignment: Boolean = false,
@@ -222,6 +232,7 @@ internal fun CourseDetailScreen(
     taskDetail: TaskDetailController? = null,
     onOpenTask: (AcademicTask) -> Unit = {},
     onDownloadTaskAttachment: (org.basadrito.app.domain.academic.TaskAttachment) -> Unit = {},
+    onDownloadSubmissionFile: (AssignmentSubmissionFile) -> Unit = {},
     onContentOpenFailure: (Throwable) -> Unit = {},
     onSyllabus: (CourseGradeDetail) -> Unit = {},
     onFile: (org.basadrito.app.domain.academic.CourseFile) -> Unit = {},
@@ -270,14 +281,17 @@ internal fun CourseDetailScreen(
                 taskDetail.state,
                 taskDetail.canSelect,
                 canDownload,
+                downloadingFile,
                 onBack = taskDetail::close,
                 onRetry = taskDetail::load,
                 onSelectFile = taskDetail::pick,
                 onSaveDraft = taskDetail::saveDraft,
+                onReplaceFile = taskDetail::replaceDraft,
                 onRequestSubmit = taskDetail::requestSubmit,
                 onDismissConfirm = taskDetail::dismissConfirm,
                 onConfirmSubmit = taskDetail::confirmSubmit,
                 onDownloadAttachment = onDownloadTaskAttachment,
+                onDownloadSubmissionFile = onDownloadSubmissionFile,
             )
         } else if (maxWidth >= 840.dp) {
             CourseDetailDesktop(

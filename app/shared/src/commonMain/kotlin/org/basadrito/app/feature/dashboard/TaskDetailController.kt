@@ -134,6 +134,40 @@ internal class TaskDetailController(
         }
     }
 
+    /**
+     * Reemplaza los archivos guardados de un borrador o de una entrega reabierta. Solo se ofrece
+     * cuando Moodle informa que la entrega aún se puede editar.
+     */
+    fun replaceDraft() {
+        val id = task?.id ?: return
+        val file = state.pickedFile ?: return
+        if (state.busy || state.detail?.canReplaceFile != true) return
+        state = state.copy(savingDraft = true, actionError = null, success = null)
+        scope.launch {
+            try {
+                model.replaceAssignmentDraft(accountId, courseId, id, file).getOrThrow()
+                state =
+                    state.copy(
+                        savingDraft = false,
+                        pickedFile = null,
+                        success = "Archivo reemplazado; la entrega sigue en borrador en Moodle.",
+                    )
+                reload(id)
+                model.loadCourses()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                model.report(DiagnosticOperation.ASSIGNMENT_DRAFT, failure)
+                state =
+                    state.copy(
+                        savingDraft = false,
+                        actionError =
+                            "No se pudo reemplazar el archivo. Revisa Moodle antes de reintentar.",
+                    )
+            }
+        }
+    }
+
     fun requestSubmit() {
         if (state.busy || state.detail?.canSubmit != true) return
         state = state.copy(confirming = true, actionError = null, success = null)
