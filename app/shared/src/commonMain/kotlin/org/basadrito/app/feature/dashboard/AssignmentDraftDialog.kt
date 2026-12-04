@@ -29,7 +29,12 @@ internal fun AssignmentDraftDialog(
         title = { Text(task.name) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("El archivo se guardará como borrador. No se enviará para calificación.")
+                Text(
+                    if (policy?.drafts == false)
+                        "Esta tarea no usa borradores: al guardar, Moodle registra la entrega " +
+                            "de inmediato."
+                    else "El archivo se guardará como borrador. No se enviará para calificación."
+                )
                 when {
                     busy -> Text("Consultando o guardando…")
                     error != null -> Text(error, color = MaterialTheme.colorScheme.error)
@@ -48,7 +53,7 @@ internal fun AssignmentDraftDialog(
                 onClick = onSave,
                 enabled = file != null && policy?.canStartFileDraft == true && !busy,
             ) {
-                Text("Guardar borrador")
+                Text(if (policy?.drafts == false) "Adjuntar y enviar" else "Guardar borrador")
             }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancelar") } },

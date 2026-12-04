@@ -76,18 +76,27 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
                 ?.value
                 ?.toLongOrNull()
                 ?.takeIf { it > 0 }
+        // submissiondrafts: 1 = guardar crea borrador editable; 0 = Moodle registra la entrega
+        // al guardar el archivo (comportamiento por defecto de Moodle). Solo el valor nulo es
+        // desconocido y, por seguridad, se bloquea.
+        val drafts =
+            when (submissionDrafts) {
+                1 -> true
+                0 -> false
+                else -> null
+            }
         val explanation =
-            uploadRestriction(fileEnabled) ?: editRestriction(attempt, replaceExisting)
-        return AssignmentUploadPolicy(explanation == null, explanation, maxBytes)
+            uploadRestriction(fileEnabled, drafts) ?: editRestriction(attempt, replaceExisting, drafts)
+        return AssignmentUploadPolicy(explanation == null, explanation, maxBytes, drafts ?: true)
     }
 
     /** Restricciones de la tarea que impiden cualquier carga de archivos desde la app. */
-    private fun Assignment.uploadRestriction(fileEnabled: Boolean): String? =
+    private fun Assignment.uploadRestriction(fileEnabled: Boolean, drafts: Boolean?): String? =
         when {
             teamSubmission != 0 ->
                 "Las entregas grupales o sin configuración confirmada aún no están disponibles."
-            submissionDrafts != 1 ->
-                "Esta tarea no permite confirmar que el guardado quede como borrador."
+            drafts == null ->
+                "Esta tarea no permite confirmar desde la app si el guardado será borrador o entrega."
             !fileEnabled -> "No se pudo confirmar que la tarea acepte archivos."
             else -> null
         }
@@ -99,19 +108,25 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
     private fun Assignment.editRestriction(
         attempt: LastAttempt?,
         replaceExisting: Boolean,
+        drafts: Boolean?,
     ): String? {
         val submission = attempt?.submission
+        val reemplazables = replaceableStatuses(drafts == true)
         return when {
             attempt?.canEdit != true -> "Moodle no permite editar esta entrega."
             replaceExisting && submission == null ->
                 "La entrega no tiene archivos guardados que reemplazar."
-            replaceExisting && submission?.status.orEmpty() !in REPLACEABLE_STATUSES ->
+            replaceExisting && submission?.status.orEmpty() !in reemplazables ->
                 "Moodle no permite reemplazar los archivos de una entrega en este estado."
             !replaceExisting && submission != null && submission.status != "new" ->
                 "Para proteger el contenido existente, esta entrega debe editarse en Moodle."
             else -> null
         }
     }
+
+    /** Estados en los que Moodle conserva el archivo reemplazable desde la app. */
+    private fun replaceableStatuses(drafts: Boolean): Set<String> =
+        if (drafts) REPLACEABLE_STATUSES else setOf("submitted")
 
     override suspend fun inspect(
         accountId: String,
@@ -141,9 +156,16 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
             }
         val state = submissionStateOf(submission?.status)
         val draft = submission?.status == "draft"
-        val canSubmit = draft && attempt.canSubmit == true && files.isNotEmpty()
+        val policy = resolved.assignment.uploadPolicy(attempt)
+        val drafts = policy.drafts
+        val canSubmit = drafts && draft && attempt.canSubmit == true && files.isNotEmpty()
         val submitExplanation =
             when {
+                !drafts && state == SubmissionState.SUBMITTED ->
+                    "Esta tarea no usa borradores: la entrega se registró al adjuntar el archivo."
+                !drafts ->
+                    "Esta tarea no usa borradores: al adjuntar el archivo, Moodle registra la " +
+                        "entrega de inmediato."
                 draft && files.isEmpty() -> "El borrador no tiene archivos para enviar."
                 state == SubmissionState.SUBMITTED || attempt?.graded == true ->
                     "La entrega ya se envió a calificación; la app no la reenvía."
@@ -161,7 +183,7 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
             files = files,
             graded = attempt?.graded == true,
             grade = attempt?.feedback?.gradeForDisplay?.takeIf { it.isNotBlank() },
-            policy = resolved.assignment.uploadPolicy(attempt),
+            policy = policy,
             canSubmit = canSubmit,
             submitExplanation = submitExplanation,
             canEdit = attempt?.canEdit == true,
@@ -212,8 +234,10 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
                 .lastAttempt
                 ?.submission
                 ?.status
-        require(status == "draft") {
-            "No se pudo confirmar el estado del borrador. Consulta Moodle antes de reintentar."
+        // Sin borradores, Moodle registra la entrega al guardar; con borradores queda editable.
+        val esperado = if (initial.drafts) "draft" else "submitted"
+        require(status == esperado) {
+            "No se pudo confirmar el estado de la entrega. Consulta Moodle antes de reintentar."
         }
     }
 
@@ -225,9 +249,10 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
     ): Result<Unit> = apiCall {
         val resolved = resolve(accountId, courseId, assignmentId)
         val attempt =
-            requireNotNull(resolved.attempt) { "No hay un borrador guardado que reemplazar." }
+            requireNotNull(resolved.attempt) { "No hay un archivo guardado que reemplazar." }
         require(attempt.canEdit == true) { "Moodle no permite editar esta entrega." }
-        require(attempt.submission?.status.orEmpty() in REPLACEABLE_STATUSES) {
+        val drafts = resolved.assignment.uploadPolicy(attempt).drafts
+        require(attempt.submission?.status.orEmpty() in replaceableStatuses(drafts)) {
             "Moodle no permite reemplazar los archivos de una entrega en este estado."
         }
         val policy = resolved.assignment.uploadPolicy(attempt, replaceExisting = true)
@@ -267,8 +292,8 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
                 .lastAttempt
                 ?.submission
                 ?.status
-        require(status.orEmpty() in REPLACEABLE_STATUSES) {
-            "No se pudo confirmar el estado del borrador. Consulta Moodle antes de reintentar."
+        require(status.orEmpty() in replaceableStatuses(drafts)) {
+            "No se pudo confirmar el estado de la entrega. Consulta Moodle antes de reintentar."
         }
     }
 

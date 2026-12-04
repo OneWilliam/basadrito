@@ -95,7 +95,7 @@ internal class AssignmentDraftController(
                 throw cancelled
             } catch (failure: Exception) {
                 model.report(DiagnosticOperation.ASSIGNMENT_DRAFT, failure)
-                error = "No se pudo confirmar el borrador. Revisa Moodle antes de reintentar."
+                error = "No se pudo guardar la entrega. Revisa Moodle antes de reintentar."
             } finally {
                 busy = false
             }

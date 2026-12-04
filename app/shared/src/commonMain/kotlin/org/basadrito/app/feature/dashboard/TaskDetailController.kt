@@ -106,8 +106,26 @@ internal class TaskDetailController(
 
     fun saveDraft() {
         val id = task?.id ?: return
+        val policy = state.detail?.policy ?: return
+        if (state.busy || !policy.canStartFileDraft) return
+        if (state.pickedFile == null) return
+        // Sin borradores en Moodle, guardar registra la entrega: se confirma antes de enviar.
+        if (!policy.drafts) {
+            state = state.copy(confirming = true, actionError = null, success = null)
+            return
+        }
+        guardarArchivo(id, "Borrador guardado en Moodle.")
+    }
+
+    /** Guarda el archivo y registra la entrega (tareas de Moodle sin borradores). */
+    private fun guardarDirecto() {
+        val id = task?.id ?: return
+        state = state.copy(confirming = false)
+        guardarArchivo(id, "Entrega enviada a Moodle.")
+    }
+
+    private fun guardarArchivo(id: Int, mensaje: String) {
         val file = state.pickedFile ?: return
-        if (state.busy || state.detail?.policy?.canStartFileDraft != true) return
         state = state.copy(savingDraft = true, actionError = null, success = null)
         scope.launch {
             try {
@@ -116,7 +134,7 @@ internal class TaskDetailController(
                     state.copy(
                         savingDraft = false,
                         pickedFile = null,
-                        success = "Borrador guardado en Moodle.",
+                        success = mensaje,
                     )
                 reload(id)
                 model.loadCourses()
@@ -128,7 +146,8 @@ internal class TaskDetailController(
                     state.copy(
                         savingDraft = false,
                         actionError =
-                            "No se pudo guardar el borrador. Revisa Moodle antes de reintentar.",
+                            "No se pudo guardar el archivo: " +
+                                (failure.message ?: "revisa Moodle antes de reintentar."),
                     )
             }
         }
@@ -146,11 +165,15 @@ internal class TaskDetailController(
         scope.launch {
             try {
                 model.replaceAssignmentDraft(accountId, courseId, id, file).getOrThrow()
+                val mensaje =
+                    if (state.detail?.policy?.drafts == true)
+                        "Archivo reemplazado; la entrega sigue en borrador en Moodle."
+                    else "Archivo reemplazado; la entrega se actualizó en Moodle."
                 state =
                     state.copy(
                         savingDraft = false,
                         pickedFile = null,
-                        success = "Archivo reemplazado; la entrega sigue en borrador en Moodle.",
+                        success = mensaje,
                     )
                 reload(id)
                 model.loadCourses()
@@ -162,7 +185,8 @@ internal class TaskDetailController(
                     state.copy(
                         savingDraft = false,
                         actionError =
-                            "No se pudo reemplazar el archivo. Revisa Moodle antes de reintentar.",
+                            "No se pudo reemplazar el archivo: " +
+                                (failure.message ?: "revisa Moodle antes de reintentar."),
                     )
             }
         }
@@ -180,7 +204,14 @@ internal class TaskDetailController(
 
     fun confirmSubmit() {
         val id = task?.id ?: return
-        if (state.submitting || state.detail?.canSubmit != true) return
+        val detail = state.detail ?: return
+        if (state.submitting || state.savingDraft) return
+        // Sin borradores, la confirmación es la del guardado: adjuntar ya envía.
+        if (!detail.policy.drafts) {
+            guardarDirecto()
+            return
+        }
+        if (!detail.canSubmit) return
         state =
             state.copy(confirming = false, submitting = true, actionError = null, success = null)
         scope.launch {
@@ -198,7 +229,8 @@ internal class TaskDetailController(
                     state.copy(
                         submitting = false,
                         actionError =
-                            "No se pudo confirmar el envío. Revisa Moodle antes de reintentar.",
+                            "No se pudo confirmar el envío: " +
+                                (failure.message ?: "revisa Moodle antes de reintentar."),
                     )
             }
         }

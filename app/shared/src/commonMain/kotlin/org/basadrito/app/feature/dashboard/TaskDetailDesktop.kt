@@ -148,7 +148,7 @@ internal fun TaskDetailDesktop(
                         Modifier.weight(840f),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        StatementCard(description, ui.loading && detail == null)
+                        StatementCard(description, ui.loading && detail == null, attachments.isNotEmpty())
                         AttachmentsCard(
                             attachments,
                             ui.loading && detail == null,
@@ -219,7 +219,7 @@ private fun LoadFailureCard(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun StatementCard(description: String, loading: Boolean) {
+private fun StatementCard(description: String, loading: Boolean, hasAttachments: Boolean = false) {
     val palette = LocalGlassPalette.current
     DesktopPanel(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -232,6 +232,10 @@ private fun StatementCard(description: String, loading: Boolean) {
             description.isNotBlank() ->
                 Text(description, color = palette.muted, fontSize = 13.sp, lineHeight = 20.sp)
             loading -> DesktopEmpty("Consultando el enunciado…")
+            hasAttachments ->
+                DesktopEmpty(
+                    "El docente no escribió una descripción; revisa los adjuntos de esta tarea."
+                )
             else -> DesktopEmpty("La tarea no publica un enunciado en Moodle.")
         }
     }
@@ -473,7 +477,17 @@ private fun SubmissionBody(
     Spacer(Modifier.height(12.dp))
 
     when {
-        detail.graded || detail.state == SubmissionState.SUBMITTED ->
+        detail.graded ->
+            SubmissionNote(
+                "Entrega calificada",
+                detail.submitExplanation
+                    ?: "La entrega ya se calificó; aquí solo puedes ver y descargar los archivos.",
+            )
+        // Sin borradores la entrega nace "enviada", pero Moodle aún permite reemplazarla
+        // mientras canedit siga en true (antes de la fecha límite).
+        detail.state == SubmissionState.SUBMITTED && detail.canReplaceFile ->
+            EditableFileSection(ui, detail, canSelectFile, onSelectFile, onReplaceFile)
+        detail.state == SubmissionState.SUBMITTED ->
             SubmissionNote(
                 "Entrega cerrada",
                 detail.submitExplanation
@@ -536,7 +550,9 @@ private fun NewDraftSection(
         detail.policy.canStartFileDraft -> {
             Text(
                 ui.pickedFile?.let { "Archivo listo: ${it.name}" }
-                    ?: "Selecciona el archivo que quieres guardar como borrador.",
+                    ?: if (detail.policy.drafts)
+                        "Selecciona el archivo que quieres guardar como borrador."
+                    else "Selecciona el archivo que quieres adjuntar a la entrega.",
                 color = palette.muted,
                 fontSize = 11.sp,
                 lineHeight = 16.sp,
@@ -552,7 +568,13 @@ private fun NewDraftSection(
             )
             Spacer(Modifier.height(8.dp))
             DesktopSolidPill(
-                label = if (ui.savingDraft) "Guardando borrador…" else "Guardar borrador",
+                label =
+                    when {
+                        ui.savingDraft && detail.policy.drafts -> "Guardando borrador…"
+                        ui.savingDraft -> "Enviando…"
+                        detail.policy.drafts -> "Guardar borrador"
+                        else -> "Adjuntar y enviar"
+                    },
                 onClick = onSaveDraft,
                 enabled = ui.pickedFile != null && !busy,
                 leading = {
@@ -567,8 +589,12 @@ private fun NewDraftSection(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                "Guardar como borrador no envía nada a calificación.",
-                color = palette.faint,
+                if (detail.policy.drafts)
+                    "Guardar como borrador no envía nada a calificación."
+                else
+                    "Esta tarea no usa borradores: Moodle registra la entrega al guardar. " +
+                        "Se pedirá confirmación antes de enviarla.",
+                color = if (detail.policy.drafts) palette.faint else palette.warning,
                 fontSize = 10.sp,
                 lineHeight = 14.sp,
             )
@@ -675,7 +701,9 @@ private fun EditableFileSection(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                "Guardar el reemplazo no envía la entrega: sigue en borrador hasta que la confirmes.",
+                if (detail.policy.drafts)
+                    "Guardar el reemplazo no envía la entrega: sigue en borrador hasta que la confirmes."
+                else "El reemplazo actualiza la entrega enviada; Moodle la registra al guardar.",
                 color = palette.faint,
                 fontSize = 10.sp,
                 lineHeight = 14.sp,
@@ -798,14 +826,19 @@ private fun SubmitConfirmationDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val sinBorradores = detail?.policy?.drafts == false
     AlertDialog(
         onDismissRequest = { if (!submitting) onDismiss() },
-        title = { Text("Confirmar envío") },
+        title = { Text(if (sinBorradores) "Confirmar entrega" else "Confirmar envío") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(task.name, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "La entrega se enviará para calificación. Moodle dejará de permitir editar el borrador desde la app."
+                    if (sinBorradores)
+                        "Esta tarea no usa borradores: al adjuntar el archivo, Moodle registrará " +
+                            "la entrega de inmediato."
+                    else
+                        "La entrega se enviará para calificación. Moodle dejará de permitir editar el borrador desde la app."
                 )
                 val files = detail?.files.orEmpty()
                 if (files.isNotEmpty()) Text("Archivos: " + files.joinToString(", ") { it.name })
@@ -813,7 +846,7 @@ private fun SubmitConfirmationDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm, enabled = !submitting) {
-                Text("Sí, enviar para calificación")
+                Text(if (sinBorradores) "Sí, adjuntar y enviar" else "Sí, enviar para calificación")
             }
         },
         dismissButton = {

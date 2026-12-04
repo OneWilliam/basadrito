@@ -1,10 +1,15 @@
 package org.basadrito.app.domain.academic
 
-/** The provider decides which submission options are available for each activity. */
+/**
+ * The provider decides which submission options are available for each activity.
+ * [drafts] distingue las tareas con "guardar como borrador" (true) de las que registran la
+ * entrega al guardar el archivo (false, el modo por defecto de Moodle sin botón de envío).
+ */
 data class AssignmentUploadPolicy(
     val canStartFileDraft: Boolean,
     val explanation: String?,
     val maxBytes: Long?,
+    val drafts: Boolean = true,
 )
 
 data class AssignmentUploadFile(val name: String, val mimeType: String, val bytes: ByteArray)

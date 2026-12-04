@@ -49,6 +49,7 @@ internal class DesktopAppDependencies {
             personalRepository = personal,
             calendarRepository = CalendarRepositoryImpl(session, academic, personal, agenda),
             submissions = MoodleAssignmentSubmissionRepository(session),
+            diagnostics = org.basadrito.app.data.diagnostics.ConsoleAcademicDiagnostics,
         )
 
     fun close() {
