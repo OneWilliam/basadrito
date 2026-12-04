@@ -1,3 +1,4 @@
+import java.io.File
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
@@ -29,16 +30,57 @@ val desktopRuntime = javaToolchains.launcherFor {
     vendor = JvmVendorSpec.JETBRAINS
 }
 
+/**
+ * jpackage viene con los JDK completos, pero el JBR que trae Android Studio no lo incluye.
+ * Se acepta un JDK explícito (BASADRITO_JDK o -Pbasadrito.jdkHome) y, si no, se busca uno
+ * con jpackage en los JDK que Gradle ya provisionó. En CI el JBR de setup-java lo trae.
+ */
+val jdkEmpaquetado: String = run {
+    fun tieneJpackage(dir: File) = File(dir, "bin/jpackage.exe").exists() || File(dir, "bin/jpackage").exists()
+    val explicito =
+        providers.environmentVariable("BASADRITO_JDK").orNull
+            ?: providers.gradleProperty("basadrito.jdkHome").orNull
+    if (explicito != null) {
+        val dir = file(explicito)
+        require(tieneJpackage(dir)) { "El JDK indicado no trae jpackage: $dir" }
+        return@run dir.absolutePath
+    }
+    val toolchain = desktopRuntime.get().metadata.installationPath.asFile
+    if (tieneJpackage(toolchain)) return@run toolchain.absolutePath
+    val cacheJdks = File(
+        System.getenv("GRADLE_USER_HOME") ?: File(System.getProperty("user.home"), ".gradle").absolutePath,
+        "jdks",
+    )
+    val provisionado = cacheJdks.listFiles()?.filter { tieneJpackage(it) }?.maxByOrNull { it.lastModified() }
+    requireNotNull(provisionado) {
+        "No hay un JDK con jpackage. Define BASADRITO_JDK o instala un JDK 17+ completo."
+    }
+    provisionado.absolutePath
+}
+
 compose.desktop {
     application {
-        javaHome = desktopRuntime.get().metadata.installationPath.asFile.absolutePath
+        javaHome = jdkEmpaquetado
         mainClass = "org.basadrito.app.MainKt"
         jvmArgs += listOf("--enable-native-access=ALL-UNNAMED")
 
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "org.basadrito.app"
+            // Exe/Msi en Windows (jpackage exige WiX 3.x); Dmg para macOS y Deb para Linux.
+            targetFormats(TargetFormat.Exe, TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
+            packageName = "Basadrito"
             packageVersion = "1.0.0"
+            description = "Basadrito: tu aula virtual UNJBG en el escritorio"
+            copyright = "© 2026 Basadrito"
+            vendor = "Basadrito"
+            windows {
+                menuGroup = "Basadrito"
+                // Estable entre versiones: permite actualizar la instalación sin duplicarla.
+                upgradeUuid = "65B12EC2-A3EB-4846-80CE-85C4B14C149A"
+                // Instalación por usuario: no requiere administrador.
+                perUserInstall = true
+                shortcut = true
+                dirChooser = true
+            }
         }
     }
 }

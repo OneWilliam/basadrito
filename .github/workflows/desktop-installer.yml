@@ -1,0 +1,50 @@
+name: Instalador de escritorio
+
+# Construye el instalador .exe de Windows con el runner oficial de GitHub.
+# Se dispara a mano (workflow_dispatch) o al publicar un tag v*.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  windows-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # El proyecto exige la toolchain "JetBrains JDK 25" (jpackage + controles de ventana).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: jetbrains
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # jpackage requiere WiX 3.x; windows-latest suele traerlo, si no se instala.
+      - name: Asegurar WiX 3
+        shell: pwsh
+        run: |
+          $wix = Get-ChildItem "${env:ProgramFiles(x86)}\WiX Toolset*" -ErrorAction SilentlyContinue
+          if (-not $wix) {
+            choco install wixtoolset --version=3.14.1 -y --no-progress
+          } else {
+            Write-Host "WiX presente: $($wix[0].FullName)"
+          }
+
+      - name: Pruebas
+        shell: pwsh
+        run: ./gradlew jvmTest --console=plain
+
+      - name: Construir instalador .exe
+        shell: pwsh
+        run: ./gradlew :app:desktopApp:packageExe --console=plain
+
+      - name: Publicar artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: basadrito-windows-exe
+          path: app/desktopApp/build/compose/binaries/main/exe/*.exe
+          if-no-files-found: error
