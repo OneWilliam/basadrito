@@ -1,6 +1,14 @@
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+}
+
 :root {
   color-scheme: dark;
-  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   color: #f4f8ff;
   background: #0b131e;
   font-synthesis: none;
@@ -27,7 +35,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid #c3fae5; outline-off
 .topbar, .footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .topbar { position: absolute; inset: 0 0 auto; z-index: 2; min-height: 86px; border-bottom: 1px solid var(--line); }
 .brand, nav { display: flex; align-items: center; }
-.brand { gap: 10px; text-decoration: none; font-size: 1.13rem; font-weight: 720; letter-spacing: -.035em; min-height: 44px; }
+.brand { gap: 10px; text-decoration: none; font-size: 1.13rem; font-weight: 720; letter-spacing: -.02em; min-height: 44px; }
 .brand img { padding: 5px; background: #e7f2f9; border-radius: 8px; }
 nav { gap: 18px; }
 nav a, .footer a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: .88rem; text-decoration: none; font-weight: 630; }
@@ -60,7 +68,8 @@ h1 {
   font-size: clamp(4.2rem, 10vw, 8.5rem);
   font-weight: 760;
   line-height: .92;
-  letter-spacing: -.085em;
+  letter-spacing: -.06em;
+  text-wrap: balance;
 }
 h1 span { display: block; color: var(--mint); }
 .lead { margin: 24px auto 0; color: #e9f3fa; max-width: 42ch; font-size: clamp(1rem, 1.6vw, 1.24rem); line-height: 1.55; text-wrap: balance; }
@@ -99,6 +108,27 @@ h1 span { display: block; color: var(--mint); }
 .beta-links { display: flex; justify-content: center; gap: 0 18px; flex-wrap: wrap; }
 .beta-links a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-weight: 650; font-size: .85rem; }
 
+svg { display: block; flex: none; }
+.platform-icon svg { width: 19px; height: 19px; }
+.arrow svg, nav a svg, .footer a svg, .beta-links a svg, .back-downloads svg, .release-line a svg { width: 16px; height: 16px; }
+.badge-beta {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mint);
+  color: #0c2733;
+  font-size: .68rem;
+  font-weight: 760;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.release-note { color: var(--muted); }
+.release-line p { font-variant-numeric: tabular-nums; }
+section[id], #descargas { scroll-margin-top: 96px; }
+a, summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
 .features { border-top: 1px solid #2d4656; }
 .feature-layout {
   display: grid;
@@ -108,7 +138,7 @@ h1 span { display: block; color: var(--mint); }
   padding-block: clamp(72px, 12vw, 160px);
   min-height: 78vh;
 }
-.feature-heading h2 { font-size: clamp(2.5rem, 5.4vw, 4.8rem); line-height: 1.02; letter-spacing: -.07em; text-wrap: balance; }
+.feature-heading h2 { font-size: clamp(2.5rem, 5.4vw, 4.8rem); line-height: 1.02; letter-spacing: -.045em; text-wrap: balance; }
 .feature-heading p { color: var(--muted); font-size: 1.08rem; line-height: 1.6; margin-top: 20px; max-width: 41ch; }
 .back-downloads { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; color: var(--mint); font-weight: 650; }
 .feature-panel { position: relative; isolation: isolate; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #173c54; padding: 22px; }

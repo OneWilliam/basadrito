@@ -1,6 +1,8 @@
 # Landing de Basadrito
 
-Sitio estático en Svelte con Vite y Bun. La portada usa el logo del proyecto y dos fondos con tramado ordenado que dibuja en Canvas. El landing consulta los releases públicos de GitHub al abrirse y muestra la última versión estable y la beta publicada más reciente.
+Sitio estático en Svelte con Vite y Bun. La portada usa el logo del proyecto y dos fondos con tramado ordenado que dibuja en Canvas. El landing consulta los releases públicos de GitHub al abrirse: si existe una versión estable la usa como descarga principal y deja la beta en un desplegable; mientras solo haya beta, la beta es la descarga principal y el sitio la marca como tal.
+
+La tipografía es Inter variable autoalojada en `public/fonts` (SIL Open Font License 1.1, ver `LICENSE.txt`), sin pedidos a Google Fonts.
 
 ```sh
 bun install --frozen-lockfile
