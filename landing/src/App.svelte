@@ -61,6 +61,7 @@
   </a>
   <nav aria-label="Principal">
     <a href="#funciones">Qué incluye</a>
+    <a class="nav-download" href="#descargas">Descargas</a>
     <a class="nav-release" href={releasesUrl}>GitHub
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
         <path d="M13 5h6v6M19 5l-8 8M18 14v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />
@@ -71,10 +72,10 @@
 
 <main id="contenido">
   <section class="hero" aria-labelledby="hero-title" data-enter>
-    <DitherGradient preset="mountains" />
+    <DitherGradient preset="hero" />
     <div class="wrap hero-content">
-      <p class="university">Para estudiantes de la UNJBG</p>
-      <h1 id="hero-title">Tu campus <span>en una app.</span></h1>
+      <p class="university"><span aria-hidden="true"></span> Para estudiantes de la UNJBG</p>
+      <h1 id="hero-title"><em>Tu campus</em> en una app.</h1>
       <p class="lead">Moodle e Intranet en Basadrito. Revisa tus cursos, consulta tus notas y ten a mano tus próximas entregas.</p>
       <div class="platforms" id="descargas" aria-label="Descargas de Basadrito">
         {#each platforms as platform (platform.file)}
@@ -150,6 +151,29 @@
           </div>
         </details>
       {/if}
+      <figure class="app-preview" aria-labelledby="preview-caption">
+        <figcaption id="preview-caption" class="preview-bar">
+          <span class="window-controls" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>Basadrito <span class="preview-bar-divider">/</span> Inicio</span>
+          <span class="preview-label">Vista ilustrativa</span>
+        </figcaption>
+        <div class="preview-content">
+          <aside class="preview-sidebar" aria-label="Secciones de ejemplo">
+            <span class="preview-brand"><img src="/basadrito.png" width="25" height="25" alt="" /> Basadrito</span>
+            <ul><li class="preview-current">Inicio</li><li>Cursos</li><li>Calendario</li></ul>
+            <span class="preview-campus">UNJBG · Portal académico</span>
+          </aside>
+          <div class="preview-main">
+            <p class="preview-kicker">PANEL ACADÉMICO</p>
+            <h2>Tu semana, a la vista.</h2>
+            <div class="preview-cards">
+              <div><span>Moodle</span><strong>Cursos</strong><small>Material y actividades</small></div>
+              <div><span>Intranet</span><strong>Notas</strong><small>Calificaciones por curso</small></div>
+              <div><span>Agenda</span><strong>Calendario</strong><small>Entregas y fechas clave</small></div>
+            </div>
+          </div>
+        </div>
+      </figure>
     </div>
   </section>
 
