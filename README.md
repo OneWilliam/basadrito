@@ -5,6 +5,7 @@
 Aplicación para consultar y organizar la vida académica de estudiantes de la Universidad Nacional Jorge Basadre Grohmann. Integra información de Moodle e Intranet y busca ofrecer una experiencia clara para cursos, notas, asistencia y calendario.
 
 ## Contenido
+- [Publicación y actualizaciones](#publicación-y-actualizaciones)
 
 - [Estado y alcance](#estado-y-alcance)
 - [Arquitectura](#arquitectura)
@@ -15,6 +16,28 @@ Aplicación para consultar y organizar la vida académica de estudiantes de la U
 - [Formato del código](#formato-del-código)
 - [Pruebas y contribuciones](#pruebas-y-contribuciones)
 - [Documentación](#documentación)
+
+## Publicación y actualizaciones
+
+[GitHub Releases](https://github.com/OneWilliam/basadrito/releases) reúne el APK firmado, el instalador de Windows x64 y los archivos de actualización de cada versión. El workflow [Publicar Basadrito](.github/workflows/release.yml) prepara ambos binarios y publica el release cuando los dos están listos. El [landing](landing/) consulta GitHub para mostrar las descargas.
+
+| Canal | Ejemplo de tag | Distribución |
+|---|---|---|
+| Estable | `v1.2.0` | Release principal y descarga predeterminada del landing |
+| Beta | `v1.2.0-beta.1` | Prerelease e instalación independiente con sus propias actualizaciones |
+
+Para publicar, crea y sube el tag sobre el commit que quieres distribuir.
+
+```powershell
+git tag -a v1.2.0-beta.1 -m "Basadrito 1.2.0 beta 1"
+git push origin v1.2.0-beta.1
+```
+
+Usa `X.Y.Z` para las versiones normales y `X.Y.Z-beta.N` para las betas. El tag define la versión de ambos binarios. Android asigna `X × 10 000 000 + Y × 100 000 + Z × 1 000 + N`, con `N = 999` para el canal estable. `X` admite valores hasta 209, `Y` y `Z` hasta 99, y `N` de 1 a 998 para betas. Una corrección publicada requiere un tag nuevo. Si falla el workflow, puedes reejecutarlo sobre el mismo tag antes de publicar.
+
+En **Settings → Secrets and variables → Actions** del repositorio, configura `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`. Conserva el mismo certificado para las siguientes versiones de cada paquete. El instalador de Windows se genera sin firma Authenticode mientras el proyecto no disponga de un certificado de distribución.
+
+Ambas plataformas ofrecen **Ajustes → Actualizaciones → Buscar actualizaciones**. Android descarga y verifica el APK y pide confirmación en el instalador del sistema. Windows descarga con Velopack y aplica el paquete al salir de Basadrito desde la bandeja. Las instalaciones antiguas hechas con el EXE de jpackage necesitan instalar una vez la edición de Velopack para recibir actualizaciones automáticas.
 
 ## Estado y alcance
 
@@ -27,7 +50,7 @@ El proyecto está en desarrollo. La base de autenticación Moodle/Intranet, la s
 | Navegación compartida | Navigation 3, barra inferior nativa en compacto y rieles de escritorio; Inicio, Cursos, Herramientas, Calendario y Ajustes, con detalle de curso, promedios, mapa y consultor. |
 | Recuperación protegida de sesión | Implementada en Android con token/cookies cifrados y validación al abrir. |
 | Caché académica local | Cursos persistidos con Room por cuenta; lectura local y actualización. |
-| Apariencia | Claro, oscuro y sistema, con preferencia persistente. |
+| Apariencia | Tema claro, oscuro o del sistema. Paleta predeterminada, Océano, Bosque o Coral. En escritorio se puede ocultar la barra lateral. Las preferencias se guardan en el dispositivo. |
 | Escritorio e iOS | Entradas con composición de dependencias; sesión en memoria. Escritorio compilado con los destinos de 1440 × 1024; iOS pendiente de validar en macOS. |
 | Web/BFF | Implementación posterior. |
 
@@ -122,7 +145,7 @@ Consulta [datos y persistencia](docs/diseno/datos-y-persistencia.md) para esquem
 | ADB y emulador/dispositivo | Instalar y observar Android | Necesarios al ejecutar la app. |
 | Diseño visual | Flujos, componentes y pantallas | Referencia del producto. |
 | Room / SQLite | Caché y consultas por cuenta | Cursos persistidos en Android/JVM; esquema inicial versionado. |
-| GitHub Actions | Repetir comprobaciones de build y pruebas | Planificado. |
+| GitHub Actions | Compilar y publicar Android y Windows | El release se prepara al subir un tag de versión. |
 | WorkManager | Sincronización Android que deba sobrevivir al cierre | Previsto si el requisito lo necesita. |
 | Docker Compose y cliente PostgreSQL o SQLite | Entorno local de servicios del BFF | Previstos cuando se incorpore esa persistencia. |
 

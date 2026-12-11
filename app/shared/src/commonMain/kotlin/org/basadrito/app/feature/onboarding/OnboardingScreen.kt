@@ -35,7 +35,10 @@ import basadrito.app.shared.generated.resources.*
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import org.basadrito.app.designsystem.AppColorPalette
 import org.basadrito.app.designsystem.BasadritoColors
+import org.basadrito.app.designsystem.LocalAppColorPalette
+import org.basadrito.app.designsystem.glass
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
@@ -87,7 +90,7 @@ private fun CompactOnboarding(step: Int, onNext: () -> Unit, onBack: () -> Unit)
     }
     val page = pages[step - 1]
     Box(
-        Modifier.fillMaxSize().background(onboardingBackground),
+        Modifier.fillMaxSize().background(onboardingBackground()),
         contentAlignment = Alignment.TopCenter,
     ) {
         BoxWithConstraints(Modifier.widthIn(max = 480.dp).fillMaxSize().safeDrawingPadding()) {
@@ -149,17 +152,24 @@ private fun CompactOnboarding(step: Int, onNext: () -> Unit, onBack: () -> Unit)
     }
 }
 
-private val onboardingBackground =
-    Brush.radialGradient(
-        colors = listOf(Color(0xFF321114), Color(0xFF0C0C0C), Color(0xFF0C0C0C)),
+@Composable
+private fun onboardingBackground(): Brush {
+    val palette = LocalAppColorPalette.current
+    val themed = palette.glass(darkMode = true)
+    return Brush.radialGradient(
+        colors =
+            if (palette == AppColorPalette.DEFAULT)
+                listOf(Color(0xFF321114), Color(0xFF0C0C0C), Color(0xFF0C0C0C))
+            else listOf(themed.meshWarm, themed.meshRed, themed.base),
         center = androidx.compose.ui.geometry.Offset(900f, 0f),
         radius = 1500f,
     )
+}
 
 @Composable
 private fun WideOnboarding(step: Int, onNext: () -> Unit, onBack: () -> Unit) {
     BoxWithConstraints(
-        Modifier.fillMaxSize().background(onboardingBackground).safeDrawingPadding(),
+        Modifier.fillMaxSize().background(onboardingBackground()).safeDrawingPadding(),
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.fillMaxSize()) {
@@ -285,8 +295,10 @@ private fun OnboardingButton(text: String, onClick: () -> Unit) {
 
 @Composable
 private fun WelcomeScreen(onStart: () -> Unit) {
+    val selected = LocalAppColorPalette.current
+    val themed = selected.glass(darkMode = true)
     Box(
-        Modifier.fillMaxSize().background(onboardingBackground),
+        Modifier.fillMaxSize().background(onboardingBackground()),
         contentAlignment = Alignment.TopCenter,
     ) {
         BoxWithConstraints(Modifier.widthIn(max = 480.dp).fillMaxSize().safeDrawingPadding()) {
@@ -325,8 +337,12 @@ private fun WelcomeScreen(onStart: () -> Unit) {
                     shape = CircleShape,
                     colors =
                         ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFF6B5E),
-                            contentColor = BasadritoColors.ink,
+                            containerColor =
+                                if (selected == AppColorPalette.DEFAULT) Color(0xFFFF6B5E)
+                                else themed.accent,
+                            contentColor =
+                                if (selected == AppColorPalette.DEFAULT) BasadritoColors.ink
+                                else themed.onAccent,
                         ),
                 ) {
                     Text("Comenzar", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)

@@ -38,6 +38,8 @@ fun LoginScreen(
     val canSubmit =
         state.username.isNotBlank() && state.moodlePassword.isNotBlank() && !state.isLoading
     val dark = LocalDarkAppearance.current
+    val palette = LocalGlassPalette.current
+    val usesDefault = LocalAppColorPalette.current == AppColorPalette.DEFAULT
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth >= 760.dp) {
             DesktopLogin(
@@ -53,7 +55,9 @@ fun LoginScreen(
                 Modifier.fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            if (dark)
+                            if (!usesDefault)
+                                listOf(palette.meshWarm, palette.meshRed, palette.base)
+                            else if (dark)
                                 listOf(Color(0xFF0B0B0B), Color(0xFF141416), Color(0xFF1B1C20))
                             else
                                 listOf(
@@ -197,14 +201,19 @@ private fun DesktopLogin(
     canSubmit: Boolean,
 ) {
     val uriHandler = LocalUriHandler.current
-    MaterialTheme(
-        colorScheme = darkColorScheme(primary = Color(0xFFFF6B5E), surface = Color(0xFF0A0A0B))
-    ) {
+    val selected = LocalAppColorPalette.current
+    val usesDefault = selected == AppColorPalette.DEFAULT
+    val glass = selected.glass(darkMode = true)
+    val scheme =
+        if (usesDefault) darkColorScheme(primary = Color(0xFFFF6B5E), surface = Color(0xFF0A0A0B))
+        else DarkColorScheme.withPalette(glass)
+    MaterialTheme(colorScheme = scheme) {
         Box(
             Modifier.fillMaxSize()
                 .background(
                     Brush.radialGradient(
-                        listOf(Color(0xFF321114), Color(0xFF0C0C0C)),
+                        if (usesDefault) listOf(Color(0xFF321114), Color(0xFF0C0C0C))
+                        else listOf(glass.meshWarm, glass.base),
                         center = androidx.compose.ui.geometry.Offset(900f, 0f),
                         radius = 1500f,
                     )
@@ -220,7 +229,11 @@ private fun DesktopLogin(
                     Modifier.widthIn(max = 440.dp).fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF393336)),
+                    border =
+                        androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (usesDefault) Color(0xFF393336) else glass.panelBorder,
+                        ),
                 ) {
                     Column(
                         Modifier.padding(32.dp),

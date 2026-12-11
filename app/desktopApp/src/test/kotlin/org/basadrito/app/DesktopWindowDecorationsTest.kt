@@ -9,11 +9,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
-import kotlin.test.assertTrue
 
 class DesktopWindowDecorationsTest {
     @Test
-    fun windowsKeepsItsFrameWithTransparentCaptionControls() {
+    fun windowsKeepsItsFrameWithComposeCaptionControls() {
         if (!System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) return
         val decorations =
             assertNotNull(JBR.getWindowDecorations(), "Desktop must run on JBR, not a standard JDK")
@@ -26,10 +25,9 @@ class DesktopWindowDecorationsTest {
                 frame.addNotify()
                 assertFalse(frame.isUndecorated)
                 assertSame(frame, titleBar.containingWindow)
-                assertEquals(true, titleBar.properties["controls.visible"])
+                assertEquals(false, titleBar.properties["controls.visible"])
                 assertEquals(Color(0, 0, 0, 0), titleBar.properties["controls.background.normal"])
                 assertEquals(Color(0, 0, 0, 0), titleBar.properties["controls.background.inactive"])
-                assertTrue(titleBar.rightInset > 0f, "Native caption buttons must reserve space")
             } finally {
                 decorations.setCustomTitleBar(frame, null)
                 frame.dispose()

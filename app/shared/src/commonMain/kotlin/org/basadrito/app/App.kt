@@ -42,7 +42,7 @@ fun App(
     val state by auth.state.collectAsStateWithLifecycle()
     val themeMode by container.appearance.mode.collectAsStateWithLifecycle()
     val backgroundGradient by container.appearance.backgroundGradient.collectAsStateWithLifecycle()
-    BasadritoTheme(themeMode, onDarkChanged) {
+    BasadritoTheme(themeMode, onDarkChanged, container.appearance) {
         if (onboardingStep != OnboardingViewModel.COMPLETE) {
             OnboardingScreen(onboardingStep, onboarding::next, onboarding::back)
             return@BasadritoTheme

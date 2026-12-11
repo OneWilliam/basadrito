@@ -31,12 +31,13 @@ val desktopRuntime = javaToolchains.launcherFor {
 }
 
 /**
- * jpackage viene con los JDK completos, pero el JBR que trae Android Studio no lo incluye.
- * Se acepta un JDK explícito (BASADRITO_JDK o -Pbasadrito.jdkHome) y, si no, se busca uno
- * con jpackage en los JDK que Gradle ya provisionó. En CI el JBR de setup-java lo trae.
+ * jpackage viene con los JDK completos, pero el JBR que trae Android Studio no lo incluye. Se
+ * acepta un JDK explícito (BASADRITO_JDK o -Pbasadrito.jdkHome) y, si no, se busca uno con jpackage
+ * en los JDK que Gradle ya provisionó. En CI el JBR de setup-java lo trae.
  */
 val jdkEmpaquetado: String = run {
-    fun tieneJpackage(dir: File) = File(dir, "bin/jpackage.exe").exists() || File(dir, "bin/jpackage").exists()
+    fun tieneJpackage(dir: File) =
+        File(dir, "bin/jpackage.exe").exists() || File(dir, "bin/jpackage").exists()
     val explicito =
         providers.environmentVariable("BASADRITO_JDK").orNull
             ?: providers.gradleProperty("basadrito.jdkHome").orNull
@@ -47,11 +48,14 @@ val jdkEmpaquetado: String = run {
     }
     val toolchain = desktopRuntime.get().metadata.installationPath.asFile
     if (tieneJpackage(toolchain)) return@run toolchain.absolutePath
-    val cacheJdks = File(
-        System.getenv("GRADLE_USER_HOME") ?: File(System.getProperty("user.home"), ".gradle").absolutePath,
-        "jdks",
-    )
-    val provisionado = cacheJdks.listFiles()?.filter { tieneJpackage(it) }?.maxByOrNull { it.lastModified() }
+    val cacheJdks =
+        File(
+            System.getenv("GRADLE_USER_HOME")
+                ?: File(System.getProperty("user.home"), ".gradle").absolutePath,
+            "jdks",
+        )
+    val provisionado =
+        cacheJdks.listFiles()?.filter { tieneJpackage(it) }?.maxByOrNull { it.lastModified() }
     requireNotNull(provisionado) {
         "No hay un JDK con jpackage. Define BASADRITO_JDK o instala un JDK 17+ completo."
     }
@@ -68,7 +72,12 @@ compose.desktop {
             // Exe/Msi en Windows (jpackage exige WiX 3.x); Dmg para macOS y Deb para Linux.
             targetFormats(TargetFormat.Exe, TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "Basadrito"
-            packageVersion = "1.0.0"
+            packageVersion =
+                providers
+                    .gradleProperty("basadrito.version")
+                    .orElse("1.0.0")
+                    .get()
+                    .substringBefore('-')
             description = "Basadrito: tu aula virtual UNJBG en el escritorio"
             copyright = "© 2026 Basadrito"
             vendor = "Basadrito"

@@ -1,3 +1,12 @@
 <resources>
     <string name="app_name">Basadrito</string>
+    <string name="update_available">Actualización disponible</string>
+    <string name="update_description">Basadrito %1$s está disponible. Cuando termine la descarga, Android te pedirá confirmar la instalación.</string>
+    <string name="update_downloading">Descargando y verificando la actualización…</string>
+    <string name="update_failed">No se pudo preparar la actualización. Intenta de nuevo.</string>
+    <string name="update_download">Descargar actualización</string>
+    <string name="update_later">Más tarde</string>
+    <string name="update_checking">Buscando actualizaciones…</string>
+    <string name="update_current">Tienes la última versión.</string>
+    <string name="update_check_failed">No se pudieron consultar las actualizaciones.</string>
 </resources>

@@ -53,7 +53,6 @@ private enum class SettingsSection(val label: String, val available: Boolean) {
 }
 
 private const val AppearanceSubtitle = "Tema, color de acento e idioma"
-private const val PalettePending = "La paleta de acento estará disponible más adelante."
 private const val LanguagePending = "Por ahora la aplicación solo está disponible en español."
 private const val SilentHoursPending =
     "El horario silencioso se aplicará cuando el sistema de notificaciones lo admita."
@@ -76,6 +75,7 @@ fun SettingsScreen(
     onSignOut: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val updates = LocalAppUpdateControls.current
     var showAppearance by rememberSaveable { mutableStateOf(false) }
     var showAccounts by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -126,6 +126,7 @@ fun SettingsScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
+                        if (updates != null) UpdatesCard(updates)
                         Text(
                             "APARIENCIA",
                             style = MaterialTheme.typography.labelMedium,
@@ -142,7 +143,10 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("Modo oscuro", style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        "Tema y paleta",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
                                     Text(
                                         "Claro, oscuro o según el sistema",
                                         style = MaterialTheme.typography.bodySmall,
@@ -329,6 +333,7 @@ private fun AppearanceDialog(
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                PalettePicker()
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -368,6 +373,7 @@ private fun SettingsDesktop(
     accountsError: String?,
     accountOperationInProgress: Boolean,
 ) {
+    val updates = LocalAppUpdateControls.current
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf(SettingsSection.APPEARANCE) }
     var unavailable by remember { mutableStateOf<SettingsSection?>(null) }
@@ -419,6 +425,7 @@ private fun SettingsDesktop(
                     Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    if (updates != null) UpdatesCard(updates)
                     Box(Modifier.fillMaxWidth().bringIntoViewRequester(appearanceCard)) {
                         AppearanceCard(
                             themeMode,
@@ -449,6 +456,25 @@ private fun SettingsDesktop(
                     }
                     Spacer(Modifier.height(4.dp))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdatesCard(updates: AppUpdateControls) {
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = colors.surface) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Actualizaciones", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Versión instalada ${updates.version}",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+            updates.status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            OutlinedButton(onClick = updates.onCheck, enabled = !updates.checking) {
+                Text("Buscar actualizaciones")
             }
         }
     }
@@ -585,8 +611,9 @@ private fun ProfilePanel(
                 Spacer(Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
+            val updateVersion = LocalAppUpdateControls.current?.version
             Text(
-                "Basadrito v1.0 · Producto I",
+                if (updateVersion == null) "Basadrito" else "Basadrito $updateVersion",
                 Modifier.fillMaxWidth(),
                 color = palette.faint,
                 fontSize = 10.sp,
@@ -643,7 +670,8 @@ private fun AppearanceCard(
     onBackgroundGradientChange: (Boolean) -> Unit,
 ) {
     val palette = LocalGlassPalette.current
-    var palettePending by rememberSaveable { mutableStateOf(false) }
+    val appearance = LocalAppearancePreferences.current
+    val sidebarVisible = appearance?.sidebarVisible?.collectAsState()?.value ?: true
     var languagePending by rememberSaveable { mutableStateOf(false) }
     DesktopCard(
         Modifier.fillMaxWidth(),
@@ -665,18 +693,19 @@ private fun AppearanceCard(
             SettingsSwitch(backgroundGradient, onCheckedChange = onBackgroundGradientChange)
         }
         DesktopDivider()
-        SettingsRowLayout("Paleta de colores", "Elige el color de acento de la app") {
-            PalettePicker {
-                palettePending = true
-                languagePending = false
+        SettingsRowLayout("Paleta de colores", "Colores de toda la interfaz") {
+            PalettePicker()
+        }
+        if (appearance != null) {
+            DesktopDivider()
+            SettingsRowLayout("Barra lateral", "Muestra u oculta la navegación de escritorio") {
+                SettingsSwitch(sidebarVisible, onCheckedChange = appearance::setSidebarVisible)
             }
         }
-        if (palettePending) SettingsNote(PalettePending)
         DesktopDivider()
         SettingsRowLayout("Idioma", "Idioma de la aplicación") {
             LanguageChip {
                 languagePending = true
-                palettePending = false
             }
         }
         if (languagePending) SettingsNote(LanguagePending)
@@ -1046,52 +1075,35 @@ private fun themeLabel(mode: ThemeMode): String =
     }
 
 @Composable
-private fun PalettePicker(onUnavailable: () -> Unit) {
-    val active = LocalGlassPalette.current.accent
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        PaletteSwatch(active, selected = true, description = "Paleta de color actual", onClick = {})
-        PaletteAlternatives.forEach { color ->
-            PaletteSwatch(
-                color,
-                selected = false,
-                description = "Paleta adicional no disponible",
-                onClick = onUnavailable,
-            )
+private fun PalettePicker() {
+    val appearance = LocalAppearancePreferences.current
+    val selected = appearance?.colorPalette?.collectAsState()?.value ?: AppColorPalette.DEFAULT
+    val dark = LocalDarkAppearance.current
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }, enabled = appearance != null) {
+            Text(selected.label)
+            Spacer(Modifier.width(6.dp))
+            ChevronDownIcon(Modifier.size(12.dp))
         }
-    }
-}
-
-private val PaletteAlternatives =
-    listOf(
-        Color(0xFF6C4BE0),
-        Color(0xFF3D6BE5),
-        Color(0xFF22B573),
-        Color(0xFFE9B21C),
-    )
-
-@Composable
-private fun PaletteSwatch(
-    color: Color,
-    selected: Boolean,
-    description: String,
-    onClick: () -> Unit,
-) {
-    val palette = LocalGlassPalette.current
-    Box(
-        Modifier.size(32.dp)
-            .clip(CircleShape)
-            .border(
-                BorderStroke(2.dp, if (selected) palette.strong else Color.Transparent),
-                CircleShape,
-            )
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(24.dp).clip(CircleShape).background(color))
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            AppColorPalette.entries.forEach { palette ->
+                DropdownMenuItem(
+                    text = { Text(palette.label) },
+                    leadingIcon = {
+                        Box(
+                            Modifier.size(16.dp)
+                                .clip(CircleShape)
+                                .background(if (dark) palette.dark else palette.light)
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        appearance?.setColorPalette(palette)
+                    },
+                )
+            }
+        }
     }
 }
 

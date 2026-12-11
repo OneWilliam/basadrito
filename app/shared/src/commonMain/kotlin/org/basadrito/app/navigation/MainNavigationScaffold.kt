@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -177,6 +178,8 @@ private fun DesktopShell(
     content: @Composable () -> Unit,
 ) {
     val center = LocalNotificationCenter.current
+    val appearance = LocalAppearancePreferences.current
+    val sidebarVisible = appearance?.sidebarVisible?.collectAsState()?.value ?: true
     var help by remember { mutableStateOf(false) }
     if (help)
         AlertDialog(
@@ -184,7 +187,7 @@ private fun DesktopShell(
             title = { Text("Ayuda") },
             text = {
                 Text(
-                    "Basadrito reúne tus cursos, tareas y calendario académico. Usa los rieles de la izquierda para cambiar de sección y el botón de sol y luna de la cabecera para cambiar el tema."
+                    "Basadrito reúne tus cursos, tareas y calendario académico. Puedes mostrar u ocultar la barra de navegación desde la cabecera."
                 )
             },
             confirmButton = { TextButton({ help = false }) { Text("Entendido") } },
@@ -206,6 +209,8 @@ private fun DesktopShell(
                     onNotifications = center?.let { { it.open = true } },
                     onBack = onBack,
                     backLabel = backLabel,
+                    sidebarVisible = sidebarVisible,
+                    onToggleSidebar = appearance?.let { { it.setSidebarVisible(!sidebarVisible) } },
                 )
                 Row(
                     Modifier.weight(1f)
@@ -213,7 +218,9 @@ private fun DesktopShell(
                         .padding(start = 26.dp, end = 26.dp, bottom = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(26.dp),
                 ) {
-                    DesktopRails(selected, onSelect, { help = true }, Modifier.fillMaxHeight())
+                    if (sidebarVisible) {
+                        DesktopRails(selected, onSelect, { help = true }, Modifier.fillMaxHeight())
+                    }
                     Box(Modifier.weight(1f).fillMaxHeight()) { content() }
                 }
             }
@@ -238,6 +245,8 @@ private fun DesktopHeader(
     onNotifications: (() -> Unit)?,
     onBack: (() -> Unit)?,
     backLabel: String?,
+    sidebarVisible: Boolean,
+    onToggleSidebar: (() -> Unit)?,
 ) {
     val palette = LocalGlassPalette.current
     val dark = LocalDarkAppearance.current
@@ -271,6 +280,37 @@ private fun DesktopHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (onToggleSidebar != null) {
+                HeaderIconButton(
+                    description =
+                        if (sidebarVisible) "Ocultar barra lateral" else "Mostrar barra lateral",
+                    onClick = onToggleSidebar,
+                ) {
+                    Canvas(Modifier.size(16.dp)) {
+                        val line = 1.4.dp.toPx()
+                        drawRect(
+                            palette.strong,
+                            topLeft = Offset(line, line),
+                            size = Size(size.width - 2 * line, size.height - 2 * line),
+                            style = Stroke(line),
+                        )
+                        val divider = size.width * 0.37f
+                        drawLine(
+                            palette.strong,
+                            Offset(divider, line),
+                            Offset(divider, size.height - line),
+                            line,
+                        )
+                        if (sidebarVisible) {
+                            drawRect(
+                                palette.accent.copy(alpha = 0.55f),
+                                Offset(2 * line, 2 * line),
+                                Size(divider - 2 * line, size.height - 4 * line),
+                            )
+                        }
+                    }
+                }
+            }
             HeaderIconButton(
                 description = if (dark) "Cambiar a tema claro" else "Cambiar a tema oscuro",
                 onClick = { onThemeSelected(!dark) },

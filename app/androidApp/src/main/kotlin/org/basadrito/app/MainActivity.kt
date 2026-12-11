@@ -49,43 +49,45 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.CompositionLocalProvider(
                 org.basadrito.app.feature.tools.LocalConsultantVoice provides consultantVoice
             ) {
-                App(
-                    dependencies.container,
-                    saveCourseFile = { account, course, name, mime, bytes ->
-                        AndroidCourseFiles(this).save(account, course, name, mime, bytes)
-                    },
-                    openCourseFile = { account, course, file ->
-                        AndroidCourseFiles(this).open(account, course, file)
-                    },
-                    discardCourseFile = { account, course, file ->
-                        AndroidCourseFiles(this).discard(account, course, file)
-                    },
-                    selectAssignmentFile = {
-                        check(selection[0] == null) { "Ya hay un selector abierto." }
-                        val pending = CompletableDeferred<Uri?>()
-                        selection[0] = pending
-                        try {
-                            picker.launch(arrayOf("*/*"))
-                            pending.await()?.let { AndroidCourseFiles(this).readSelection(it) }
-                        } finally {
-                            selection[0] = null
-                        }
-                    },
-                    systemNotifications = systemNotifications,
-                    onDarkChanged = { dark ->
-                        val style =
-                            if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
-                            else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-                    },
-                ) { onConfirmed, onSignOut ->
-                    IntranetEvaluationPanel(
-                        prepareBrowser = dependencies.evaluationSession::prepareBrowser,
-                        confirmAccess = dependencies.evaluationSession::confirmAccess,
-                        clearBrowser = dependencies.evaluationSession::clearBrowser,
-                        onConfirmed = onConfirmed,
-                        onSignOut = onSignOut,
-                    )
+                AndroidUpdates(dependencies.container.appearance) {
+                    App(
+                        dependencies.container,
+                        saveCourseFile = { account, course, name, mime, bytes ->
+                            AndroidCourseFiles(this).save(account, course, name, mime, bytes)
+                        },
+                        openCourseFile = { account, course, file ->
+                            AndroidCourseFiles(this).open(account, course, file)
+                        },
+                        discardCourseFile = { account, course, file ->
+                            AndroidCourseFiles(this).discard(account, course, file)
+                        },
+                        selectAssignmentFile = {
+                            check(selection[0] == null) { "Ya hay un selector abierto." }
+                            val pending = CompletableDeferred<Uri?>()
+                            selection[0] = pending
+                            try {
+                                picker.launch(arrayOf("*/*"))
+                                pending.await()?.let { AndroidCourseFiles(this).readSelection(it) }
+                            } finally {
+                                selection[0] = null
+                            }
+                        },
+                        systemNotifications = systemNotifications,
+                        onDarkChanged = { dark ->
+                            val style =
+                                if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
+                                else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                            enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                        },
+                    ) { onConfirmed, onSignOut ->
+                        IntranetEvaluationPanel(
+                            prepareBrowser = dependencies.evaluationSession::prepareBrowser,
+                            confirmAccess = dependencies.evaluationSession::confirmAccess,
+                            clearBrowser = dependencies.evaluationSession::clearBrowser,
+                            onConfirmed = onConfirmed,
+                            onSignOut = onSignOut,
+                        )
+                    }
                 }
             }
         }

@@ -13,10 +13,38 @@ internal class IosAppearancePreferences : AppearancePreferences {
                 it.name == preferences.stringForKey("appearance.theme")
             } ?: ThemeMode.SYSTEM
         )
+    private val gradient = MutableStateFlow(preferences.boolForKey("appearance.backgroundGradient"))
+    private val palette =
+        MutableStateFlow(
+            AppColorPalette.fromPreference(preferences.stringForKey("appearance.palette"))
+        )
+    private val sidebar =
+        MutableStateFlow(
+            preferences.objectForKey("appearance.sidebarVisible") == null ||
+                preferences.boolForKey("appearance.sidebarVisible")
+        )
     override val mode = value.asStateFlow()
+    override val backgroundGradient = gradient.asStateFlow()
+    override val colorPalette = palette.asStateFlow()
+    override val sidebarVisible = sidebar.asStateFlow()
 
     override fun setMode(mode: ThemeMode) {
         preferences.setObject(mode.name, "appearance.theme")
         value.value = mode
+    }
+
+    override fun setBackgroundGradient(enabled: Boolean) {
+        preferences.setBool(enabled, "appearance.backgroundGradient")
+        gradient.value = enabled
+    }
+
+    override fun setColorPalette(palette: AppColorPalette) {
+        preferences.setObject(palette.name, "appearance.palette")
+        this.palette.value = palette
+    }
+
+    override fun setSidebarVisible(visible: Boolean) {
+        preferences.setBool(visible, "appearance.sidebarVisible")
+        sidebar.value = visible
     }
 }

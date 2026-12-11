@@ -31,9 +31,11 @@ import org.basadrito.app.designsystem.LocalWindowControlsInset
 import org.basadrito.app.designsystem.LocalWindowHitTestState
 import org.basadrito.app.designsystem.WindowControls
 import org.basadrito.app.designsystem.WindowHitTestState
+import org.basadrito.app.feature.settings.LocalAppUpdateControls
 
 fun main() = application {
     val dependencies = remember { DesktopAppDependencies() }
+    val updates = desktopUpdateControls()
     val notifications = remember { DesktopSystemNotifications() }
     val piperVoice = remember { DesktopPiperVoice() }
     val whisperStt = remember { DesktopWhisperStt() }
@@ -74,7 +76,7 @@ fun main() = application {
     Window(
         onCloseRequest = { if (trayAvailable) windowVisible = false else exitApplication() },
         visible = windowVisible,
-        title = "Basadrito",
+        title = if (desktopBeta) "Basadrito Beta" else "Basadrito",
         state = windowState,
         icon = icon,
         undecorated = false,
@@ -156,6 +158,7 @@ fun main() = application {
             }
         }
         CompositionLocalProvider(
+            LocalAppUpdateControls provides updates,
             LocalWindowControlsInset provides windowControlsInset,
             LocalWindowCaptionHeight provides windowCaptionHeight,
             LocalWindowHitTestState provides hitTestState,

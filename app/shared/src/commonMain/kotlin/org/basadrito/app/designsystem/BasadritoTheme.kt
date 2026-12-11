@@ -7,6 +7,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
@@ -57,6 +59,7 @@ val DarkColorScheme =
     )
 
 val LocalDarkAppearance = staticCompositionLocalOf { false }
+internal val LocalAppColorPalette = staticCompositionLocalOf { AppColorPalette.DEFAULT }
 
 /** Special roles for the light inputs shown in the dark login diseño. */
 object LoginColors {
@@ -69,6 +72,7 @@ object LoginColors {
 fun BasadritoTheme(
     mode: ThemeMode = ThemeMode.SYSTEM,
     onDarkChanged: (Boolean) -> Unit = {},
+    appearance: AppearancePreferences? = null,
     content: @Composable () -> Unit,
 ) {
     val dark =
@@ -77,13 +81,22 @@ fun BasadritoTheme(
             ThemeMode.DARK -> true
             ThemeMode.LIGHT -> false
         }
+    val palette = appearance?.colorPalette?.collectAsState()?.value ?: AppColorPalette.DEFAULT
     SideEffect { onDarkChanged(dark) }
+    val glass = remember(dark, palette) { palette.glass(dark) }
+    val scheme =
+        remember(dark, palette) {
+            val default = if (dark) DarkColorScheme else LightColorScheme
+            if (palette == AppColorPalette.DEFAULT) default else default.withPalette(glass)
+        }
     CompositionLocalProvider(
         LocalDarkAppearance provides dark,
-        LocalGlassPalette provides if (dark) DarkGlass else LightGlass,
+        LocalAppColorPalette provides palette,
+        LocalAppearancePreferences provides appearance,
+        LocalGlassPalette provides glass,
     ) {
         MaterialTheme(
-            colorScheme = if (dark) DarkColorScheme else LightColorScheme,
+            colorScheme = scheme,
             typography = basadritoTypography(),
             content = content,
         )

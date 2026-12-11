@@ -29,3 +29,9 @@ node_modules/
 
 # Herramientas locales de empaquetado (WiX portátil)
 .tools/
+
+/app/desktopApp/launcher/bin/
+/app/desktopApp/launcher/obj/
+/landing/dist/
+/landing/.wrangler/
+/.taste-skill/

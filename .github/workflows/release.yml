@@ -1,0 +1,230 @@
+name: Publicar Basadrito
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      name: ${{ steps.tag.outputs.name }}
+      code: ${{ steps.tag.outputs.code }}
+      base: ${{ steps.tag.outputs.base }}
+      channel: ${{ steps.tag.outputs.channel }}
+    steps:
+      - name: Validar tag y calcular versión
+        id: tag
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != tag || ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)(-beta\.([1-9][0-9]{0,2}))?$ ]]; then
+            echo "::error::Usa un tag existente con formato vX.Y.Z o vX.Y.Z-beta.N."
+            exit 1
+          fi
+          major=${BASH_REMATCH[1]}
+          minor=${BASH_REMATCH[2]}
+          patch=${BASH_REMATCH[3]}
+          beta=${BASH_REMATCH[5]}
+          if (( major > 209 )) || [[ "$beta" == 999 || "$major.$minor.$patch" == 0.0.0 ]]; then
+            echo "::error::X debe ser como máximo 209, N como máximo 998 y la versión base superior a 0.0.0."
+            exit 1
+          fi
+          channel=stable
+          if [[ -n "$beta" ]]; then channel=beta; fi
+          code=$((major * 10000000 + minor * 100000 + patch * 1000 + ${beta:-999}))
+          echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "base=$major.$minor.$patch" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      VERSION: ${{ needs.version.outputs.name }}
+      VERSION_CODE: ${{ needs.version.outputs.code }}
+      CHANNEL: ${{ needs.version.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: jetbrains
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Instalar SDK de Android
+        shell: bash
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          set +o pipefail
+          yes | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Compilar APK de release
+        shell: bash
+        run: |
+          bash gradlew :app:androidApp:assembleRelease --console=plain \
+            "-Pbasadrito.version=$VERSION" "-Pbasadrito.versionCode=$VERSION_CODE" \
+            "-Pbasadrito.updateRepository=$GITHUB_REPOSITORY" "-Pbasadrito.channel=$CHANNEL"
+
+      - name: Firmar APK y generar manifiesto de Android
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for key in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!key}" ]]; then
+              echo "::error::Falta el secreto $key."
+              exit 1
+            fi
+          done
+          umask 077
+          keystore=$(mktemp "$RUNNER_TEMP/basadrito-keystore.XXXXXX")
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          mkdir -p release-assets
+          apk=release-assets/Basadrito-Android.apk
+          "$tools/zipalign" -P 16 -f 4 app/androidApp/build/outputs/apk/release/*-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --out "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --verbose "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          sha=$(sha256sum "$apk" | cut -d ' ' -f 1)
+          jq -n --arg version "$VERSION" --argjson versionCode "$VERSION_CODE" \
+            --arg sha256 "$sha" --argjson size "$(stat -c %s "$apk")" \
+            '{version:$version,versionCode:$versionCode,sha256:$sha256,size:$size}' > release-assets/android-update.json
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: |
+            release-assets/Basadrito-Android.apk
+            release-assets/android-update.json
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 35
+    env:
+      VERSION: ${{ needs.version.outputs.name }}
+      BASE_VERSION: ${{ needs.version.outputs.base }}
+      CHANNEL: ${{ needs.version.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: jetbrains
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Probar escritorio
+        shell: pwsh
+        run: ./gradlew.bat :app:desktopApp:test --console=plain
+
+      - name: Construir app y lanzador de Windows
+        shell: pwsh
+        run: |
+          ./gradlew.bat :app:desktopApp:createDistributable --no-configuration-cache --console=plain "-Pbasadrito.version=$env:BASE_VERSION"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish app/desktopApp/launcher/BasadritoLauncher.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o windows-package
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $appImage = 'app/desktopApp/build/compose/binaries/main/app/Basadrito'
+          if (-not (Test-Path "$appImage/Basadrito.exe")) { throw "No se encontró la app de Compose en $appImage" }
+          Copy-Item $appImage -Destination windows-package/desktop -Recurse
+          $version = (Select-Xml -Path app/desktopApp/launcher/BasadritoLauncher.csproj -XPath '//PackageReference[@Include="Velopack"]/@Version').Node.Value
+          dotnet tool install vpk --version $version --tool-path "$env:RUNNER_TEMP/vpk"
+
+      - name: Crear Setup y paquete de actualizaciones
+        shell: pwsh
+        run: |
+          $packId, $title, $channel = if ($env:CHANNEL -eq 'beta') { 'BasadritoBeta', 'Basadrito Beta', 'beta' } else { 'BasadritoDesktop', 'Basadrito', 'win' }
+          Set-Content windows-package/release-repository.txt $env:GITHUB_REPOSITORY
+          if ($env:CHANNEL -eq 'beta') { New-Item -ItemType File windows-package/beta.channel }
+          & "$env:RUNNER_TEMP/vpk/vpk.exe" pack --packId $packId --packVersion $env:VERSION `
+            --packDir windows-package --mainExe BasadritoLauncher.exe --packTitle $title `
+            --channel $channel --runtime win-x64 --noPortable --outputDir velopack-release
+          $setup = @(Get-ChildItem velopack-release -File -Filter '*Setup.exe')
+          $package = @(Get-ChildItem velopack-release -File -Filter '*-full.nupkg')
+          if ($setup.Count -ne 1 -or $package.Count -ne 1) { throw 'Salida inesperada de Velopack.' }
+          New-Item -ItemType Directory -Path release-assets
+          Copy-Item $setup[0].FullName release-assets/Basadrito-Windows-x64-Setup.exe
+          Copy-Item $package[0].FullName, "velopack-release/releases.$channel.json" release-assets/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: release-assets/
+          if-no-files-found: error
+
+  publish:
+    needs: [version, android, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: basadrito-release-${{ needs.version.outputs.channel }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publicar APK, instalador y manifiestos
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.name }}
+          CHANNEL: ${{ needs.version.outputs.channel }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          release_pages=$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")
+          releases=$(jq '(add // []) | [.[] | {tagName:.tag_name, isDraft:.draft, isPrerelease:.prerelease}]' <<< "$release_pages")
+          existing=$(jq -r --arg tag "$tag" '.[] | select(.tagName == $tag) | .isDraft' <<< "$releases")
+          if [[ "$existing" == false ]]; then
+            echo "El release $tag ya está publicado."
+            exit 0
+          fi
+          if [[ "$CHANNEL" == beta ]]; then
+            latest=$(jq -r '.[] | select(.isPrerelease and (.isDraft | not)) | .tagName | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+-beta\\.[0-9]+$"))' <<< "$releases" | sort -V | tail -1)
+            feed=releases.beta.json
+            flags=(--prerelease --latest=false)
+          else
+            latest=$(jq -r '.[] | select((.isPrerelease or .isDraft) | not) | .tagName | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))' <<< "$releases" | sort -V | tail -1)
+            feed=releases.win.json
+            flags=(--latest)
+          fi
+          if [[ -n "$latest" && "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" != "$tag" ]]; then
+            echo "::error::El tag $tag debe ser posterior al release $latest de su canal."
+            exit 1
+          fi
+          cd release-assets
+          package=( *-full.nupkg )
+          test "${#package[@]}" -eq 1
+          jq -e --arg package "${package[0]}" '.Assets[] | select(.FileName == $package)' "$feed" > /dev/null
+          files=(Basadrito-Android.apk Basadrito-Windows-x64-Setup.exe android-update.json "$feed" "${package[0]}")
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          if [[ -z "$existing" ]]; then
+            gh release create "$tag" --verify-tag --draft --generate-notes --title "Basadrito $VERSION" "${flags[@]}"
+          fi
+          gh release upload "$tag" --clobber "${files[@]}" SHA256SUMS.txt
+          gh release edit "$tag" --draft=false "${flags[@]}"

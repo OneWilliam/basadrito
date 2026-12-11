@@ -19,7 +19,10 @@ import org.basadrito.app.di.AppContainer
 /** Desktop composition root; Windows protects remembered access for the current OS user. */
 internal class DesktopAppDependencies {
     private val directory =
-        File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "Basadrito")
+        File(
+            System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"),
+            if (desktopBeta) "BasadritoBetaData" else "Basadrito",
+        )
     val courseFiles = DesktopCourseFiles(directory)
     private val database = openAcademicDatabase(File(directory, "academic-cache.db").absolutePath)
     private val protectedSession =

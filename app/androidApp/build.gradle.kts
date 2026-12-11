@@ -42,8 +42,19 @@ android {
         applicationId = "org.basadrito.app"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = providers.gradleProperty("basadrito.versionCode").orElse("1").get().toInt()
+        versionName = providers.gradleProperty("basadrito.version").orElse("1.0").get()
+        val beta = providers.gradleProperty("basadrito.channel").orNull == "beta"
+        if (beta) applicationIdSuffix = ".beta"
+        manifestPlaceholders["appLabel"] = if (beta) "Basadrito Beta" else "Basadrito"
+        val updateRepository =
+            providers.gradleProperty("basadrito.updateRepository").orElse("").get()
+        require(
+            updateRepository.isEmpty() ||
+                updateRepository.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"))
+        )
+        buildConfigField("String", "UPDATE_REPOSITORY", "\"$updateRepository\"")
+        buildConfigField("boolean", "UPDATE_BETA", beta.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     packaging {
@@ -65,6 +76,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 }
