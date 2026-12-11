@@ -64,9 +64,9 @@ private val pages =
             Res.drawable.onboarding_alerts,
         ),
         OnboardingPage(
-            "CAMPUS CONECTADO",
-            "Todo tu campus contigo",
-            "Encuentra aulas, servicios y personas de la comunidad UNJBG.",
+            "TU SEMANA A MANO",
+            "Cursos, notas y entregas",
+            "Consulta Moodle e Intranet, revisa tus notas y no pierdas una entrega.",
             Res.drawable.onboarding_campus,
         ),
     )

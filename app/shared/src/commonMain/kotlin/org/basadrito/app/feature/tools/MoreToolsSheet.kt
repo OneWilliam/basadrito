@@ -137,59 +137,75 @@ internal fun QuickAccessSheet(
         animate(1f, 0f, animationSpec = spring(stiffness = 380f)) { value, _ -> fraction = value }
     }
 
+    // Los extras sin servicio real (mapa, comunidades) se ocultan desde ToolAvailability.
     val extras =
-        listOf(
-            QuickAccess(
-                "Promedios",
-                "Calcula y proyecta",
-                DeskIconKind.CALCULATOR,
-                PromediosTile,
-                PromediosSoft,
-                enabled = true,
-                onClick = onAverages,
-            ),
-            QuickAccess(
-                "Mapa AR",
-                "Campus UNJBG",
-                DeskIconKind.MAP_PIN,
-                MapaTile,
-                MapaSoft,
-                enabled = true,
-                onClick = onMap,
-            ),
-            // Comunidades no tiene servicio todavía: se muestra como el diseño, sin destino.
-            QuickAccess(
-                "Comunidades",
-                "Grupos de interés",
-                DeskIconKind.USERS,
-                ComunidadesTile,
-                ComunidadesSoft,
-                enabled = false,
-                onClick = {},
-            ),
-            QuickAccess(
-                "Consultor",
-                "Dudas UNJBG",
-                DeskIconKind.CHAT,
-                ConsultorTile,
-                ConsultorSoft,
-                enabled = true,
-                onClick = onConsultant,
-            ),
-        )
-    // Accesos del diseño: Notas, Asistencia, Progreso y Horario. Progreso aún no tiene destino.
+        buildList {
+            add(
+                QuickAccess(
+                    "Promedios",
+                    "Calcula y proyecta",
+                    DeskIconKind.CALCULATOR,
+                    PromediosTile,
+                    PromediosSoft,
+                    enabled = true,
+                    onClick = onAverages,
+                )
+            )
+            if (ToolAvailability.CAMPUS_MAP) {
+                add(
+                    QuickAccess(
+                        "Mapa AR",
+                        "Campus UNJBG",
+                        DeskIconKind.MAP_PIN,
+                        MapaTile,
+                        MapaSoft,
+                        enabled = true,
+                        onClick = onMap,
+                    )
+                )
+            }
+            if (ToolAvailability.COMMUNITIES) {
+                add(
+                    QuickAccess(
+                        "Comunidades",
+                        "Grupos de interés",
+                        DeskIconKind.USERS,
+                        ComunidadesTile,
+                        ComunidadesSoft,
+                        enabled = false,
+                        onClick = {},
+                    )
+                )
+            }
+            add(
+                QuickAccess(
+                    "Consultor",
+                    "Dudas UNJBG",
+                    DeskIconKind.CHAT,
+                    ConsultorTile,
+                    ConsultorSoft,
+                    enabled = true,
+                    onClick = onConsultant,
+                )
+            )
+        }
+    // Accesos del diseño; Progreso se oculta mientras no tenga destino.
     val shortcuts =
-        listOf(
-            QuickShortcut("Notas", DeskIconKind.CHART, enabled = true, onClick = onCourses),
-            QuickShortcut(
-                "Asistencia",
-                DeskIconKind.CHECK_CIRCLE,
-                enabled = true,
-                onClick = onCourses,
-            ),
-            QuickShortcut("Progreso", DeskIconKind.TREND, enabled = false, onClick = {}),
-            QuickShortcut("Horario", DeskIconKind.CLOCK, enabled = true, onClick = onCalendar),
-        )
+        buildList {
+            add(QuickShortcut("Notas", DeskIconKind.CHART, enabled = true, onClick = onCourses))
+            add(
+                QuickShortcut(
+                    "Asistencia",
+                    DeskIconKind.CHECK_CIRCLE,
+                    enabled = true,
+                    onClick = onCourses,
+                )
+            )
+            if (ToolAvailability.PROGRESS) {
+                add(QuickShortcut("Progreso", DeskIconKind.TREND, enabled = false, onClick = {}))
+            }
+            add(QuickShortcut("Horario", DeskIconKind.CLOCK, enabled = true, onClick = onCalendar))
+        }
 
     val needle = query.trim()
     fun matches(vararg texts: String) =

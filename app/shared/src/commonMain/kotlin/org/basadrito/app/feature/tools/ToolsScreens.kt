@@ -40,8 +40,8 @@ import org.basadrito.app.feature.dashboard.unitPerformance
 import org.basadrito.app.feature.dashboard.weightedAverage
 
 /**
- * "Más herramientas": cuatro extras y los accesos laterales. Promedios, Mapa AR y Consultor
- * navegan; Comunidades y Avance curricular no tienen servicio todavía y se muestran deshabilitados.
+ * "Más herramientas": extras y accesos laterales. Los extras sin servicio real (mapa, comunidades,
+ * avance curricular) se ocultan desde [ToolAvailability] en vez de mostrarse deshabilitados.
  */
 @Composable
 internal fun ToolsScreen(
@@ -73,8 +73,7 @@ internal fun ToolsScreen(
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 DesktopPageHeader(
                     title = "Más herramientas",
-                    subtitle =
-                        "Promedios, mapa del campus, comunidades y consultor en un solo lugar",
+                    subtitle = "Promedios y consultor, más tus accesos del día a día",
                 )
                 Spacer(Modifier.height(22.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
@@ -103,50 +102,71 @@ internal fun ToolsScreen(
                                     gradesFailed = grades?.isFailure == true,
                                 )
                             }
-                            ToolCard(
-                                title = "Mapa AR",
-                                chip = "Campus UNJBG",
-                                description =
-                                    "Ubica aulas, laboratorios y servicios del campus. La realidad aumentada se abre desde el celular.",
-                                icon = DeskIconKind.MAP_PIN,
-                                tint = palette.indigo,
-                                enabled = true,
-                                onClick = onMap,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                MapPreview()
+                            if (ToolAvailability.CAMPUS_MAP) {
+                                ToolCard(
+                                    title = "Mapa AR",
+                                    chip = "Campus UNJBG",
+                                    description =
+                                        "Ubica aulas, laboratorios y servicios del campus. La realidad aumentada se abre desde el celular.",
+                                    icon = DeskIconKind.MAP_PIN,
+                                    tint = palette.indigo,
+                                    enabled = true,
+                                    onClick = onMap,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    MapPreview()
+                                }
+                            } else {
+                                // Sin mapa, el consultor sube a la primera fila para no dejar huecos.
+                                ToolCard(
+                                    title = "Consultor",
+                                    chip = "Dudas UNJBG",
+                                    description =
+                                        "Resuelve tus dudas con los datos disponibles en tu cuenta.",
+                                    icon = DeskIconKind.CHAT,
+                                    tint = palette.info,
+                                    enabled = true,
+                                    onClick = onConsultant,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    ConsultantPreview()
+                                }
                             }
                         }
-                        Spacer(Modifier.height(22.dp))
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(22.dp),
-                        ) {
-                            ToolCard(
-                                title = "Comunidades",
-                                chip = "Grupos de interés",
-                                description =
-                                    "Únete a grupos de interés y conversa con compañeros de tu escuela.",
-                                icon = DeskIconKind.USERS,
-                                tint = palette.indigo,
-                                enabled = false,
-                                onClick = {},
-                                modifier = Modifier.weight(1f),
+                        if (ToolAvailability.CAMPUS_MAP) {
+                            Spacer(Modifier.height(22.dp))
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(22.dp),
                             ) {
-                                CommunitiesPreview()
-                            }
-                            ToolCard(
-                                title = "Consultor",
-                                chip = "Dudas UNJBG",
-                                description =
-                                    "Resuelve tus dudas con los datos disponibles en tu cuenta.",
-                                icon = DeskIconKind.CHAT,
-                                tint = palette.info,
-                                enabled = true,
-                                onClick = onConsultant,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                ConsultantPreview()
+                                if (ToolAvailability.COMMUNITIES) {
+                                    ToolCard(
+                                        title = "Comunidades",
+                                        chip = "Grupos de interés",
+                                        description =
+                                            "Únete a grupos de interés y conversa con compañeros de tu escuela.",
+                                        icon = DeskIconKind.USERS,
+                                        tint = palette.indigo,
+                                        enabled = false,
+                                        onClick = {},
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        CommunitiesPreview()
+                                    }
+                                }
+                                ToolCard(
+                                    title = "Consultor",
+                                    chip = "Dudas UNJBG",
+                                    description =
+                                        "Resuelve tus dudas con los datos disponibles en tu cuenta.",
+                                    icon = DeskIconKind.CHAT,
+                                    tint = palette.info,
+                                    enabled = true,
+                                    onClick = onConsultant,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    ConsultantPreview()
+                                }
                             }
                         }
                     }
