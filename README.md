@@ -169,6 +169,27 @@ adb devices
 .\gradlew.bat :app:androidApp:installDebug
 ```
 
+### Escritorio con poca memoria en Windows
+
+Desde PowerShell, ejecuta la app o los tests de escritorio:
+
+```powershell
+.\scripts\dev-desktop.ps1
+.\scripts\dev-desktop.ps1 test
+```
+
+El script usa un worker y ejecuta el compilador Kotlin dentro de Gradle. Para abrir la app, primero construye la imagen de escritorio y deja que Gradle termine. Luego abre el ejecutable, así puedes usar la app sin mantener Gradle en RAM. Los tests también liberan Gradle al terminar. Las cachés se conservan en disco.
+
+### Windows nativo en desarrollo
+
+El núcleo usa Kotlin/Native para Windows x64 y WinHTTP. La interfaz se compila con C++/WinRT, CMake y Windows App SDK 2.7.2. El entorno de compilación requiere Visual Studio con C++ y CMake. Para ejecutar la vista previa, Windows necesita el Windows App Runtime correspondiente.
+
+~~~powershell
+.\scripts\dev-windows-native.ps1 -Run
+~~~
+
+La vista previa usa su propio perfil en `build/windows-native/profile`. El script restaura las herramientas en el primer uso y ejecuta Gradle con un worker.
+
 ### Comprobar las integraciones
 
 Copia `.env.example` a `.env` en la raíz y completa tus credenciales localmente. Después:

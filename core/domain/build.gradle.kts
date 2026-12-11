@@ -9,6 +9,7 @@ plugins {
 kotlin {
     iosArm64()
     iosSimulatorArm64()
+    mingwX64()
 
     jvm()
 

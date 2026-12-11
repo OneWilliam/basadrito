@@ -10,6 +10,7 @@ plugins {
 kotlin {
     iosArm64()
     iosSimulatorArm64()
+    mingwX64()
     jvm()
     js { browser() }
     @OptIn(ExperimentalWasmDsl::class) wasmJs { browser() }
@@ -36,6 +37,7 @@ kotlin {
         androidMain.dependencies { implementation(libs.ktor.clientOkhttp) }
         jvmMain.dependencies { implementation(libs.ktor.clientOkhttp) }
         iosMain.dependencies { implementation(libs.ktor.clientDarwin) }
+        mingwX64Main.dependencies { implementation(libs.ktor.clientWinHttp) }
         jsMain.dependencies { implementation(libs.ktor.clientJs) }
         wasmJsMain.dependencies { implementation(libs.ktor.clientJs) }
     }
