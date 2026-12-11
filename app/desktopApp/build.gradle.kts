@@ -54,8 +54,17 @@ val jdkEmpaquetado: String = run {
                 ?: File(System.getProperty("user.home"), ".gradle").absolutePath,
             "jdks",
         )
+    // El runtime debe poder cargar el bytecode de Java 25: se exige versión 25 y jpackage.
+    fun esVeinticinco(dir: File): Boolean {
+        val release = File(dir, "release")
+        if (!release.isFile) return false
+        val linea = release.readLines().firstOrNull { it.startsWith("JAVA_VERSION=") } ?: return false
+        val version = linea.substringAfter('=').trim('"').substringBefore('.')
+        return version.toIntOrNull() == 25
+    }
     val provisionado =
-        cacheJdks.listFiles()?.filter { tieneJpackage(it) }?.maxByOrNull { it.lastModified() }
+        cacheJdks.listFiles()?.filter { tieneJpackage(it) && esVeinticinco(it) }
+            ?.maxByOrNull { it.lastModified() }
     requireNotNull(provisionado) {
         "No hay un JDK con jpackage. Define BASADRITO_JDK o instala un JDK 17+ completo."
     }
