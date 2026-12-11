@@ -135,21 +135,21 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Probar escritorio
-        shell: pwsh
-        run: ./gradlew.bat :app:desktopApp:test --console=plain
-
-      - name: Construir app y lanzador de Windows
+      - name: Probar y construir escritorio de Windows
         shell: pwsh
         run: |
-          ./gradlew.bat :app:desktopApp:createDistributable --no-configuration-cache --console=plain "-Pbasadrito.version=$env:BASE_VERSION"
+          ./gradlew.bat :app:desktopApp:test :app:desktopApp:createDistributable --no-configuration-cache --console=plain "-Pbasadrito.version=$env:BASE_VERSION"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet publish app/desktopApp/launcher/BasadritoLauncher.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o windows-package
+
+      - name: Construir lanzador nativo y preparar el paquete
+        shell: pwsh
+        run: |
+          ./scripts/build-windows-launcher.ps1 -OutputDirectory windows-package -BuildDirectory "$env:RUNNER_TEMP/basadrito-launcher"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $appImage = 'app/desktopApp/build/compose/binaries/main/app/Basadrito'
           if (-not (Test-Path "$appImage/Basadrito.exe")) { throw "No se encontró la app de Compose en $appImage" }
           Copy-Item $appImage -Destination windows-package/desktop -Recurse
-          $version = (Select-Xml -Path app/desktopApp/launcher/BasadritoLauncher.csproj -XPath '//PackageReference[@Include="Velopack"]/@Version').Node.Value
+          $version = (Get-Content app/desktopApp/launcher/velopack.json -Raw | ConvertFrom-Json).version
           dotnet tool install vpk --version $version --tool-path "$env:RUNNER_TEMP/vpk"
 
       - name: Crear Setup y paquete de actualizaciones
@@ -160,6 +160,7 @@ jobs:
           if ($env:CHANNEL -eq 'beta') { New-Item -ItemType File windows-package/beta.channel }
           & "$env:RUNNER_TEMP/vpk/vpk.exe" pack --packId $packId --packVersion $env:VERSION `
             --packDir windows-package --mainExe BasadritoLauncher.exe --packTitle $title `
+            --icon app/desktopApp/packaging/basadrito.ico `
             --channel $channel --runtime win-x64 --noPortable --outputDir velopack-release
           $setup = @(Get-ChildItem velopack-release -File -Filter '*Setup.exe')
           $package = @(Get-ChildItem velopack-release -File -Filter '*-full.nupkg')
