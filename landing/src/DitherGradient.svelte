@@ -3,71 +3,114 @@
 
   let { preset } = $props()
   let canvas
-
-  // An ordered 4 × 4 threshold distributes transitions across whole pixels.
   const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
-  const palettes = {
-    sky: [[7, 17, 40], [13, 35, 65], [18, 56, 91], [25, 80, 110], [52, 112, 130]],
-    distant: [[25, 73, 101], [43, 107, 126], [64, 136, 146], [100, 163, 159]],
-    near: [[7, 23, 30], [10, 43, 53], [21, 62, 75], [41, 92, 101]],
-    signal: [[12, 25, 42], [18, 48, 69], [29, 73, 93], [61, 115, 128]],
-  }
-
-  const clamp = (value) => Math.max(0, Math.min(1, value))
-  function pick(palette, value, threshold) {
-    const level = Math.min(palette.length - 1, clamp(value) * (palette.length - 1))
-    const index = Math.floor(level)
-    return palette[Math.min(palette.length - 1, index + (level - index > threshold ? 1 : 0))]
-  }
-
-  function paint() {
-    const context = canvas.getContext('2d')
-    if (!context) return
-    const width = Math.max(1, Math.ceil(canvas.clientWidth / 2))
-    const height = Math.max(1, Math.ceil(canvas.clientHeight / 2))
-    canvas.width = width
-    canvas.height = height
-    const image = context.createImageData(width, height)
-    const isSignal = preset === 'signal'
-    const contour = Array.from({ length: width }, (_, x) => {
-      const u = x / width
-      return {
-        distant: 0.72 + Math.sin(u * 7 + 0.35) * 0.095 + Math.sin(u * 21) * 0.05 + Math.sin(u * 58) * 0.011,
-        near: 0.89 - Math.cos(u * 8 + 0.3) * 0.115 + Math.sin(u * 16 - 0.4) * 0.03,
-      }
-    })
-    for (let y = 0; y < height; y++) {
-      const v = y / height
-      for (let x = 0; x < width; x++) {
-        const u = x / width
-        const ridge = contour[x]
-        const threshold = (bayer[(y & 3) * 4 + (x & 3)] + 0.5) / 16
-        let color
-        if (isSignal) {
-          color = pick(palettes.signal, u * 0.64 + Math.sin(v * 18 + u * 9) * 0.21 - v * 0.17, threshold)
-        } else if (v > ridge.near) {
-          color = pick(palettes.near, (1 - v) * 2.7 + Math.sin(u * 12 + v * 24) * 0.14, threshold)
-        } else if (v > ridge.distant) {
-          color = pick(palettes.distant, (1 - v) * 2.45 + Math.sin(u * 19 + v * 18) * 0.14, threshold)
-        } else {
-          const glow = Math.exp(-((u - 0.71) ** 2) * 11 - ((v - 0.73) ** 2) * 13)
-          color = pick(palettes.sky, v * 0.72 + glow * 0.41 + Math.sin(u * 11 + v * 15) * 0.035, threshold)
-        }
-        const pixel = (y * width + x) * 4
-        image.data[pixel] = color[0]
-        image.data[pixel + 1] = color[1]
-        image.data[pixel + 2] = color[2]
-        image.data[pixel + 3] = 255
-      }
-    }
-    context.putImageData(image, 0, 0)
-  }
+  const palette = [
+    [10, 7, 10], [31, 8, 15], [61, 9, 22], [101, 13, 31],
+    [155, 17, 41], [207, 29, 54], [246, 68, 74], [255, 125, 111], [255, 190, 167],
+  ]
 
   onMount(() => {
-    paint()
-    const observer = new ResizeObserver(paint)
-    observer.observe(canvas)
-    return () => observer.disconnect()
+    const ctx = canvas.getContext('2d', { alpha: false })
+    if (!ctx) return
+
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    const hero = preset === 'hero'
+    let frame = 0
+    let lastTime = -Infinity
+    let time = 0
+    let image
+    let inView = true
+
+    function paint(t) {
+      if (!image) return
+      const { width, height, data } = image
+      const drift = Math.sin(t * .51)
+      const swell = Math.sin(t * .34 + .8)
+      for (let x = 0; x < width; x++) {
+        const u = x / Math.max(1, width - 1)
+        const wave = .79 + .18 * Math.sin(u * 5.3 + .35 + .31 * drift) + .058 * Math.sin(u * 13 + 1.8)
+        const wave2 = .61 + .22 * Math.sin(u * 4.9 + 1.23 - .23 * swell)
+        const thickness = .073 + .027 * Math.cos(u * 5.4 + .5)
+        const spill = .58 + .62 * (2 * u - 1) ** 2
+        const column = .20 * Math.exp(-((u - .76 - .10 * drift) ** 2) * 63)
+        for (let y = 0; y < height; y++) {
+          const v = y / Math.max(1, height - 1)
+          let intensity
+          if (hero) {
+            const ribbon = Math.exp(-(((v - wave) / thickness) ** 2))
+            const halo = .27 * Math.exp(-(((v - wave2) / .16) ** 2))
+            const beam = column * Math.exp(-(((v - .21) / .47) ** 2))
+            intensity = (ribbon * .88 + halo) * spill + beam
+          } else {
+            const signal = v - .63 - .22 * Math.sin(u * 5.5 + 1)
+            intensity = .18 + Math.exp(-((signal / .24) ** 2)) * (.24 + .56 * u)
+          }
+          const tone = Math.min(palette.length - 1, intensity * (palette.length - 1))
+          const band = Math.floor(tone)
+          const threshold = (bayer[(y & 3) * 4 + (x & 3)] + .5) / 16
+          const color = palette[Math.min(palette.length - 1, band + (tone - band > threshold ? 1 : 0))]
+          const pixel = (y * width + x) * 4
+          data[pixel] = color[0]
+          data[pixel + 1] = color[1]
+          data[pixel + 2] = color[2]
+          data[pixel + 3] = 255
+        }
+      }
+      ctx.putImageData(image, 0, 0)
+    }
+
+    function resize() {
+      if (!canvas.clientWidth || !canvas.clientHeight) return
+      const scale = Math.max(3, canvas.clientWidth / 440)
+      const width = Math.max(1, Math.ceil(canvas.clientWidth / scale))
+      const height = Math.max(1, Math.ceil(canvas.clientHeight / scale))
+      if (!image || image.width !== width || image.height !== height) {
+        canvas.width = width
+        canvas.height = height
+        image = ctx.createImageData(width, height)
+        paint(time)
+      }
+    }
+
+    function tick(now) {
+      if (now - lastTime >= 70) {
+        time += .07
+        paint(time)
+        lastTime = now
+      }
+      frame = requestAnimationFrame(tick)
+    }
+
+    function syncMotion() {
+      cancelAnimationFrame(frame)
+      if (motion.matches) {
+        time = 0
+        paint(time)
+      } else if (hero && inView && !document.hidden) {
+        lastTime = -Infinity
+        frame = requestAnimationFrame(tick)
+      }
+    }
+
+    resize()
+    const sizeObserver = new ResizeObserver(resize)
+    const intersectionObserver = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting
+      syncMotion()
+    })
+    sizeObserver.observe(canvas)
+    intersectionObserver.observe(canvas)
+    motion.addEventListener('change', syncMotion)
+    document.addEventListener('visibilitychange', syncMotion)
+    syncMotion()
+
+    return () => {
+      cancelAnimationFrame(frame)
+      sizeObserver.disconnect()
+      intersectionObserver.disconnect()
+      motion.removeEventListener('change', syncMotion)
+      document.removeEventListener('visibilitychange', syncMotion)
+    }
   })
 </script>
 
@@ -80,6 +123,7 @@
     width: 100%;
     height: 100%;
     image-rendering: pixelated;
+    pointer-events: none;
     z-index: -1;
   }
 </style>
