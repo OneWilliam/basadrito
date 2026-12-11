@@ -78,8 +78,10 @@ compose.desktop {
         jvmArgs += listOf("--enable-native-access=ALL-UNNAMED")
 
         nativeDistributions {
-            // Exe/Msi en Windows (jpackage exige WiX 3.x); Dmg para macOS y Deb para Linux.
-            targetFormats(TargetFormat.Exe, TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
+            // En Windows el instalador oficial lo produce Velopack desde release.yml
+            // (Basadrito-Windows-x64-Setup.exe, con actualizaciones). Aquí solo quedan los
+            // formatos nativos de macOS/Linux.
+            targetFormats(TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "Basadrito"
             packageVersion =
                 providers
