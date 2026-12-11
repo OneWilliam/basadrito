@@ -254,7 +254,7 @@ private fun HomeView(
             Modifier.weight(1.8f).fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
-            BasadritoAvatar3D(Modifier.fillMaxSize().widthIn(max = 560.dp))
+            ConsultantAvatar(Modifier.fillMaxSize().widthIn(max = 560.dp))
         }
         Spacer(Modifier.height(16.dp))
         Text(
@@ -367,7 +367,7 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
                         .border(BorderStroke(1.5.dp, palette.accent), CircleShape)
                 )
             }
-            BasadritoAvatar3D(Modifier.fillMaxHeight(0.74f).aspectRatio(1f))
+            ConsultantAvatar(Modifier.fillMaxHeight(0.74f).aspectRatio(1f))
         }
         Column(
             Modifier.fillMaxSize().padding(horizontal = 20.dp),

@@ -702,6 +702,19 @@ private fun AppearanceCard(
                 SettingsSwitch(sidebarVisible, onCheckedChange = appearance::setSidebarVisible)
             }
         }
+        val desktopPreferences = LocalDesktopPreferences.current
+        if (desktopPreferences != null) {
+            DesktopDivider()
+            SettingsRowLayout("Avatar en 2D", "Usa la mascota ilustrada en el consultor") {
+                val prefer2D by desktopPreferences.prefer2D.collectAsState()
+                SettingsSwitch(prefer2D, onCheckedChange = desktopPreferences::setPrefer2D)
+            }
+            DesktopDivider()
+            SettingsRowLayout("Mantener en la bandeja", "Mantiene las notificaciones al cerrar la ventana") {
+                val stayInTray by desktopPreferences.stayInTray.collectAsState()
+                SettingsSwitch(stayInTray, onCheckedChange = desktopPreferences::setStayInTray)
+            }
+        }
         DesktopDivider()
         SettingsRowLayout("Idioma", "Idioma de la aplicación") {
             LanguageChip {

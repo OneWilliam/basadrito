@@ -38,7 +38,7 @@ internal fun desktopUpdateControls(): AppUpdateControls? {
                         when {
                             result == "current" -> "Tienes la última versión."
                             result?.startsWith("ready:") == true ->
-                                "Versión ${result.substringAfter(':')} lista. Elige Salir en la bandeja de Windows para instalarla."
+                                "Versión ${result.substringAfter(':')} lista. Sal de Basadrito para instalarla."
                             else -> "No se pudieron consultar las actualizaciones."
                         }
                 } catch (_: IOException) {

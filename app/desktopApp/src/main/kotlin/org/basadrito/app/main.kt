@@ -2,7 +2,9 @@ package org.basadrito.app
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,7 +27,10 @@ import java.awt.event.AWTEventListener
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import java.awt.event.MouseEvent
+import java.nio.file.Path
 import javax.swing.SwingUtilities
+import org.basadrito.app.designsystem.LocalDesktopAvatarVisible
+import org.basadrito.app.designsystem.LocalDesktopPreferences
 import org.basadrito.app.designsystem.LocalWindowCaptionHeight
 import org.basadrito.app.designsystem.LocalWindowControlsInset
 import org.basadrito.app.designsystem.LocalWindowHitTestState
@@ -37,9 +42,20 @@ fun main() = application {
     val dependencies = remember { DesktopAppDependencies() }
     val updates = desktopUpdateControls()
     val notifications = remember { DesktopSystemNotifications() }
+    val desktopPreferences = remember { WindowsDesktopPreferences() }
+    val stayInTray by desktopPreferences.stayInTray.collectAsState()
     val piperVoice = remember { DesktopPiperVoice() }
     val whisperStt = remember { DesktopWhisperStt() }
     var windowVisible by remember { mutableStateOf(true) }
+    var activationRequest by remember { mutableStateOf(0) }
+    val showWindow: () -> Unit = {
+        windowVisible = true
+        activationRequest++
+    }
+    val activationFile = remember { System.getenv("BASADRITO_ACTIVATION_FILE")?.let { Path.of(it) } }
+    LaunchedEffect(activationFile) {
+        if (activationFile != null) watchDesktopActivation(activationFile, showWindow)
+    }
     val windowState = rememberWindowState(width = 1360.dp, height = 900.dp)
     val icon = remember {
         AppIcon.image(256)?.let { BitmapPainter(it.toComposeImageBitmap()) }
@@ -50,7 +66,10 @@ fun main() = application {
             )
     }
     val trayAvailable = remember {
-        notifications.start({ windowVisible = true }, { exitApplication() })
+        notifications.start(showWindow, { exitApplication() })
+    }
+    val closeWindow: () -> Unit = remember(trayAvailable, stayInTray) {
+        { if (trayAvailable && stayInTray) windowVisible = false else exitApplication() }
     }
     val decorations = remember {
         JBR.getWindowDecorations().also {
@@ -74,13 +93,20 @@ fun main() = application {
         }
     }
     Window(
-        onCloseRequest = { if (trayAvailable) windowVisible = false else exitApplication() },
+        onCloseRequest = closeWindow,
         visible = windowVisible,
         title = if (desktopBeta) "Basadrito Beta" else "Basadrito",
         state = windowState,
         icon = icon,
         undecorated = false,
     ) {
+        LaunchedEffect(window, activationRequest) {
+            if (activationRequest > 0) {
+                window.isMinimized = false
+                window.toFront()
+                window.requestFocus()
+            }
+        }
         // JBR lee las propiedades del título al adjuntarlo: cada cambio de tema
         // debe volver a adjuntar para que los botones nativos se pinten claros u oscuros.
         DisposableEffect(window) {
@@ -109,7 +135,7 @@ fun main() = application {
             onDispose { window.removeComponentListener(listener) }
         }
         val windowControls =
-            remember(window) {
+            remember(window, closeWindow) {
                 WindowControls(
                     minimize = { window.isMinimized = true },
                     toggleMaximize = {
@@ -117,7 +143,7 @@ fun main() = application {
                         window.extendedState =
                             if (nowMaximized) Frame.NORMAL else Frame.MAXIMIZED_BOTH
                     },
-                    close = { if (trayAvailable) windowVisible = false else exitApplication() },
+                    close = closeWindow,
                     isMaximized = { maximized },
                 )
             }
@@ -159,6 +185,8 @@ fun main() = application {
         }
         CompositionLocalProvider(
             LocalAppUpdateControls provides updates,
+            LocalDesktopPreferences provides desktopPreferences,
+            LocalDesktopAvatarVisible provides (windowVisible && !windowState.isMinimized),
             LocalWindowControlsInset provides windowControlsInset,
             LocalWindowCaptionHeight provides windowCaptionHeight,
             LocalWindowHitTestState provides hitTestState,

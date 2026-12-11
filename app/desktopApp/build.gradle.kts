@@ -24,6 +24,18 @@ dependencies {
     testImplementation(kotlin("test"))
 }
 
+if (System.getProperty("os.name").startsWith("Windows") &&
+    System.getProperty("os.arch") in listOf("amd64", "x86_64")
+) {
+    // Filament brings every desktop runtime transitively. This image only runs on Windows x64.
+    configurations.named("runtimeClasspath") {
+        val unusedRuntimes = listOf("linux-arm64", "linux-x64", "macos-arm64", "windows-arm64")
+        unusedRuntimes.forEach { platform ->
+            exclude(group = "io.github.erkko68.filament", module = "filament-jni-runtime-$platform")
+        }
+    }
+}
+
 // Native caption buttons over client content require JBR, not just the jbr-api dependency.
 val desktopRuntime = javaToolchains.launcherFor {
     languageVersion = JavaLanguageVersion.of(25)
@@ -93,6 +105,7 @@ compose.desktop {
             copyright = "© 2026 Basadrito"
             vendor = "Basadrito"
             windows {
+                iconFile.set(project.file("packaging/basadrito.ico"))
                 menuGroup = "Basadrito"
                 // Estable entre versiones: permite actualizar la instalación sin duplicarla.
                 upgradeUuid = "65B12EC2-A3EB-4846-80CE-85C4B14C149A"
@@ -106,6 +119,7 @@ compose.desktop {
 }
 
 tasks.withType<Test>().configureEach {
+    maxHeapSize = "512m"
     javaLauncher.set(desktopRuntime)
     jvmArgs("--enable-native-access=ALL-UNNAMED")
 }
