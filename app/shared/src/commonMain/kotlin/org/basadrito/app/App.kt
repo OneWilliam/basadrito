@@ -97,37 +97,48 @@ fun App(
             }
             return@BasadritoTheme
         }
-        AppNavigation(
-            state = state,
-            onUsernameChange = auth::setUsername,
-            onMoodlePasswordChange = auth::setMoodlePassword,
-            onIntranetPasswordChange = auth::setIntranetPassword,
-            onSignIn = { auth.signIn() },
-            createDashboardViewModel = container::createDashboardViewModel,
-            onSignOut = {
-                systemNotifications?.clear()
-                auth.signOut()
-            },
-            themeMode = themeMode,
-            onThemeChange = container.appearance::setMode,
-            backgroundGradient = backgroundGradient,
-            onBackgroundGradientChange = container.appearance::setBackgroundGradient,
-            onReconnect = { auth.restoreSession() },
-            createCalendarViewModel = container::createCalendarViewModel,
-            saveCourseFile = saveCourseFile,
-            openCourseFile = openCourseFile,
-            discardCourseFile = discardCourseFile,
-            selectAssignmentFile = selectAssignmentFile,
-            systemNotifications = systemNotifications,
-            onLoadAccounts = auth::loadLocalAccounts,
-            onSwitchAccount = { account ->
-                systemNotifications?.clear()
-                auth.switchAccount(account)
-            },
-            onDeleteAccount = {
-                systemNotifications?.clear()
-                auth.deleteCurrentAccountData()
-            },
-        )
+        val account = state.access?.accountId?.value
+        if (account != null)
+            org.basadrito.app.feature.settings.ReleaseWelcome(container.onboardingPreferences)
+        val messages =
+            androidx.compose.runtime.remember(container, account, state.access?.mode) {
+                account?.let { container.messages(it) }
+            }
+        androidx.compose.runtime.CompositionLocalProvider(
+            org.basadrito.app.feature.dashboard.LocalMessages provides messages
+        ) {
+            AppNavigation(
+                state = state,
+                onUsernameChange = auth::setUsername,
+                onMoodlePasswordChange = auth::setMoodlePassword,
+                onIntranetPasswordChange = auth::setIntranetPassword,
+                onSignIn = { auth.signIn() },
+                createDashboardViewModel = container::createDashboardViewModel,
+                onSignOut = {
+                    systemNotifications?.clear()
+                    auth.signOut()
+                },
+                themeMode = themeMode,
+                onThemeChange = container.appearance::setMode,
+                backgroundGradient = backgroundGradient,
+                onBackgroundGradientChange = container.appearance::setBackgroundGradient,
+                onReconnect = { auth.restoreSession() },
+                createCalendarViewModel = container::createCalendarViewModel,
+                saveCourseFile = saveCourseFile,
+                openCourseFile = openCourseFile,
+                discardCourseFile = discardCourseFile,
+                selectAssignmentFile = selectAssignmentFile,
+                systemNotifications = systemNotifications,
+                onLoadAccounts = auth::loadLocalAccounts,
+                onSwitchAccount = { account ->
+                    systemNotifications?.clear()
+                    auth.switchAccount(account)
+                },
+                onDeleteAccount = {
+                    systemNotifications?.clear()
+                    auth.deleteCurrentAccountData()
+                },
+            )
+        }
     }
 }

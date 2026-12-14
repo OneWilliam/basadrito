@@ -9,6 +9,9 @@ class AndroidOnboardingPreferences(context: Context) : OnboardingPreferences {
 
     override fun isCompleted() = preferences.getBoolean("completed", false)
 
+    override fun lastRelease(): String? = preferences.getString("release", null)
+    override fun markRelease(version: String) { preferences.edit().putString("release", version).apply() }
+
     override fun markCompleted() {
         preferences.edit().putBoolean("completed", true).apply()
     }

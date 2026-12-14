@@ -4,6 +4,10 @@ package org.basadrito.app.feature.onboarding
 interface OnboardingPreferences {
     fun isCompleted(): Boolean
 
+    fun lastRelease(): String? = null
+
+    fun markRelease(version: String) {}
+
     fun markCompleted()
 }
 

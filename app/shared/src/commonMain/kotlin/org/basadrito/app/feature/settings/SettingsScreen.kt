@@ -512,6 +512,7 @@ private fun UpdatesCard(updates: AppUpdateControls) {
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
+            ReleaseHistoryButton()
             updates.status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             OutlinedButton(onClick = updates.onCheck, enabled = !updates.checking) {
                 Text("Buscar actualizaciones")
@@ -733,7 +734,10 @@ private fun AppearanceCard(
             ThemeSegmented(themeMode, onThemeChange)
         }
         DesktopDivider()
-        SettingsRowLayout("Fondo degradado", "Textura de pantalla y tarjetas con los colores de tu paleta") {
+        SettingsRowLayout(
+            "Fondo degradado",
+            "Textura de pantalla y tarjetas con los colores de tu paleta",
+        ) {
             SettingsSwitch(backgroundGradient, onCheckedChange = onBackgroundGradientChange)
         }
         DesktopDivider()

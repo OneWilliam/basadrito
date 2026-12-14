@@ -8,6 +8,12 @@ internal class DesktopOnboardingPreferences : OnboardingPreferences {
 
     override fun isCompleted(): Boolean = preferences.getBoolean("completed", false)
 
+    override fun lastRelease(): String? = preferences.get("release", null)
+
+    override fun markRelease(version: String) {
+        preferences.put("release", version)
+    }
+
     override fun markCompleted() {
         preferences.putBoolean("completed", true)
     }

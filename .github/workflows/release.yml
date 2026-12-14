@@ -184,6 +184,9 @@ jobs:
       group: basadrito-release-${{ needs.version.outputs.channel }}
       cancel-in-progress: false
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           path: release-assets
@@ -218,6 +221,13 @@ jobs:
             echo "::error::El tag $tag debe ser posterior al release $latest de su canal."
             exit 1
           fi
+          notes=(--generate-notes)
+          resources=app/shared/src/commonMain/composeResources
+          source="$resources/files/changelog/$VERSION.md"
+          if [[ -f "$source" ]]; then
+            sed "s|](tour_|](https://raw.githubusercontent.com/$GH_REPO/$tag/$resources/drawable/tour_|g" "$source" > "$RUNNER_TEMP/notes.md"
+            notes=(--notes-file "$RUNNER_TEMP/notes.md")
+          fi
           cd release-assets
           package=( *-full.nupkg )
           test "${#package[@]}" -eq 1
@@ -225,7 +235,7 @@ jobs:
           files=(Basadrito-Android.apk Basadrito-Windows-x64-Setup.exe android-update.json "$feed" "${package[0]}")
           sha256sum "${files[@]}" > SHA256SUMS.txt
           if [[ -z "$existing" ]]; then
-            gh release create "$tag" --verify-tag --draft --generate-notes --title "Basadrito $VERSION" "${flags[@]}"
+            gh release create "$tag" --verify-tag --draft "${notes[@]}" --title "Basadrito $VERSION" "${flags[@]}"
           fi
           gh release upload "$tag" --clobber "${files[@]}" SHA256SUMS.txt
           gh release edit "$tag" --draft=false "${flags[@]}"
