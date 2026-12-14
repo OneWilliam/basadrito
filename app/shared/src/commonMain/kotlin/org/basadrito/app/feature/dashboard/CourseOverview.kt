@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -145,14 +146,65 @@ internal fun CourseOverview(
 }
 
 @Composable
-internal fun CourseSkeleton() {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        repeat(2) {
+internal fun LoadingLines() {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(.84f, .62f).forEach { width ->
             Spacer(
-                Modifier.fillMaxWidth()
-                    .height(74.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
+                Modifier.fillMaxWidth(width)
+                    .height(12.dp)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .10f), CircleShape)
             )
+        }
+    }
+}
+
+@Composable
+internal fun LoadingRows(count: Int) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        repeat(count) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(
+                    Modifier.size(38.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                )
+                LoadingLines()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CourseSkeleton() {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = if (maxWidth >= 980.dp) 3 else if (maxWidth >= 720.dp) 2 else 1
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(2) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    repeat(columns) {
+                        Surface(Modifier.weight(1f), shape = RoundedCornerShape(20.dp)) {
+                            Column(
+                                Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                LoadingRows(1)
+                                LoadingLines()
+                                Spacer(
+                                    Modifier.fillMaxWidth()
+                                        .height(5.dp)
+                                        .background(
+                                            MaterialTheme.colorScheme.surfaceVariant,
+                                            CircleShape,
+                                        )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -343,6 +343,7 @@ internal fun CourseDetailScreen(
                                                 }
                                             }
                                     }
+                                    CoursePeople(course.id)
                                 }
                             }
                             Column(
@@ -368,8 +369,7 @@ internal fun CourseDetailScreen(
                                                 fontWeight = FontWeight.SemiBold,
                                             )
                                             when {
-                                                grades == null ->
-                                                    Text("Consultando calificaciones…")
+                                                grades == null -> LoadingRows(2)
                                                 grades.isFailure ->
                                                     Text("Calificaciones no disponibles.")
                                                 grade == null ->

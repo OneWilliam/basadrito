@@ -222,12 +222,14 @@ fun HomeRoute(
                             rows = attendance,
                             global = globalPercent,
                             hasData = attendanceRows != null,
+                            loading = academic.isRefreshing,
                             modifier = Modifier.fillMaxWidth().height(metrics.attendanceHeight),
                             metrics = metrics,
                         )
                         PendingCard(
                             tasks = pending,
                             tasksKnown = academic.snapshot.tasks != null,
+                            refreshing = academic.isRefreshing,
                             partial = academic.tasksPartial || academic.hasUnknownTaskStatus,
                             courses = state.courses,
                             classRow = focusClass,

@@ -368,6 +368,7 @@ internal fun HomeDesktop(
                 rows = attendance,
                 global = globalAttendance,
                 hasData = attendanceRows != null,
+                loading = feed.isRefreshing,
                 metrics = metrics,
                 modifier = m,
             )
@@ -377,6 +378,7 @@ internal fun HomeDesktop(
             PendingCard(
                 tasks = pending,
                 tasksKnown = feed.snapshot.tasks != null,
+                refreshing = feed.isRefreshing,
                 partial = feed.tasksPartial || feed.hasUnknownTaskStatus,
                 courses = courses,
                 classRow = focusClass,
@@ -422,7 +424,8 @@ internal fun HomeDesktop(
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             DesktopPageHeader(
-                title = if (this@BoxWithConstraints.maxWidth < 480.dp) greeting else "$greeting, $name",
+                title =
+                    if (this@BoxWithConstraints.maxWidth < 480.dp) greeting else "$greeting, $name",
                 subtitle = subtitle,
                 // Sin botón de actualizar: el refresco ocurre al abrir y desde el aviso de estado.
             )
@@ -599,27 +602,13 @@ private fun DashSectionTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/**
- * Personas recientes: el diseño de Figma la muestra con compañeros de equipo. La app aún no tiene
- * fuente de interacciones, así que se declara el vacío en lugar de inventar nombres.
- */
 @Composable
 internal fun RecentPeopleCard(
     metrics: DashMetrics = DashMetrics.Expanded,
     modifier: Modifier = Modifier,
 ) {
     DesktopCard(modifier, radius = dashCardRadius, padding = metrics.padding) {
-        DashCardTitle(
-            "Personas recientes",
-            fontSize = metrics.cardTitle,
-            lineHeight = metrics.cardTitleLine,
-        )
-        Spacer(Modifier.height(4.dp))
-        DashCardSubtitle("Últimas interacciones de equipo")
-        Spacer(Modifier.height(19.dp))
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
-            DesktopEmpty("Aún no hay interacciones de equipo registradas.")
-        }
+        RecentContacts()
     }
 }
 
@@ -1632,10 +1621,15 @@ internal fun AverageCard(
     val palette = LocalGlassPalette.current
     val shape = RoundedCornerShape(16.dp)
     Box(
-        modifier.clip(shape).background(palette.card).border(BorderStroke(0.75.dp, palette.cardBorder), shape),
+        modifier
+            .clip(shape)
+            .background(palette.card)
+            .border(BorderStroke(0.75.dp, palette.cardBorder), shape),
         propagateMinConstraints = true,
     ) {
-        if (LocalAppearancePreferences.current?.backgroundGradient?.collectAsState()?.value == true) {
+        if (
+            LocalAppearancePreferences.current?.backgroundGradient?.collectAsState()?.value == true
+        ) {
             Dither(Modifier.matchParentSize(), strength = .14f)
         }
         Column(Modifier.fillMaxWidth().padding(19.25.dp)) {
@@ -1671,7 +1665,9 @@ internal fun AverageCard(
             if (delta != null) {
                 Row(
                     Modifier.clip(RoundedCornerShape(50))
-                        .background(Brush.verticalGradient(listOf(palette.cardTop, palette.cardBottom)))
+                        .background(
+                            Brush.verticalGradient(listOf(palette.cardTop, palette.cardBottom))
+                        )
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1767,6 +1763,7 @@ internal fun AttendanceCard(
     rows: List<AttendanceSummary>,
     global: Double?,
     hasData: Boolean,
+    loading: Boolean = false,
     modifier: Modifier = Modifier,
     metrics: DashMetrics = DashMetrics.Expanded,
 ) {
@@ -1787,6 +1784,32 @@ internal fun AttendanceCard(
         }
         Spacer(Modifier.height(32.dp))
         when {
+            !hasData && loading ->
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    repeat(4) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Spacer(
+                                Modifier.weight(1f)
+                                    .height(12.dp)
+                                    .background(palette.muted.copy(alpha = .16f), CircleShape)
+                            )
+                            Spacer(
+                                Modifier.width(metrics.attendanceBarWidth)
+                                    .height(metrics.attendanceBarHeight)
+                                    .background(palette.muted.copy(alpha = .16f), CircleShape)
+                            )
+                            Spacer(
+                                Modifier.width(44.dp)
+                                    .height(12.dp)
+                                    .background(palette.muted.copy(alpha = .16f), CircleShape)
+                            )
+                        }
+                    }
+                }
             !hasData ->
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopStart) {
                     DesktopEmpty("Asistencias sin datos.")
@@ -2068,6 +2091,7 @@ internal fun ClassStatusChip(status: String) {
 internal fun PendingCard(
     tasks: List<AcademicTask>?,
     tasksKnown: Boolean,
+    refreshing: Boolean = false,
     partial: Boolean,
     courses: List<CourseSummary>,
     classRow: AcademicClass?,
@@ -2104,8 +2128,11 @@ internal fun PendingCard(
     val shownTasks = visibleTasks?.take(limit).orEmpty()
     val personalCount = visibleTasks?.size ?: 0
     val eventCount = if (classVisible) 1 else 0
+    val loading = refreshing && !tasksKnown
     val counts =
-        if (selectedLabel != null) {
+        if (loading) selectedLabel ?: "Consultando entregas…"
+        else if (!tasksKnown) "Entregas sin confirmar"
+        else if (selectedLabel != null) {
             buildString {
                 append(personalCount)
                     .append(if (personalCount == 1) " pendiente" else " pendientes")
@@ -2151,7 +2178,7 @@ internal fun PendingCard(
                 DashChip(verticalPadding = 4.dp) {
                     DashChipText(
                         tasks?.let { "${it.size}${if (partial) "+" else ""} por hacer" }
-                            ?: "Sin datos"
+                            ?: if (loading) "…" else "Sin datos"
                     )
                 }
             }
@@ -2176,6 +2203,7 @@ internal fun PendingCard(
                 PendingListColumn(
                     tasks = visibleTasks,
                     shownTasks = shownTasks,
+                    loading = loading,
                     counts = counts,
                     partial = partial,
                     courses = courses,
@@ -2196,6 +2224,7 @@ internal fun PendingCard(
                 PendingListColumn(
                     tasks = visibleTasks,
                     shownTasks = shownTasks,
+                    loading = loading,
                     counts = counts,
                     partial = partial,
                     courses = courses,
@@ -2217,6 +2246,7 @@ internal fun PendingCard(
 private fun PendingListColumn(
     tasks: List<AcademicTask>?,
     shownTasks: List<AcademicTask>,
+    loading: Boolean,
     counts: String,
     partial: Boolean,
     courses: List<CourseSummary>,
@@ -2256,7 +2286,14 @@ private fun PendingListColumn(
         )
         Spacer(Modifier.height(10.dp))
         when {
-            tasks == null -> DesktopEmpty("Las tareas aún no están disponibles.")
+            loading -> {
+                LoadingRows(if (classRow == null) 2 else 1)
+                if (classRow != null) ClassAgendaRow(classRow, now, rowHeight)
+            }
+            tasks == null -> {
+                DesktopEmpty("Las tareas aún no están disponibles.")
+                if (classRow != null) ClassAgendaRow(classRow, now, rowHeight)
+            }
             shownTasks.isEmpty() ->
                 DesktopEmpty(
                     when {
@@ -2361,9 +2398,7 @@ private fun WeekStrip(
     }
 }
 
-/**
- * Tarjeta de día pulsable: no navega, filtra "Mis pendientes y eventos" al día con [onSelect].
- */
+/** Tarjeta de día pulsable: no navega, filtra "Mis pendientes y eventos" al día con [onSelect]. */
 @Composable
 private fun WeekDayCard(
     day: WeekDayCell,

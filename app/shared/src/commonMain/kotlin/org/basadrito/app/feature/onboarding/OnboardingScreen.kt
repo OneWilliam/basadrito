@@ -87,6 +87,7 @@ fun OnboardingScreen(
         }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 760.dp
+        val artGap = if (maxWidth >= 1080.dp) 56.dp else 36.dp
         val horizontal = if (wide) 40.dp else 20.dp
         Dither(Modifier.matchParentSize(), hero = true)
         Spacer(
@@ -139,7 +140,7 @@ fun OnboardingScreen(
                     if (wide) {
                         Row(
                             Modifier.fillMaxSize(),
-                            horizontalArrangement = Arrangement.spacedBy(32.dp),
+                            horizontalArrangement = Arrangement.spacedBy(artGap),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(
@@ -164,7 +165,7 @@ fun OnboardingScreen(
                                     .verticalScroll(rememberScrollState())
                                     .heightIn(min = h),
                                 verticalArrangement =
-                                    Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                                    Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Box(
@@ -276,9 +277,12 @@ private fun TourArt(asset: DrawableResource, index: Int, wide: Boolean) {
         Image(
             painterResource(asset),
             null,
-            Modifier.aspectRatio(if (wide) 1024f / 800 else 360f / 800)
-                .clip(shape)
-                .border(1.dp, Color.White.copy(alpha = .24f), shape),
+            Modifier.clip(shape)
+                .background(if (wide) DarkGlass.base else LightGlass.base)
+                .border(1.dp, Color.White.copy(alpha = .22f), shape)
+                .padding(if (wide) 20.dp else 10.dp)
+                .aspectRatio(if (wide) 1024f / 800 else 360f / 800)
+                .clip(RoundedCornerShape(8.dp)),
             contentScale = ContentScale.Fit,
         )
     }

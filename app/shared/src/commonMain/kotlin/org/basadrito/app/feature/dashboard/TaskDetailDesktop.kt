@@ -240,7 +240,7 @@ private fun StatementCard(description: String, loading: Boolean, hasAttachments:
         when {
             description.isNotBlank() ->
                 Text(description, color = palette.muted, fontSize = 13.sp, lineHeight = 20.sp)
-            loading -> DesktopEmpty("Consultando el enunciado…")
+            loading -> LoadingLines()
             hasAttachments ->
                 DesktopEmpty(
                     "El docente no escribió una descripción; revisa los adjuntos de esta tarea."
@@ -277,7 +277,7 @@ private fun AttachmentsCard(
                         TaskAttachmentRow(attachment, canDownload) { onDownload(attachment) }
                     }
                 }
-            loading -> DesktopEmpty("Consultando los adjuntos…")
+            loading -> LoadingRows(1)
             else -> DesktopEmpty("El enunciado no tiene adjuntos.")
         }
     }
@@ -407,7 +407,7 @@ private fun SubmissionCard(
         }
         Spacer(Modifier.height(12.dp))
         when {
-            detail == null && ui.loading -> DesktopEmpty("Consultando tu entrega…")
+            detail == null && ui.loading -> LoadingRows(1)
             detail == null ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DesktopEmpty("No se pudo consultar tu entrega.")

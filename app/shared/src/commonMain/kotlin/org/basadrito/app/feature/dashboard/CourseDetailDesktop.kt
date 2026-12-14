@@ -336,6 +336,7 @@ private fun CourseHeaderBlock(
             CourseGlyph(course, 44.dp)
             Text(
                 courseDisplayName(course.name),
+                modifier = Modifier.weight(1f),
                 color = palette.strong,
                 fontSize = 26.sp,
                 lineHeight = 32.sp,
@@ -343,6 +344,7 @@ private fun CourseHeaderBlock(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            CoursePeople(course.id)
         }
         if (subtitle.isNotBlank()) {
             Spacer(Modifier.height(3.dp))
@@ -433,7 +435,7 @@ private fun GradesPanel(
         }
         Spacer(Modifier.height(14.dp))
         when {
-            grades == null -> DesktopEmpty("Consultando calificaciones…")
+            grades == null -> LoadingRows(2)
             grades.isFailure ->
                 DesktopEmpty("No se pudieron consultar las calificaciones de este curso.")
             grade == null -> DesktopEmpty("Intranet no publica calificaciones para este curso.")
@@ -1238,7 +1240,7 @@ internal fun VirtualClassroom(
         }
         if (!onlyTasks)
             when {
-                contents == null -> DesktopEmpty("Consultando aula virtual…")
+                contents == null -> LoadingRows(3)
                 contents.isFailure -> DesktopEmpty("No se pudo consultar el aula virtual.")
                 sections.isEmpty() -> DesktopEmpty("Sin secciones publicadas.")
                 else ->

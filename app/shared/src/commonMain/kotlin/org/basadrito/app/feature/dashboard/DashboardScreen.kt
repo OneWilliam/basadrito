@@ -254,7 +254,8 @@ fun DashboardScreen(
                                 )
                             AcademicDataStatus(snapshotState, localOnly)
                             AcademicWarnings(academic)
-                            if (isLoading && filtered.isEmpty()) CourseSkeleton()
+                            if (isLoading && courses.isEmpty() && errorMessage == null)
+                                CourseSkeleton()
                             if (errorMessage != null) {
                                 TextButton(onRetry, enabled = !isLoading) { Text("Reintentar") }
                             }
@@ -357,7 +358,7 @@ private fun CoursesDesktop(
                 palette.warning,
             )
         if (localOnly) DesktopNotice("Sin conexión · lectura local de esta cuenta", palette.muted)
-        if (isLoading && filtered.isEmpty()) CourseSkeleton()
+        if (isLoading && courses.isEmpty() && errorMessage == null) CourseSkeleton()
         if (errorMessage != null)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(errorMessage, Modifier.weight(1f), color = palette.warning, fontSize = 12.sp)
@@ -368,7 +369,9 @@ private fun CoursesDesktop(
         Spacer(Modifier.height(14.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
-                !isLoading && filtered.isEmpty() -> EmptyCourses(query)
+                filtered.isEmpty() &&
+                    (!isLoading || courses.isNotEmpty()) &&
+                    errorMessage == null -> EmptyCourses(query)
                 gridView ->
                     CourseGrid(filtered, courses, academic, gradeList, wide) { onCourse(it) }
                 else -> CourseList(filtered, courses, academic, gradeList) { onCourse(it) }

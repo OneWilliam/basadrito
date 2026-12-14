@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import org.basadrito.app.feature.dashboard.LoadingRows
 
 @Composable
 fun SessionRecoveryScreen(state: AuthUiState, onRetry: () -> Unit, onSignIn: () -> Unit) {
@@ -29,31 +30,35 @@ fun SessionRecoveryScreen(state: AuthUiState, onRetry: () -> Unit, onSignIn: () 
                 },
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                val tint = MaterialTheme.colorScheme.surfaceVariant
-                Spacer(
-                    Modifier.fillMaxWidth(.4f)
-                        .height(28.dp)
-                        .background(tint, RoundedCornerShape(12.dp))
-                )
-                Spacer(
-                    Modifier.fillMaxWidth(.6f)
-                        .height(16.dp)
-                        .background(tint, RoundedCornerShape(8.dp))
-                )
+                Text("Inicio", style = MaterialTheme.typography.headlineMedium)
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val count = if (maxWidth >= 720.dp) 3 else 1
+                    val titles =
+                        listOf(
+                            "Progreso del semestre",
+                            "Tu asistencia",
+                            "Tu semana",
+                            "Clases de hoy",
+                        )
+                    val columns = if (maxWidth >= 840.dp) 2 else 1
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        repeat(3) {
+                        titles.chunked(columns).forEach { row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                repeat(count) {
-                                    Spacer(
-                                        Modifier.weight(1f)
-                                            .height(128.dp)
-                                            .background(
-                                                tint.copy(alpha = .5f),
-                                                RoundedCornerShape(20.dp),
+                                row.forEach { title ->
+                                    Surface(
+                                        Modifier.weight(1f),
+                                        shape = RoundedCornerShape(20.dp),
+                                    ) {
+                                        Column(
+                                            Modifier.padding(18.dp),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            Text(
+                                                title,
+                                                style = MaterialTheme.typography.titleMedium,
                                             )
-                                    )
+                                            LoadingRows(2)
+                                        }
+                                    }
                                 }
                             }
                         }
