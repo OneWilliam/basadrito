@@ -33,6 +33,8 @@ class AcademicRepositoryImpl(
     private val academicDiagnostics: AcademicDiagnostics = ConsoleAcademicDiagnostics,
     private val files: CourseFileCache? = null,
 ) : AcademicRepository {
+    override fun messages(account: String): CampusMessages = MoodleMessages(session, account)
+
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeNewTasks(): Flow<List<NewAcademicTask>> =
         session.activeConnection.flatMapLatest { connection ->

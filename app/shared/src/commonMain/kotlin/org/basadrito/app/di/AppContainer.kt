@@ -21,7 +21,7 @@ import org.basadrito.app.feature.onboarding.OnboardingViewModel
 class AppContainer(
     private val authRepository: AuthRepository,
     private val coursesRepository: CoursesRepository,
-    private val onboardingPreferences: OnboardingPreferences = MemoryOnboardingPreferences(),
+    internal val onboardingPreferences: OnboardingPreferences = MemoryOnboardingPreferences(),
     val appearance: AppearancePreferences = MemoryAppearancePreferences(),
     private val academicRepository: AcademicRepository = NoAcademicRepository,
     private val personalRepository: PersonalAgendaRepository = NoPersonalAgendaRepository,
@@ -34,6 +34,8 @@ class AppContainer(
     fun createAuthViewModel(): AuthViewModel {
         return AuthViewModel(authRepository)
     }
+
+    internal fun messages(account: String) = academicRepository.messages(account)
 
     fun createDashboardViewModel(): DashboardViewModel =
         DashboardViewModel(

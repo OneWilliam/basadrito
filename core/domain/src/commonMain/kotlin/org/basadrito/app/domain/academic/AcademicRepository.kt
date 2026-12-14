@@ -200,6 +200,8 @@ typealias CourseFileSaver =
     suspend (String, Int, String, String, DownloadSource) -> DownloadedCourseFile
 
 interface AcademicRepository {
+    fun messages(account: String): CampusMessages? = null
+
     fun observe(): Flow<AcademicFeed>
 
     fun observeNewTasks(): Flow<List<NewAcademicTask>> = kotlinx.coroutines.flow.flowOf(emptyList())

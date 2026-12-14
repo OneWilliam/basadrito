@@ -225,6 +225,9 @@ data class SubmissionFileArea(
 
 @Serializable
 data class EnrolledUser(
+    val profileimageurlsmall: String? = null,
+    val profileimageurl: String? = null,
+    val description: String = "",
     val id: Int = 0,
     val username: String = "",
     val fullname: String = "",
@@ -278,3 +281,31 @@ data class ModuleContent(
     @SerialName("fileurl") val fileUrl: String = "",
     val mimetype: String = "",
 )
+
+@Serializable internal data class MoodleThreads(val conversations: List<MoodleThread> = emptyList())
+
+@Serializable
+internal data class MoodleThread(
+    val members: List<MoodleMember> = emptyList(),
+    val messages: List<MoodleMessage> = emptyList(),
+    val unreadcount: Int = 0,
+)
+
+@Serializable
+internal data class MoodleMember(
+    val id: Int,
+    val fullname: String,
+    val profileimageurl: String? = null,
+    val profileimageurlsmall: String? = null,
+    val canmessage: Boolean? = null,
+)
+
+@Serializable
+internal data class MoodleMessage(
+    val id: Long,
+    val useridfrom: Int,
+    val text: String,
+    val timecreated: Long,
+)
+
+@Serializable internal data class MoodleSent(val msgid: Long = -1, val errormessage: String? = null)

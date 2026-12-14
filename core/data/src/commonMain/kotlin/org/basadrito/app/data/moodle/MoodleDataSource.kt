@@ -15,7 +15,7 @@ import org.basadrito.app.data.moodle.dto.SubmissionStatus
 
 data class AssignmentBatch(val assignments: List<Assignment>, val warnings: List<JsonElement>)
 
-class MoodleDataSource(private val api: MoodleClient) {
+class MoodleDataSource(internal val api: MoodleClient) {
 
     suspend fun login(username: String, password: String): Result<MoodleSession> = apiCall {
         val token =

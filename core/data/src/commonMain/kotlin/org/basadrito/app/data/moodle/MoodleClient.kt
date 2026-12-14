@@ -213,6 +213,52 @@ class MoodleClient(
             .build()
     }
 
+    internal suspend fun conversations(session: MoodleSession, offset: Int): MoodleThreads =
+        request(
+            session.token,
+            "core_message_get_conversations",
+            Parameters.build {
+                append("userid", session.userId.toString())
+                append("type", "1")
+                append("limitfrom", offset.toString())
+                append("limitnum", "30")
+            },
+        )
+
+    internal suspend fun history(session: MoodleSession, peer: Int, offset: Int): MoodleThread =
+        try {
+            request(
+                session.token,
+                "core_message_get_conversation_between_users",
+                Parameters.build {
+                    append("userid", session.userId.toString())
+                    append("otheruserid", peer.toString())
+                    append("messagelimit", "50")
+                    append("messageoffset", offset.toString())
+                    append("newestmessagesfirst", "1")
+                },
+            )
+        } catch (e: MoodleQueryFailure) {
+            if (e.safeCode != "errorconversationdoesnotexist") throw e
+            MoodleThread()
+        }
+
+    internal suspend fun sendMessage(session: MoodleSession, peer: Int, text: String) {
+        require(peer > 0 && peer != session.userId && text.isNotBlank() && text.length <= 4000)
+        val receipt =
+            request<List<MoodleSent>>(
+                    session.token,
+                    "core_message_send_instant_messages",
+                    Parameters.build {
+                        append("messages[0][touserid]", peer.toString())
+                        append("messages[0][text]", text)
+                        append("messages[0][textformat]", "2")
+                    },
+                )
+                .single()
+        check(receipt.msgid > 0 && receipt.errormessage.isNullOrBlank())
+    }
+
     private suspend inline fun <reified T> request(
         token: String,
         function: String,

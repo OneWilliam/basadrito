@@ -3,6 +3,7 @@ package org.basadrito.app.data.moodle
 /** Only known, non-user-provided identifiers are allowed into diagnostics. */
 internal fun safeMoodleCode(code: String?): String =
     when (code?.lowercase()) {
+        "errorconversationdoesnotexist" -> "errorconversationdoesnotexist"
         "invalidtoken" -> "invalidtoken"
         "requireloginerror" -> "requireloginerror"
         "notloggedin" -> "notloggedin"
