@@ -14,8 +14,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,14 +94,8 @@ internal enum class DashBreakpoint {
     Expanded,
 }
 
-/**
- * Medidas por breakpoint. Las columnas son anchos en px del lienzo de Figma y [gridWidth] es la
- * suma de columnas más separaciones, usada para escalar el grid cuando la ventana no llega al
- * lienzo de referencia.
- */
 internal data class DashMetrics(
     val breakpoint: DashBreakpoint,
-    val gridWidth: Dp,
     val padding: Dp,
     val gap: Dp,
     val weekWidth: Dp,
@@ -145,7 +141,6 @@ internal data class DashMetrics(
         val Compact =
             DashMetrics(
                 breakpoint = DashBreakpoint.Compact,
-                gridWidth = 390.dp,
                 padding = 20.75.dp,
                 gap = 16.dp,
                 weekWidth = 390.dp,
@@ -186,7 +181,6 @@ internal data class DashMetrics(
         val Medium =
             DashMetrics(
                 breakpoint = DashBreakpoint.Medium,
-                gridWidth = 794.dp,
                 padding = 24.dp,
                 gap = 24.dp,
                 weekWidth = 385.dp,
@@ -227,7 +221,6 @@ internal data class DashMetrics(
         val Expanded =
             DashMetrics(
                 breakpoint = DashBreakpoint.Expanded,
-                gridWidth = 1281.dp,
                 padding = 23.25.dp,
                 gap = 24.dp,
                 weekWidth = 437.dp,
@@ -357,11 +350,6 @@ internal fun HomeDesktop(
     // y los anchos/altos que recibe cada tarjeta.
     BoxWithConstraints(modifier.fillMaxSize()) {
         val metrics = dashMetricsFor(maxWidth)
-        // Si la ventana no llega al lienzo de referencia las columnas se escalan
-        // en bloque; nunca se reparten con pesos fijos.
-        val scale = (maxWidth / metrics.gridWidth).coerceIn(0f, 1f)
-        fun column(value: Dp): Dp = value * scale
-
         val weekSlot: @Composable (Modifier) -> Unit = { m -> WeekCard(week, period, metrics, m) }
         val attendanceSlot: @Composable (Modifier) -> Unit = { m ->
             AttendanceCard(
@@ -430,84 +418,146 @@ internal fun HomeDesktop(
                 // Sin botón de actualizar: el refresco ocurre al abrir y desde el aviso de estado.
             )
             Spacer(Modifier.height(22.dp))
-            when (metrics.breakpoint) {
-                // Compacto: una columna apilada de 390 px sobre el lienzo de 430.
-                DashBreakpoint.Compact ->
-                    Column(
-                        Modifier.width(column(metrics.gridWidth)),
-                        verticalArrangement = Arrangement.spacedBy(metrics.gap),
-                    ) {
-                        weekSlot(Modifier.fillMaxWidth().height(metrics.rowOneHeight))
-                        attendanceSlot(Modifier.fillMaxWidth().height(metrics.attendanceHeight))
-                        pendingSlot(Modifier.fillMaxWidth().height(metrics.rowTwoHeight))
-                        todaySlot(Modifier.fillMaxWidth().height(metrics.todayHeight))
-                        performanceSlot(Modifier.fillMaxWidth())
-                        peopleSlot(Modifier.fillMaxWidth().height(metrics.peopleHeight))
-                    }
-                // Medio: dos columnas de 385. "Tu semana" necesita el ancho
-                // completo para sus dos listas internas.
-                DashBreakpoint.Medium ->
-                    Column(
-                        Modifier.width(column(metrics.gridWidth)),
-                        verticalArrangement = Arrangement.spacedBy(metrics.gap),
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
-                            weekSlot(
-                                Modifier.width(column(metrics.weekWidth))
-                                    .height(metrics.rowOneHeight)
-                            )
-                            attendanceSlot(
-                                Modifier.width(column(metrics.attendanceWidth))
-                                    .height(metrics.attendanceHeight)
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
-                            pendingSlot(
-                                Modifier.width(column(metrics.pendingWidth))
-                                    .height(metrics.rowTwoHeight)
-                            )
-                            todaySlot(
-                                Modifier.width(column(metrics.todayWidth))
-                                    .height(metrics.todayHeight)
-                            )
-                        }
-                        performanceSlot(Modifier.fillMaxWidth())
-                        peopleSlot(Modifier.fillMaxWidth().height(metrics.peopleHeight))
-                    }
-                // Expandido: 437 / 436 / 360 y 895 + 360, como el volcado.
-                DashBreakpoint.Expanded ->
-                    Column(
-                        Modifier.width(column(metrics.gridWidth)),
-                        verticalArrangement = Arrangement.spacedBy(metrics.gap),
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
-                            weekSlot(
-                                Modifier.width(column(metrics.weekWidth))
-                                    .height(metrics.rowOneHeight)
-                            )
-                            attendanceSlot(
-                                Modifier.width(column(metrics.attendanceWidth))
-                                    .height(metrics.attendanceHeight)
-                            )
-                            peopleSlot(
-                                Modifier.width(column(metrics.peopleWidth))
-                                    .height(metrics.peopleHeight)
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
-                            pendingSlot(
-                                Modifier.width(column(metrics.pendingWidth))
-                                    .height(metrics.rowTwoHeight)
-                            )
-                            todaySlot(
-                                Modifier.width(column(metrics.todayWidth))
-                                    .height(metrics.todayHeight)
-                            )
-                        }
-                        performanceSlot(Modifier.fillMaxWidth())
-                    }
-            }
+            HomeCards(
+                metrics,
+                weekSlot,
+                attendanceSlot,
+                peopleSlot,
+                pendingSlot,
+                todaySlot,
+                performanceSlot,
+            )
             Spacer(Modifier.height(metrics.gap))
+        }
+    }
+}
+
+@Composable
+internal fun HomeCards(
+    metrics: DashMetrics,
+    week: @Composable (Modifier) -> Unit,
+    attendance: @Composable (Modifier) -> Unit,
+    people: @Composable (Modifier) -> Unit,
+    pending: @Composable (Modifier) -> Unit,
+    today: @Composable (Modifier) -> Unit,
+    performance: @Composable (Modifier) -> Unit,
+    stacked: Boolean = metrics.breakpoint == DashBreakpoint.Compact,
+) {
+    val gap = Arrangement.spacedBy(metrics.gap)
+    val full = Modifier.fillMaxWidth()
+    val wide = metrics.breakpoint == DashBreakpoint.Expanded
+    Column(full, verticalArrangement = gap) {
+        if (stacked) {
+            week(full.height(metrics.rowOneHeight))
+            attendance(full.height(metrics.attendanceHeight))
+            pending(full.height(metrics.rowTwoHeight))
+            today(full.height(metrics.todayHeight))
+        } else {
+            Row(full, horizontalArrangement = gap) {
+                week(Modifier.weight(metrics.weekWidth.value).height(metrics.rowOneHeight))
+                attendance(
+                    Modifier.weight(metrics.attendanceWidth.value).height(metrics.attendanceHeight)
+                )
+                if (wide)
+                    people(Modifier.weight(metrics.peopleWidth.value).height(metrics.peopleHeight))
+            }
+            Row(full, horizontalArrangement = gap) {
+                pending(Modifier.weight(metrics.pendingWidth.value).height(metrics.rowTwoHeight))
+                today(Modifier.weight(metrics.todayWidth.value).height(metrics.todayHeight))
+            }
+        }
+        performance(full)
+        if (!wide || stacked) people(full.height(metrics.peopleHeight))
+    }
+}
+
+@Composable
+internal fun RestoringHome() {
+    val palette = LocalGlassPalette.current
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+        val mobile = maxWidth < 840.dp
+        val rail =
+            LocalAppearancePreferences.current?.sidebarVisible?.collectAsState()?.value ?: true
+        val start = if (mobile) 20.dp else if (rail) 120.dp else 26.dp
+        val end = if (mobile) 20.dp else 26.dp
+        val metrics = dashMetricsFor(maxWidth - start - end)
+        val tint = palette.muted.copy(alpha = .15f)
+        @Composable
+        fun block(modifier: Modifier) {
+            Spacer(modifier.background(tint, RoundedCornerShape(8.dp)))
+        }
+        @Composable
+        fun card(mod: Modifier, title: String, body: @Composable ColumnScope.() -> Unit) {
+            DesktopCard(mod, radius = dashCardRadius, padding = metrics.padding) {
+                DashCardTitle(
+                    title,
+                    fontSize = metrics.cardTitle,
+                    lineHeight = metrics.cardTitleLine,
+                )
+                Spacer(Modifier.height(20.dp))
+                body()
+            }
+        }
+        Column(
+            Modifier.fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = start, end = end, top = if (mobile) 16.dp else 94.dp)
+        ) {
+            block(Modifier.fillMaxWidth(.46f).height(30.dp))
+            Spacer(Modifier.height(8.dp))
+            block(Modifier.fillMaxWidth(.34f).height(14.dp))
+            Spacer(Modifier.height(26.dp))
+            HomeCards(
+                metrics,
+                week = {
+                    card(it, if (mobile) "Semestre" else "Progreso del semestre") {
+                        block(Modifier.fillMaxWidth(.68f).height(metrics.weekNumberHeight))
+                        Spacer(Modifier.height(18.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            repeat(19) { block(Modifier.weight(1f).height(metrics.barHeight)) }
+                        }
+                    }
+                },
+                attendance = {
+                    card(it, "Tu asistencia") {
+                        repeat(5) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                block(Modifier.weight(1f).height(12.dp))
+                                block(Modifier.width(metrics.attendanceBarWidth).height(10.dp))
+                                block(Modifier.width(44.dp).height(12.dp))
+                            }
+                            Spacer(Modifier.height(16.dp))
+                        }
+                    }
+                },
+                people = { card(it, "Conversaciones") { LoadingRows(2) } },
+                pending = {
+                    card(it, "Tu semana") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            repeat(7) { block(Modifier.weight(1f).height(94.dp)) }
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        DashSectionTitle("Mis pendientes y eventos")
+                        repeat(3) {
+                            Spacer(Modifier.height(12.dp))
+                            block(Modifier.fillMaxWidth().height(metrics.listRowHeight))
+                        }
+                    }
+                },
+                today = {
+                    card(it, "Clases de hoy") {
+                        block(Modifier.fillMaxWidth().height(108.dp))
+                        Spacer(Modifier.height(16.dp))
+                        LoadingLines()
+                    }
+                },
+                performance = {
+                    card(it, "Rendimiento académico") {
+                        block(Modifier.fillMaxWidth().height(116.dp))
+                    }
+                },
+                stacked = mobile,
+            )
         }
     }
 }
@@ -608,7 +658,9 @@ internal fun RecentPeopleCard(
     modifier: Modifier = Modifier,
 ) {
     DesktopCard(modifier, radius = dashCardRadius, padding = metrics.padding) {
-        RecentContacts()
+        CompositionLocalProvider(LocalContentColor provides LocalGlassPalette.current.strong) {
+            RecentContacts()
+        }
     }
 }
 
@@ -766,7 +818,8 @@ internal fun WeekCard(
     DesktopCard(modifier, radius = dashCardRadius, padding = metrics.padding) {
         Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
             DashCardTitle(
-                "Progreso del semestre",
+                if (metrics.breakpoint == DashBreakpoint.Compact) "Semestre"
+                else "Progreso del semestre",
                 Modifier.weight(1f),
                 fontSize = metrics.cardTitle,
                 lineHeight = metrics.cardTitleLine,
@@ -810,7 +863,7 @@ internal fun WeekCard(
             // letra, se acorta con puntos suspensivos cuando no cabe.
             Text(
                 week?.let {
-                    "de ${it.second} · ${(it.first * 100.0 / it.second).roundToInt()} % del semestre"
+                    "de ${it.second} · ${(it.first * 100.0 / it.second).roundToInt()} %"
                 } ?: (period?.let { "Calendario del $it sin fechas" } ?: "Calendario sin datos"),
                 color = palette.strong,
                 fontSize = metrics.weekSuffix,
@@ -2159,7 +2212,7 @@ internal fun PendingCard(
                     lineHeight = metrics.cardTitleLine,
                 )
                 Text(
-                    weekRange?.let { "$it · Entregas, eventos y trabajo en equipo" }
+                    weekRange?.let { "$it · Entregas y eventos" }
                         ?: if (partial) "Lista parcial · Moodle, Intranet y universidad"
                         else "Moodle, Intranet y universidad",
                     color = palette.muted,
@@ -2192,51 +2245,27 @@ internal fun PendingCard(
             )
             Spacer(Modifier.height(18.dp))
         }
-        // En expandido la tarjeta es de dos columnas (411 + 412); en compacto y
-        // medio las listas se apilan para no comprimir las filas.
-        val listClass = if (classVisible) classRow else null
-        if (metrics.breakpoint == DashBreakpoint.Expanded) {
-            Row(
-                Modifier.fillMaxWidth().weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-            ) {
-                PendingListColumn(
-                    tasks = visibleTasks,
-                    shownTasks = shownTasks,
-                    loading = loading,
-                    counts = counts,
-                    partial = partial,
-                    courses = courses,
-                    classRow = listClass,
-                    now = now,
-                    rowHeight = metrics.listRowHeight,
-                    dayLabel = selectedLabel,
-                    onClearDay = { selectedDay = null },
-                    modifier = Modifier.weight(411f).fillMaxHeight(),
-                )
-                GroupPendingColumn(Modifier.weight(412f).fillMaxHeight())
-            }
-        } else {
-            Column(
-                Modifier.fillMaxWidth().weight(1f),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                PendingListColumn(
-                    tasks = visibleTasks,
-                    shownTasks = shownTasks,
-                    loading = loading,
-                    counts = counts,
-                    partial = partial,
-                    courses = courses,
-                    classRow = listClass,
-                    now = now,
-                    rowHeight = metrics.listRowHeight,
-                    dayLabel = selectedLabel,
-                    onClearDay = { selectedDay = null },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                GroupPendingColumn(Modifier.fillMaxWidth())
-            }
+        val groups = org.basadrito.app.feature.tools.ToolAvailability.COMMUNITIES
+        Row(
+            Modifier.weight(1f).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            PendingListColumn(
+                tasks = visibleTasks,
+                shownTasks = shownTasks,
+                loading = loading,
+                counts = counts,
+                partial = partial,
+                courses = courses,
+                classRow = if (classVisible) classRow else null,
+                now = now,
+                rowHeight = metrics.listRowHeight,
+                dayLabel = selectedLabel,
+                onClearDay = { selectedDay = null },
+                modifier =
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+            )
+            if (groups) GroupPendingColumn(Modifier.weight(1f))
         }
     }
 }
@@ -2326,10 +2355,6 @@ private fun PendingListColumn(
     }
 }
 
-/**
- * Columna "Pendientes grupales" del diseño (412 x 252, radio 24): sin fuente de equipos, el estado
- * vacío es explícito y no inventa nombres ni pendientes.
- */
 @Composable
 private fun GroupPendingColumn(modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current

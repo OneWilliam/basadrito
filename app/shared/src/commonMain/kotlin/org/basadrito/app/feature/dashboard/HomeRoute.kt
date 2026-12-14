@@ -184,7 +184,7 @@ fun HomeRoute(
                             .fillMaxWidth()
                             .align(Alignment.CenterHorizontally)
                             .padding(horizontal = 20.dp)
-                            .padding(top = 16.dp, bottom = 24.dp),
+                            .padding(top = 16.dp, bottom = 116.dp),
                         verticalArrangement = Arrangement.spacedBy(metrics.gap),
                     ) {
                         if (

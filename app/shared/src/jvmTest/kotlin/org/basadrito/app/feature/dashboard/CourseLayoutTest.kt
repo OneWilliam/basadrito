@@ -161,6 +161,7 @@ class CourseLayoutTest {
                 "mcp",
                 "chat",
                 "notes",
+                "search",
                 "loading",
             )) {
             val owner =
@@ -182,13 +183,27 @@ class CourseLayoutTest {
                                 if (page == "loading") {
                                     CourseSkeleton()
                                 } else if (page == "notes") {
-                                    androidx.compose.foundation.layout.Column(
-                                        Modifier.padding(20.dp)
-                                    ) {
-                                        ReleaseNoteContent(
-                                            "## Novedades\n- **Personas** y mensajes\n![Aula](tour_course_desktop.png)"
+                                    ReleasePanel("0.1.0-beta.6") {}
+                                } else if (page == "search") {
+                                    val results =
+                                        org.basadrito.app.navigation.searchHits(
+                                            "program",
+                                            courses,
+                                            feed.snapshot,
+                                            mapOf(42 to sections),
                                         )
-                                    }
+                                    org.basadrito.app.navigation.CommandPanel(
+                                        "program",
+                                        {},
+                                        results,
+                                        true,
+                                        true,
+                                        false,
+                                        0,
+                                        {},
+                                        {},
+                                        {},
+                                    )
                                 } else if (page == "chat") {
                                     val sample =
                                         object : CampusMessages {
@@ -485,7 +500,15 @@ private fun PreviewFrame(page: String, width: Int, content: @Composable () -> Un
             "consultant" -> AppDestination.Consultant
             else -> null
         }
-    if (destination != null && width < 840) {
+    if (page == "notes" || page == "search") {
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxSize(),
+            contentAlignment = androidx.compose.ui.Alignment.Center,
+        ) {
+            Dither(Modifier.fillMaxSize())
+            content()
+        }
+    } else if (destination != null && width < 840) {
         MainNavigationScaffold(destination, {}, backgroundGradient = true, content = content)
     } else {
         if (destination != null) Dither(Modifier.fillMaxSize())

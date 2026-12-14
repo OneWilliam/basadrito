@@ -148,7 +148,7 @@ fun AveragesScreen(
                 onBack = onBack,
                 scrolled = scroll.value > 0,
             ) {
-                Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 92.dp)) {
                     Spacer(Modifier.height(84.dp))
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -766,7 +766,7 @@ fun CourseTargetScreen(
                 onBack = onBack,
                 scrolled = scroll.value > 0,
             ) {
-                Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 92.dp)) {
                     Spacer(Modifier.height(84.dp))
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp),

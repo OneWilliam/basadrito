@@ -220,7 +220,7 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
                     LazyColumn(
                         Modifier.weight(1f),
                         state = scroll,
-                        contentPadding = PaddingValues(bottom = 16.dp),
+                        contentPadding = PaddingValues(bottom = 108.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         item(key = "month") {
@@ -404,22 +404,31 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
                                 }
                             }
                         }
-                    }
-                    Button(
-                        { edit = PersonalItem("", "", kind = PersonalKind.EVENT, date = day) },
-                        Modifier.fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                            .height(48.dp),
-                        colors =
-                            ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.onSurface,
-                                contentColor = MaterialTheme.colorScheme.surface,
-                            ),
-                        shape = RoundedCornerShape(16.dp),
-                    ) {
-                        DeskIcon(DeskIconKind.PLUS, Modifier.size(18.dp), LocalContentColor.current)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Agregar evento", fontSize = 14.sp)
+                        item {
+                            Button(
+                                {
+                                    edit =
+                                        PersonalItem("", "", kind = PersonalKind.EVENT, date = day)
+                                },
+                                Modifier.fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .height(48.dp),
+                                colors =
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.onSurface,
+                                        contentColor = MaterialTheme.colorScheme.surface,
+                                    ),
+                                shape = RoundedCornerShape(16.dp),
+                            ) {
+                                DeskIcon(
+                                    DeskIconKind.PLUS,
+                                    Modifier.size(18.dp),
+                                    LocalContentColor.current,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("Agregar evento", fontSize = 14.sp)
+                            }
+                        }
                     }
                 }
             }

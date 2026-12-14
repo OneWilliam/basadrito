@@ -79,7 +79,10 @@ internal fun TaskDetailDesktop(
                 Modifier.widthIn(max = 1280.dp)
                     .fillMaxWidth()
                     .padding(horizontal = if (compact) 16.dp else 0.dp)
-                    .padding(top = if (compact) 16.dp else 0.dp, bottom = 32.dp)
+                    .padding(
+                        top = if (compact) 16.dp else 0.dp,
+                        bottom = if (compact) 124.dp else 32.dp,
+                    )
             ) {
                 DesktopOutlinePill(
                     "Volver al curso",

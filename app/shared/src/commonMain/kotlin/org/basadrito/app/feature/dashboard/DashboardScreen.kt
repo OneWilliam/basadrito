@@ -132,7 +132,7 @@ fun DashboardScreen(
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = scroll,
-                    contentPadding = PaddingValues(top = 76.dp, bottom = 16.dp),
+                    contentPadding = PaddingValues(top = 76.dp, bottom = 108.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item(key = "course-header") {
@@ -252,7 +252,13 @@ fun DashboardScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onBackground,
                                 )
-                            AcademicDataStatus(snapshotState, localOnly)
+                            CourseSummaryStrip(courses, academic.snapshot.credits)
+                            if (
+                                localOnly ||
+                                    snapshotState.refreshFailed ||
+                                    snapshotState.cacheWarning != null
+                            )
+                                AcademicDataStatus(snapshotState, localOnly)
                             AcademicWarnings(academic)
                             if (isLoading && courses.isEmpty() && errorMessage == null)
                                 CourseSkeleton()
@@ -310,13 +316,9 @@ private fun CoursesDesktop(
 ) {
     val palette = LocalGlassPalette.current
     val gradeList = grades
-    val subtitle =
-        if (isLoading && snapshotState.source == null) "Consultando cursos…"
-        else courseSubtitle(courses, academic.snapshot.credits)
     Column(Modifier.fillMaxSize()) {
         DesktopPageHeader(
             title = "Mis cursos",
-            subtitle = subtitle,
             actions = {
                 ViewModeToggle(grid = gridView, onGrid = onGridView)
             },
@@ -352,6 +354,7 @@ private fun CoursesDesktop(
             FilterPills(courses.size, todayCount, pendingCount, academic, filter, onFilter)
         }
         Spacer(Modifier.height(12.dp))
+        CourseSummaryStrip(courses, academic.snapshot.credits)
         if (!sessionRemembered)
             DesktopNotice(
                 "No se pudo recordar el acceso. Al volver a abrir la app tendrás que iniciar sesión.",
@@ -1091,15 +1094,34 @@ private fun scheduleLabel(classes: List<AcademicClass>?): String {
     return "$day ${first.startTime}-${first.endTime}"
 }
 
-private fun courseSubtitle(courses: List<CourseSummary>, credits: CreditProgress?): String {
+@Composable
+private fun CourseSummaryStrip(courses: List<CourseSummary>, credits: CreditProgress?) {
     val period = courses.mapNotNull(::coursePeriod).distinct().singleOrNull()
     val week = academicWeek(courses, Clock.System.now().epochSeconds)
-    val weekText = week?.let { "Semana ${it.first} de ${it.second}" } ?: "Semana por confirmar"
-    return buildString {
-        append(period?.let { "Semestre $it" } ?: "Semestre sin datos")
-        append(" · ${courses.size} ${if (courses.size == 1) "curso" else "cursos"}")
-        credits?.let { append(" · ${wholeText(it.total)} créditos") }
-        append(" · $weekText")
+    val details =
+        listOfNotNull(
+            period?.let { "Semestre $it" },
+            week?.let { "Semana ${it.first} de ${it.second}" },
+            credits?.let {
+                "${wholeText(it.approved)} de ${wholeText(it.total)} créditos aprobados"
+            },
+        )
+    if (details.isEmpty()) return
+    val palette = LocalGlassPalette.current
+    Surface(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = palette.card,
+    ) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            details.forEach {
+                Text(it, color = palette.strong, style = MaterialTheme.typography.labelLarge)
+            }
+        }
     }
 }
 
