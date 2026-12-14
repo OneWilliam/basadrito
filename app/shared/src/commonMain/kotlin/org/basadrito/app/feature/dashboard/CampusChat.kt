@@ -79,8 +79,9 @@ internal fun RecentContacts() {
     LaunchedEffect(repo, open) { if (repo != null && !open) recent = repo.recent(0) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "Personas recientes",
+            "Conversaciones",
             Modifier.weight(1f),
+            color = LocalGlassPalette.current.strong,
             style = MaterialTheme.typography.titleMedium,
         )
         TextButton(
@@ -90,7 +91,7 @@ internal fun RecentContacts() {
             },
             enabled = repo != null,
         ) {
-            Text("Chats")
+            Text("Ver todas")
         }
     }
     val contacts = recent?.getOrNull()
@@ -99,7 +100,7 @@ internal fun RecentContacts() {
         recent == null -> LoadingRows(1)
         contacts == null ->
             Text(
-                "No se pudo consultar Moodle. Abre Chats para reintentar.",
+                "No se pudo consultar Moodle. Abre Ver todas para reintentar.",
                 style = MaterialTheme.typography.bodySmall,
             )
         contacts.isEmpty() ->
@@ -108,25 +109,37 @@ internal fun RecentContacts() {
                 style = MaterialTheme.typography.bodySmall,
             )
         else ->
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                 items(contacts) { thread ->
-                    Column(
-                        Modifier.width(72.dp)
+                    Row(
+                        Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .clickable {
                                 peer = thread.person
                                 open = true
                             }
-                            .padding(4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         PersonPhoto(thread.person)
-                        Text(
-                            thread.person.name.substringBefore(' '),
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                thread.person.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = LocalGlassPalette.current.strong,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                thread.preview.ifBlank { "Abrir conversación" },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LocalGlassPalette.current.muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (thread.unread > 0) Badge { Text(thread.unread.toString()) }
                     }
                 }
             }
@@ -317,6 +330,7 @@ internal fun ColumnScope.ChatPanel(
     var messages by remember { mutableStateOf<List<CampusMessage>?>(null) }
     var draft by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
+    var sent by remember { mutableStateOf(false) }
     var sendFailed by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     var paging by remember { mutableStateOf(false) }
@@ -419,10 +433,12 @@ internal fun ColumnScope.ChatPanel(
                     }
                 }
         }
+    if (sent && error) Text("Mensaje enviado. El historial sigue sin estar disponible.")
     if (error || sendFailed) {
         Text(
             if (sendFailed) "Envío sin confirmar. Revisa el historial antes de repetirlo."
-            else "No se pudo consultar el historial de Moodle.",
+            else if (sent) "Vuelve a intentar la consulta."
+            else "No se pudo cargar el historial. Puedes seguir escribiendo.",
             color = MaterialTheme.colorScheme.error,
         )
         TextButton({
@@ -449,10 +465,11 @@ internal fun ColumnScope.ChatPanel(
                         scope.launch {
                             try {
                                 val result = repo.send(peer.id, draft.trim())
+                                sent = result.isSuccess
                                 sendFailed = result.isFailure
                                 if (result.isSuccess) {
                                     draft = ""
-                                    scroll.scrollToItem(0)
+                                    if (messages != null) scroll.scrollToItem(0)
                                 }
                                 refresh++
                             } finally {
@@ -461,7 +478,7 @@ internal fun ColumnScope.ChatPanel(
                         }
                     }
                 },
-                enabled = !sending && draft.isNotBlank() && messages != null,
+                enabled = !sending && draft.isNotBlank(),
             ) {
                 DeskIcon(
                     DeskIconKind.SEND,

@@ -233,6 +233,8 @@ class MoodleClient(
                 Parameters.build {
                     append("userid", session.userId.toString())
                     append("otheruserid", peer.toString())
+                    append("includecontactrequests", "0")
+                    append("includeprivacyinfo", "1")
                     append("messagelimit", "50")
                     append("messageoffset", offset.toString())
                     append("newestmessagesfirst", "1")

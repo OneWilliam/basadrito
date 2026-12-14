@@ -31,6 +31,8 @@ class MoodleMessagesTest {
                             }
                             "core_message_get_conversation_between_users" -> {
                                 assertEquals("7", form["otheruserid"])
+                                assertEquals("0", form["includecontactrequests"])
+                                assertEquals("1", form["includeprivacyinfo"])
                                 assertEquals("50", form["messageoffset"])
                                 """{"messages":[{"id":9,"useridfrom":7,"text":"Hola","timecreated":42}]}"""
                             }
@@ -46,6 +48,39 @@ class MoodleMessagesTest {
                 api.conversations(me, 30).conversations.single().members.single().fullname,
             )
             assertEquals("Hola", api.history(me, 7, 50).messages.single().text)
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun acceptsPositiveSendReceiptAfterHistoryFailure() = runTest {
+        val client =
+            createHttpClient(
+                MockEngine { req ->
+                    val form =
+                        parseQueryString(
+                            (req.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+                        )
+                    val json =
+                        when (form["wsfunction"]) {
+                            "core_message_get_conversation_between_users" ->
+                                """{"exception":"moodle_exception","errorcode":"invalidparameter","message":"invalid"}"""
+                            "core_message_send_instant_messages" -> {
+                                assertEquals("7", form["messages[0][touserid]"])
+                                assertEquals("Hola", form["messages[0][text]"])
+                                assertEquals("2", form["messages[0][textformat]"])
+                                """[{"msgid":42,"errormessage":null}]"""
+                            }
+                            else -> error("Unexpected request")
+                        }
+                    respond(json, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            )
+        try {
+            val api = MoodleClient(client)
+            assertFailsWith<MoodleQueryFailure> { api.history(me, 7, 0) }
+            api.sendMessage(me, 7, "Hola")
         } finally {
             client.close()
         }
