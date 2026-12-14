@@ -86,7 +86,8 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
                 else -> null
             }
         val explanation =
-            uploadRestriction(fileEnabled, drafts) ?: editRestriction(attempt, replaceExisting, drafts)
+            uploadRestriction(fileEnabled, drafts)
+                ?: editRestriction(attempt, replaceExisting, drafts)
         return AssignmentUploadPolicy(explanation == null, explanation, maxBytes, drafts ?: true)
     }
 
@@ -158,7 +159,10 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
         val draft = submission?.status == "draft"
         val policy = resolved.assignment.uploadPolicy(attempt)
         val drafts = policy.drafts
-        val canSubmit = drafts && draft && attempt.canSubmit == true && files.isNotEmpty()
+        val canSubmit =
+            resolved.assignment.teamSubmission == 0 &&
+                resolved.assignment.submissionDrafts == 1 &&
+                attempt?.canConfirmDraft() == true
         val submitExplanation =
             when {
                 !drafts && state == SubmissionState.SUBMITTED ->
@@ -166,6 +170,10 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
                 !drafts ->
                     "Esta tarea no usa borradores: al adjuntar el archivo, Moodle registra la " +
                         "entrega de inmediato."
+                draft && resolved.assignment.teamSubmission != 0 ->
+                    "Confirma las entregas grupales en Moodle."
+                draft && resolved.assignment.submissionDrafts != 1 ->
+                    "Comprueba la configuración de la entrega en Moodle."
                 draft && files.isEmpty() -> "El borrador no tiene archivos para enviar."
                 state == SubmissionState.SUBMITTED || attempt?.graded == true ->
                     "La entrega ya se envió a calificación; la app no la reenvía."
@@ -346,27 +354,64 @@ class MoodleAssignmentSubmissionRepository(private val session: AcademicSession)
             requireNotNull(resolved.attempt) { "No hay un borrador guardado para confirmar." }
         val submission =
             requireNotNull(attempt.submission) { "No hay un borrador guardado para confirmar." }
-        require(attempt.canEdit == true) { "Moodle no permite editar esta entrega." }
+        require(resolved.assignment.submissionDrafts == 1) {
+            "La tarea no usa borradores confirmables."
+        }
         require(submission.status == "draft") {
             "La entrega ya no está en borrador; revisa Moodle antes de reintentar."
         }
         require(submission.submissionFiles.isNotEmpty()) {
             "El borrador no tiene archivos para enviar."
         }
-        require(attempt.canSubmit == true) { "Moodle no permite confirmar esta entrega." }
-        resolved.connection.clients.moodle
-            .submitForGrading(resolved.token, assignmentId, true)
-            .getOrThrow()
+        require(attempt.canConfirmDraft()) { "Moodle no permite confirmar esta entrega." }
         session.requireCurrent(resolved.connection)
-        val status =
-            resolved.connection.clients.moodle
-                .getSubmissionStatus(resolved.token, assignmentId)
-                .getOrThrow()
-                .lastAttempt
-                ?.submission
-                ?.status
-        require(status == "submitted") {
-            "Moodle no confirmó el envío. Revisa la entrega antes de reintentar."
-        }
+        // El POST puede haber llegado aunque se pierda la respuesta. Nunca repetirlo
+        // automáticamente.
+        confirmOnce(
+            send = {
+                resolved.connection.clients.moodle.submitForGrading(
+                    resolved.token,
+                    assignmentId,
+                    true,
+                )
+            },
+            status = {
+                session.requireCurrent(resolved.connection)
+                val result =
+                    resolved.connection.clients.moodle.getSubmissionStatus(
+                        resolved.token,
+                        assignmentId,
+                    )
+                session.requireCurrent(resolved.connection)
+                result.map { it.lastAttempt?.submission?.status }
+            },
+        )
     }
+}
+
+/** Moodle distingue editar archivos de confirmar un borrador ya guardado. */
+internal fun LastAttempt.canConfirmDraft() =
+    canSubmit == true &&
+        !graded &&
+        submission?.status == "draft" &&
+        submission.submissionFiles.isNotEmpty()
+
+internal suspend fun confirmOnce(
+    send: suspend () -> Result<Unit>,
+    status: suspend () -> Result<String?>,
+) {
+    val sent = send()
+    val observed = status()
+    if (observed.getOrNull() == "submitted") return
+    if (observed.isFailure || observed.getOrNull() == null)
+        throw IllegalStateException(
+            "No se pudo comprobar el resultado. Revisa Moodle antes de reintentar.",
+            observed.exceptionOrNull(),
+        )
+    if (sent.isFailure)
+        throw IllegalStateException(
+            "Moodle no confirmó la entrega. Revisa el borrador antes de reintentar.",
+            sent.exceptionOrNull(),
+        )
+    error("El estado aún no figura como enviado. Actualiza la entrega antes de reintentar.")
 }

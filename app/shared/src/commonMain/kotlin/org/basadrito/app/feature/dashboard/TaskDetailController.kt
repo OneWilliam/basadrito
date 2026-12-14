@@ -56,22 +56,30 @@ internal class TaskDetailController(
 
     /** Vuelve a la lista sin perder el estado del curso (pestaña, scroll y datos ya cargados). */
     fun close() {
-        if (state.submitting) return
+        if (state.submitting || state.savingDraft) return
         state = TaskDetailUiState()
         task = null
     }
 
     fun load() {
         val id = task?.id ?: return
-        if (state.loading) return
+        if (state.busy) return
         state = state.copy(loading = true, loadError = null)
         scope.launch {
             try {
                 val detail = model.assignmentDetail(accountId, courseId, id).getOrThrow()
-                state = state.copy(detail = detail, loading = false, loadError = null)
+                if (task?.id != id) return@launch
+                state =
+                    state.copy(
+                        detail = detail,
+                        loading = false,
+                        loadError = null,
+                        actionError = null,
+                    )
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
+                if (task?.id != id) return@launch
                 model.report(DiagnosticOperation.ASSIGNMENT_DETAIL, failure)
                 state =
                     state.copy(
@@ -205,7 +213,7 @@ internal class TaskDetailController(
     fun confirmSubmit() {
         val id = task?.id ?: return
         val detail = state.detail ?: return
-        if (state.submitting || state.savingDraft) return
+        if (!state.confirming || state.busy) return
         // Sin borradores, la confirmación es la del guardado: adjuntar ya envía.
         if (!detail.policy.drafts) {
             guardarDirecto()
@@ -218,7 +226,16 @@ internal class TaskDetailController(
             try {
                 model.submitAssignment(accountId, courseId, id).getOrThrow()
                 state =
-                    state.copy(submitting = false, success = "Entrega enviada para calificación.")
+                    state.copy(
+                        submitting = false,
+                        detail =
+                            detail.copy(
+                                canSubmit = false,
+                                canReplaceFile = false,
+                                state = org.basadrito.app.domain.academic.SubmissionState.SUBMITTED,
+                            ),
+                        success = "Entrega enviada para calificación.",
+                    )
                 reload(id)
                 model.loadCourses()
             } catch (cancelled: CancellationException) {
@@ -228,6 +245,7 @@ internal class TaskDetailController(
                 state =
                     state.copy(
                         submitting = false,
+                        detail = null,
                         actionError =
                             "No se pudo confirmar el envío: " +
                                 (failure.message ?: "revisa Moodle antes de reintentar."),
@@ -238,14 +256,22 @@ internal class TaskDetailController(
 
     /** Refresca el estado real sin borrar el mensaje de la última acción. */
     private fun reload(id: Int) {
+        state = state.copy(loading = true)
         scope.launch {
             try {
                 val detail = model.assignmentDetail(accountId, courseId, id).getOrThrow()
-                state = state.copy(detail = detail, loadError = null)
+                if (task?.id != id) return@launch
+                state = state.copy(detail = detail, loading = false, loadError = null)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
+                if (task?.id != id) return@launch
                 model.report(DiagnosticOperation.ASSIGNMENT_DETAIL, failure)
+                state =
+                    state.copy(
+                        loading = false,
+                        loadError = "Actualiza para comprobar el estado de la entrega.",
+                    )
             }
         }
     }
