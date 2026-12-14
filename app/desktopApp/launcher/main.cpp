@@ -102,12 +102,28 @@ static std::unique_ptr<Velopack::UpdateManager> createUpdateManager(const fs::pa
     return std::make_unique<Velopack::UpdateManager>(std::make_unique<Velopack::HttpSource>(url + "/releases/latest/download"));
 }
 
-static std::string prepareUpdate(Velopack::UpdateManager& manager) {
+struct DownloadProgress {
+    fs::path path;
+    std::string id;
+};
+
+static void reportProgress(void* context, size_t percent) noexcept {
+    try {
+        const auto& progress = *static_cast<DownloadProgress*>(context);
+        std::ofstream output(progress.path, std::ios::binary | std::ios::trunc);
+        output << progress.id << '\n' << percent << '\n';
+    } catch (const std::exception& error) {
+        log(error);
+    }
+}
+
+static std::string prepareUpdate(Velopack::UpdateManager& manager, DownloadProgress& progress) {
     try {
         if (const auto pending = manager.UpdatePendingRestart()) return "ready:" + pending->Version;
         const auto update = manager.CheckForUpdates();
         if (!update) return "current";
-        manager.DownloadUpdates(*update);
+        reportProgress(&progress, 0);
+        manager.DownloadUpdates(*update, reportProgress, &progress);
         return "ready:" + update->TargetFullRelease.Version;
     } catch (const std::exception& error) {
         log(error);
@@ -119,14 +135,15 @@ static void serveUpdates(Velopack::UpdateManager& manager, const fs::path& direc
     const auto request = directory / L"request";
     const auto response = directory / L"response";
     const auto temporary = directory / L"response.tmp";
-    auto status = prepareUpdate(manager);
+    std::string status;
     while (WaitForSingleObject(app, 500) == WAIT_TIMEOUT) {
         auto id = readText(request);
         if (id.empty()) continue;
         std::error_code ignored;
         fs::remove(request, ignored);
         if (id.size() != 36 || id.find_first_not_of("0123456789abcdefABCDEF-") != std::string::npos) continue;
-        if (!status.starts_with("ready:")) status = prepareUpdate(manager);
+        DownloadProgress progress{directory / L"progress", id};
+        if (!status.starts_with("ready:")) status = prepareUpdate(manager, progress);
         {
             std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
             output.exceptions(std::ios::failbit | std::ios::badbit);
@@ -136,7 +153,7 @@ static void serveUpdates(Velopack::UpdateManager& manager, const fs::path& direc
             "Publish update status");
     }
     if (const auto pending = manager.UpdatePendingRestart()) {
-        manager.WaitExitThenApplyUpdates(*pending, true, false);
+        manager.WaitExitThenApplyUpdates(*pending, true, readText(directory / L"restart") == pending->Version);
     }
 }
 

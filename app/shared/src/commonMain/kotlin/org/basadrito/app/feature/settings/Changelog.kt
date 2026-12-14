@@ -2,8 +2,9 @@ package org.basadrito.app.feature.settings
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -21,7 +22,7 @@ import basadrito.app.shared.generated.resources.*
 import org.basadrito.app.feature.onboarding.OnboardingPreferences
 import org.jetbrains.compose.resources.*
 
-private val versions = listOf("0.1.0-beta.5", "0.1.0-beta.4")
+private val versions = listOf("0.1.0-beta.6", "0.1.0-beta.5", "0.1.0-beta.4")
 private val imagePattern = Regex("""!\[(.*?)\]\(([^)]+)\)""")
 
 @Composable
@@ -49,45 +50,124 @@ internal fun ReleaseHistoryButton() {
 @OptIn(ExperimentalResourceApi::class)
 @Composable
 private fun ReleaseHistory(initial: String, close: () -> Unit) {
-    var version by remember { mutableStateOf(initial) }
     Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            Modifier.safeDrawingPadding()
-                .padding(16.dp)
-                .widthIn(max = 600.dp)
-                .fillMaxWidth()
-                .heightIn(max = 720.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-        ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text("Novedades", style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = close) { Text("Cerrar") }
-                }
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    versions.forEach { item ->
-                        FilterChip(version == item, { version = item }, { Text(item) })
-                    }
-                }
-                key(version) {
-                    val notes by
-                        produceState<String?>(null) {
-                            value = Res.readBytes("files/changelog/$version.md").decodeToString()
+        ReleasePanel(initial, close)
+    }
+}
+
+@OptIn(ExperimentalResourceApi::class)
+@Composable
+internal fun ReleasePanel(initial: String, close: () -> Unit) {
+    var version by remember { mutableStateOf(initial) }
+    Surface(
+        Modifier.safeDrawingPadding()
+            .padding(16.dp)
+            .widthIn(max = 860.dp)
+            .fillMaxWidth()
+            .heightIn(max = 720.dp)
+            .fillMaxHeight(),
+        shape = MaterialTheme.shapes.extraLarge,
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Novedades", style = MaterialTheme.typography.titleLarge)
+                TextButton(onClick = close) { Text("Cerrar") }
+            }
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val wide = maxWidth >= 580.dp
+                Column {
+                    if (!wide) {
+                        var menu by remember { mutableStateOf(false) }
+                        Box {
+                            OutlinedButton({ menu = true }, Modifier.fillMaxWidth()) {
+                                Text("Versión $version · Cambiar")
+                            }
+                            DropdownMenu(menu, { menu = false }) {
+                                versions.forEach { item ->
+                                    DropdownMenuItem(
+                                        { Text(item) },
+                                        {
+                                            version = item
+                                            menu = false
+                                        },
+                                    )
+                                }
+                            }
                         }
-                    Column(
-                        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    Row(
+                        Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        notes?.let { ReleaseNoteContent(it) } ?: LinearProgressIndicator()
+                        if (wide) {
+                            LazyColumn(Modifier.width(156.dp)) {
+                                items(versions) { item ->
+                                    NavigationDrawerItem(
+                                        label = { Text(item) },
+                                        selected = version == item,
+                                        onClick = { version = item },
+                                    )
+                                }
+                            }
+                            VerticalDivider()
+                        }
+                        key(version) {
+                            val notes by
+                                produceState<String?>(null) {
+                                    value =
+                                        Res.readBytes("files/changelog/$version.md")
+                                            .decodeToString()
+                                }
+                            Column(
+                                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                ReleaseCover(version)
+                                notes?.let { ReleaseNoteContent(it) } ?: LinearProgressIndicator()
+                            }
+                        }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ReleaseCover(version: String) {
+    val label =
+        when (version) {
+            "0.1.0-beta.6" -> "Búsqueda global"
+            "0.1.0-beta.5" -> "Personas y mensajes"
+            else -> "Tu aula virtual"
+        }
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = colors.surfaceContainerHigh,
+    ) {
+        Box {
+            org.basadrito.app.designsystem.Dither(Modifier.matchParentSize(), hero = true)
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Surface(shape = MaterialTheme.shapes.large, color = colors.surface) {
+                    Text(
+                        "v$version",
+                        Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+                Text(
+                    label,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                )
             }
         }
     }
@@ -102,6 +182,7 @@ internal fun ReleaseNoteContent(markdown: String) {
             val match = imagePattern.matchEntire(line)
             val asset =
                 when (match?.groupValues?.get(2)) {
+                    "tour_search.png" -> Res.drawable.tour_search
                     "tour_mcp.png" -> Res.drawable.tour_mcp
                     "tour_course_desktop.png" -> Res.drawable.tour_course_desktop
                     "tour_settings_mobile.png" -> Res.drawable.tour_settings_mobile
@@ -125,22 +206,35 @@ internal fun ReleaseNoteContent(markdown: String) {
                     }
             } else {
                 val heading = line.startsWith("#")
-                val body =
-                    line.trimStart('#').trimStart().let {
-                        if (it.startsWith("- ")) "• " + it.drop(2) else it
-                    }
-                Text(
-                    buildAnnotatedString {
-                        body.split("**").forEachIndexed { index, part ->
-                            if (index % 2 == 1)
-                                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(part) }
-                            else append(part)
-                        }
-                    },
-                    style =
-                        if (heading) MaterialTheme.typography.titleMedium
-                        else MaterialTheme.typography.bodyMedium,
-                )
+                val bullet = line.startsWith("- ")
+                val body = line.removePrefix("- ").trimStart('#').trimStart()
+                Row(
+                    Modifier.fillMaxWidth().padding(top = if (heading) 10.dp else 0.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (bullet)
+                        Text(
+                            "•",
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    Text(
+                        buildAnnotatedString {
+                            body.split("**").forEachIndexed { index, part ->
+                                if (index % 2 == 0) append(part)
+                                else
+                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                        append(part)
+                                    }
+                            }
+                        },
+                        Modifier.weight(1f),
+                        style =
+                            if (heading) MaterialTheme.typography.titleLarge
+                            else MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (heading) FontWeight.SemiBold else null,
+                    )
+                }
             }
         }
 }

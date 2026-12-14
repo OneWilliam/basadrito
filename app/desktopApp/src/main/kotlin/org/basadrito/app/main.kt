@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.res.loadImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -41,7 +42,7 @@ import org.basadrito.app.feature.settings.LocalAppUpdateControls
 
 fun main() = application {
     val dependencies = remember { DesktopAppDependencies() }
-    val updates = desktopUpdateControls()
+    val updates = desktopUpdateControls { exitApplication() }
     val notifications = remember { DesktopSystemNotifications() }
     val desktopPreferences = remember { WindowsDesktopPreferences() }
     val stayInTray by desktopPreferences.stayInTray.collectAsState()
@@ -117,7 +118,16 @@ fun main() = application {
             dependencies.close()
         }
     }
+    val searchShortcut = remember {
+        kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    }
     Window(
+        onPreviewKeyEvent = { event ->
+            event.isCtrlPressed &&
+                event.key == Key.K &&
+                event.type == KeyEventType.KeyDown &&
+                searchShortcut.tryEmit(Unit)
+        },
         onCloseRequest = closeWindow,
         visible = windowVisible,
         title = if (desktopBeta) "Basadrito Beta" else "Basadrito",
@@ -270,6 +280,7 @@ fun main() = application {
         }
         CompositionLocalProvider(
             org.basadrito.app.feature.settings.LocalMcp provides dependencies.mcp,
+            org.basadrito.app.navigation.LocalSearchShortcut provides searchShortcut,
             LocalAppUpdateControls provides updates,
             LocalDesktopPreferences provides desktopPreferences,
             LocalDesktopAvatarVisible provides (windowVisible && !windowState.isMinimized),

@@ -118,7 +118,7 @@ fun SettingsScreen(
             )
         } else {
             FeatureScreen("Ajustes", onBack, scrolled = scroll.value > 0) {
-                Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 92.dp)) {
                     Box(Modifier.fillMaxWidth().heightIn(min = 152.dp)) {
                         Column(
                             Modifier.widthIn(max = 640.dp)
@@ -513,10 +513,26 @@ private fun UpdatesCard(updates: AppUpdateControls) {
                 color = colors.onSurfaceVariant,
             )
             ReleaseHistoryButton()
-            updates.status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            OutlinedButton(onClick = updates.onCheck, enabled = !updates.checking) {
-                Text("Buscar actualizaciones")
+            val progress = updates.progress
+            if (progress != null) {
+                Text("Descargando actualización · $progress %")
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { progress / 100f },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                updates.status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                if (updates.checking)
+                    androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
             }
+            if (updates.onRestart != null)
+                androidx.compose.material3.Button(onClick = updates.onRestart) {
+                    Text("Reiniciar e instalar")
+                }
+            else
+                OutlinedButton(onClick = updates.onCheck, enabled = !updates.checking) {
+                    Text("Buscar actualizaciones")
+                }
         }
     }
 }
@@ -598,7 +614,7 @@ private fun ProfilePanel(
                     fontWeight = FontWeight.Medium,
                 )
             }
-            if (universityCode != null) {
+            if (universityCode != null && universityCode != access.student.username.trim()) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Código universitario $universityCode",

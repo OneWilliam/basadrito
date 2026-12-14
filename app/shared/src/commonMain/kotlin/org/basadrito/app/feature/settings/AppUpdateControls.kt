@@ -10,6 +10,8 @@ data class AppUpdateControls(
     val version: String,
     val status: String?,
     val checking: Boolean,
+    val progress: Int? = null,
+    val onRestart: (() -> Unit)? = null,
     val onCheck: () -> Unit,
 )
 
