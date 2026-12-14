@@ -127,7 +127,7 @@ internal fun homeNotices(
                 )
             )
     }
-    return issues + classes + tasks
+    return examNotices(courses, now) + issues + classes + tasks
 }
 
 /**

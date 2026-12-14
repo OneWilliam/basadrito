@@ -43,6 +43,7 @@ import org.basadrito.app.feature.dashboard.DashboardViewModel
 import org.basadrito.app.feature.dashboard.HomeNotifications
 import org.basadrito.app.feature.dashboard.HomeRoute
 import org.basadrito.app.feature.dashboard.homeNotices
+import org.basadrito.app.feature.dashboard.isExamNotice
 import org.basadrito.app.feature.settings.SettingsScreen
 import org.basadrito.app.feature.tools.CampusMapScreen
 import org.basadrito.app.feature.tools.ConsultantScreen
@@ -208,7 +209,7 @@ private fun AcademicNavigation(
         }
     LaunchedEffect(notices, delivery) {
         notices
-            .filter { it.id.startsWith("task:") || it.id.startsWith("class:") }
+            .filter { it.id.startsWith("task:") || it.id.startsWith("class:") || it.isExamNotice() }
             .forEach { delivery?.deliver(it.id, it.title, it.detail) }
     }
     LaunchedEffect(newTasks, systemNotifications, access.accountId, now) {
