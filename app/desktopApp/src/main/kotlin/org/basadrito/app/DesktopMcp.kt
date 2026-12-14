@@ -7,6 +7,11 @@ import io.modelcontextprotocol.spec.McpSchema
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.net.InetSocketAddress
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.*
 import java.util.prefs.Preferences
@@ -16,12 +21,15 @@ import kotlinx.coroutines.flow.update
 import org.basadrito.app.data.session.AcademicSession
 import org.basadrito.app.database.AcademicDatabase
 import org.basadrito.app.domain.academic.AcademicRepository
+import org.basadrito.app.feature.settings.McpClient
 import org.basadrito.app.feature.settings.McpControls
 import org.basadrito.app.feature.settings.McpStatus
+import org.basadrito.app.feature.settings.mcpTools
 import org.basadrito.app.mcp.*
 import tools.jackson.databind.json.JsonMapper
 
 internal class Approval(val name: String) {
+    @Volatile var grant: String? = null
     private val answer = CompletableFuture<Boolean>()
 
     fun answer(allow: Boolean) {
@@ -29,6 +37,76 @@ internal class Approval(val name: String) {
     }
 
     fun await() = runCatching { answer.get(45, TimeUnit.SECONDS) }.getOrDefault(false)
+}
+
+private fun digest(value: String) =
+    Base64.getUrlEncoder()
+        .withoutPadding()
+        .encodeToString(MessageDigest.getInstance("SHA-256").digest(value.toByteArray()))
+
+internal class IssuedKey(val id: String, val name: String, val secret: String)
+
+internal class McpGrants(root: Preferences, account: String) {
+    private val prefs = root.node(digest(account))
+    private val permissions = prefs.node("permissions")
+    private val scopes = ConcurrentHashMap<String, Set<String>>()
+    private val entries = ConcurrentHashMap<String, Pair<String, String>>()
+
+    init {
+        for (id in prefs.keys()) {
+            scopes[id] =
+                permissions.get(id, null)?.split(",")?.intersect(mcpTools.keys) ?: mcpTools.keys
+            val record = prefs.get(id, "").split(':', limit = 2)
+            if (record.size == 2) entries[id] = record[0] to record[1]
+        }
+    }
+
+    fun clients() =
+        entries
+            .map { McpClient(it.key, it.value.second, true, allowed = allowed(it.key)) }
+            .sortedBy { it.name }
+
+    @Synchronized
+    fun issue(label: String): IssuedKey {
+        val name = label.filterNot(Char::isISOControl).trim().take(64)
+        require(name.isNotBlank() && entries.size < 32)
+        val id = UUID.randomUUID().toString()
+        val secret =
+            Base64.getUrlEncoder().withoutPadding().encodeToString(SecureRandom().generateSeed(32))
+        val hash = digest(secret)
+        setTools(id, mcpTools.keys)
+        prefs.put(id, "$hash:$name")
+        prefs.flush()
+        entries[id] = hash to name
+        return IssuedKey(id, name, secret)
+    }
+
+    fun match(secret: String): String? {
+        if (secret.length != 43) return null
+        val hash = digest(secret)
+        return entries.entries.firstOrNull { it.value.first == hash }?.key
+    }
+
+    fun allowed(id: String): Set<String> = scopes[id].orEmpty()
+
+    @Synchronized
+    fun setTools(id: String, allowed: Set<String>) {
+        val selected = allowed.intersect(mcpTools.keys)
+        permissions.put(id, selected.joinToString(","))
+        permissions.flush()
+        scopes[id] = selected
+    }
+
+    fun contains(id: String) = entries.containsKey(id)
+
+    @Synchronized
+    fun revoke(id: String) {
+        entries.remove(id)
+        scopes.remove(id)
+        permissions.remove(id)
+        prefs.remove(id)
+        prefs.flush()
+    }
 }
 
 internal class DesktopMcp(
@@ -48,6 +126,63 @@ internal class DesktopMcp(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var listener: LocalMcpServer? = null
     private var closed = false
+    @Volatile private var grants: McpGrants? = null
+    @Volatile private var owner: AcademicSession.Login? = null
+    val issued = MutableStateFlow<IssuedKey?>(null)
+
+    @Synchronized
+    override fun addClient(name: String): Boolean {
+        val access = grants ?: return false
+        if (session.currentLogin !== owner || issued.value != null) return false
+        val key = runCatching { access.issue(name) }.getOrNull() ?: return false
+        issued.value = key
+        listener?.publish() ?: state.update { it.copy(clients = access.clients()) }
+        return true
+    }
+
+    @Synchronized
+    fun rememberClient(pending: Approval): Boolean {
+        if (request.value !== pending || !addClient(pending.name)) return false
+        pending.grant = issued.value?.id
+        pending.answer(true)
+        return true
+    }
+
+    fun copySecret(key: IssuedKey) {
+        if (issued.value === key && session.currentLogin === owner)
+            Toolkit.getDefaultToolkit()
+                .systemClipboard
+                .setContents(StringSelection(key.secret), null)
+    }
+
+    @Synchronized
+    override fun setTools(id: String, allowed: Set<String>) {
+        val access = grants ?: return
+        if (session.currentLogin !== owner) return
+        try {
+            if (access.contains(id)) access.setTools(id, allowed)
+            else listener?.setTemporaryTools(id, allowed)
+            listener?.publish() ?: state.update { it.copy(clients = access.clients()) }
+        } catch (_: java.util.prefs.BackingStoreException) {
+            state.update { it.copy(error = "No se pudo guardar el cambio de permisos.") }
+        }
+    }
+
+    @Synchronized
+    override fun revoke(id: String) {
+        val access = grants ?: return
+        if (session.currentLogin !== owner) return
+        if (issued.value?.id == id) issued.value = null
+        val failed = runCatching { access.revoke(id) }.isFailure
+        listener?.disconnect(id) ?: state.update { it.copy(clients = access.clients()) }
+        if (failed)
+            state.update {
+                it.copy(
+                    error =
+                        "No se pudo guardar la revocación. Desactiva el servidor y revisa los permisos."
+                )
+            }
+    }
 
     init {
         scope.launch { session.logins.collect { restart() } }
@@ -74,11 +209,18 @@ internal class DesktopMcp(
         listener = null
         request.value?.answer(false)
         request.value = null
-        val status = state.value.copy(running = false, error = null, client = null)
+        issued.value = null
+        grants = null
+        owner = session.currentLogin
+        val status = McpStatus(state.value.enabled, state.value.port)
         state.value = status
-        val login = session.currentLogin ?: return
-        if (closed || !status.enabled) return
+        val login = owner ?: return
+        if (closed) return
         try {
+            val access = McpGrants(prefs.node("clients"), login.id.value)
+            grants = access
+            state.value = status.copy(clients = access.clients(), signedIn = true)
+            if (!status.enabled) return
             val store = RoomStore(database, login.id)
             val server =
                 LocalMcpServer(
@@ -93,15 +235,24 @@ internal class DesktopMcp(
                                 request.compareAndSet(pending, null)
                             }
                     },
-                    changed = { name -> state.update { it.copy(client = name) } },
+                    grants = access,
+                    changed = { clients ->
+                        state.update {
+                            if (session.currentLogin === login && grants === access)
+                                it.copy(clients = clients)
+                            else it
+                        }
+                    },
                     tools = { valid ->
                         McpTools(store, classroom = ClassroomAccess(store, academic, valid))
                     },
                 )
             listener = server
-            state.value = status.copy(running = true)
+            state.update { it.copy(running = true) }
         } catch (_: java.io.IOException) {
-            state.value = status.copy(error = "No se pudo abrir el puerto. Prueba con otro.")
+            state.update { it.copy(error = "No se pudo abrir el puerto. Prueba con otro.") }
+        } catch (_: java.util.prefs.BackingStoreException) {
+            state.value = status.copy(error = "No se pudieron leer los permisos locales.")
         }
     }
 
@@ -113,13 +264,28 @@ internal class DesktopMcp(
     }
 }
 
-/** Una conexión autorizada por vez. El identificador de sesión nunca se escribe en disco. */
+internal class McpBudget(private val clock: () -> Long = System::nanoTime) {
+    private var last = clock()
+    private var available = 30.0
+
+    @Synchronized
+    fun take(): Boolean {
+        val now = clock()
+        available = minOf(30.0, available + (now - last).coerceAtLeast(0L) / 500_000_000.0)
+        last = now
+        if (available < 1.0) return false
+        available -= 1.0
+        return true
+    }
+}
+
 internal class LocalMcpServer(
     port: Int,
     private val valid: () -> Boolean,
     private val approve: (Approval) -> Boolean,
-    private val changed: (String?) -> Unit,
+    private val changed: (List<McpClient>) -> Unit,
     private val tools: (() -> Boolean) -> McpTools,
+    private val grants: McpGrants? = null,
 ) : AutoCloseable {
     private val mapper by lazy { JacksonMcpJsonMapper(JsonMapper.builder().build()) }
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", port), 8)
@@ -128,35 +294,91 @@ internal class LocalMcpServer(
 
     private val worker =
         ThreadPoolExecutor(
-            0,
-            2,
+            4,
+            4,
             15,
             TimeUnit.SECONDS,
-            SynchronousQueue(),
+            ArrayBlockingQueue(16),
             Thread.ofPlatform().daemon().name("basadrito-mcp-", 1).factory(),
             ThreadPoolExecutor.AbortPolicy(),
         )
     @Volatile private var closed = false
-    @Volatile private var token: String? = null
-    private var registry =
-        emptyList<io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification>()
-    private val busy = java.util.concurrent.atomic.AtomicBoolean()
-    private var nextPrompt = 0L
-    private var expiresAt = 0L
+
+    private class Link(
+        val id: String,
+        val name: String,
+        val permanent: Boolean,
+        val bearer: Boolean,
+        val registry: List<io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification>,
+    ) {
+        @Volatile var allowed: Set<String> = mcpTools.keys
+        @Volatile var last = System.currentTimeMillis()
+        @Volatile var tool: String? = null
+    }
+
+    private val budgets = ConcurrentHashMap<String, McpBudget>()
+
+    private fun allowed(link: Link) =
+        if (link.permanent) grants?.allowed(link.id).orEmpty() else link.allowed
+
+    fun setTemporaryTools(id: String, selected: Set<String>) {
+        links.values
+            .filter { !it.permanent && it.id == id }
+            .forEach { it.allowed = selected.intersect(mcpTools.keys) }
+    }
+
+    private val links = ConcurrentHashMap<String, Link>()
+    private val time = DateTimeFormatter.ofPattern("dd/MM HH:mm")
+    @Volatile private var nextPrompt = 0L
+    private val prompting = java.util.concurrent.atomic.AtomicBoolean()
+
+    @Synchronized
+    fun publish() {
+        if (closed) return
+        val clients = grants?.clients()?.associateBy { it.id }?.toMutableMap() ?: mutableMapOf()
+        for ((id, sessions) in links.values.groupBy { it.id }) {
+            val latest = sessions.maxBy { it.last }
+            val date =
+                LocalDateTime.ofInstant(
+                    java.time.Instant.ofEpochMilli(latest.last),
+                    java.time.ZoneId.systemDefault(),
+                )
+            clients[id] =
+                McpClient(
+                    id,
+                    clients[id]?.name ?: latest.name,
+                    latest.permanent,
+                    sessions.size,
+                    date.format(time),
+                    latest.tool,
+                    allowed(latest),
+                )
+        }
+        changed(clients.values.sortedByDescending { it.sessions > 0 })
+    }
+
+    @Synchronized
+    fun disconnect(id: String) {
+        budgets.remove(id)
+        links.entries.removeIf { it.value.id == id }
+        publish()
+    }
+
+    private fun authorized(key: String): Boolean {
+        val link = links[key] ?: return false
+        return !closed && valid() && (!link.permanent || grants?.contains(link.id) == true)
+    }
 
     init {
+        worker.allowCoreThreadTimeOut(true)
         server.executor = worker
         server.createContext("/mcp") { exchange ->
             exchange.use {
-                if (!busy.compareAndSet(false, true)) it.reply(429)
-                else
-                    try {
-                        handle(it)
-                    } catch (_: Exception) {
-                        if (it.responseCode < 0) it.reply(400)
-                    } finally {
-                        busy.set(false)
-                    }
+                try {
+                    handle(it)
+                } catch (_: Exception) {
+                    if (it.responseCode < 0) it.reply(400)
+                }
             }
         }
         server.start()
@@ -181,16 +403,25 @@ internal class LocalMcpServer(
                 headers.containsKey("Origin")
         )
             return x.reply(403)
-        if (token != null && System.currentTimeMillis() >= expiresAt) {
-            token = null
-            registry = emptyList()
-            changed(null)
-        }
+        val auth = headers.getFirst("Authorization")
+        val remembered =
+            if (auth == null) null
+            else {
+                if (!auth.startsWith("Bearer ", ignoreCase = true)) return x.reply(401)
+                grants?.match(auth.substring(7)) ?: return x.reply(401)
+            }
         val sid = headers.getFirst("Mcp-Session-Id")
-        if (x.requestMethod == "DELETE" && sid != null && sid == token) {
-            token = null
-            registry = emptyList()
-            changed(null)
+        val link = sid?.let { links[it] }
+        if (
+            link != null &&
+                ((link.bearer && remembered == null) ||
+                    (remembered != null && remembered != link.id))
+        )
+            return x.reply(403)
+        if (x.requestMethod == "DELETE") {
+            if (sid == null || link == null || !links.remove(sid, link)) return x.reply(404)
+            publish()
+            if (!link.permanent) budgets.remove(link.id)
             return x.reply(204)
         }
         if (x.requestMethod != "POST") {
@@ -222,7 +453,7 @@ internal class LocalMcpServer(
                 ),
             )
         if (method == "initialize") {
-            if (sid != null || System.currentTimeMillis() < nextPrompt) return x.reply(409)
+            if (sid != null) return x.reply(409)
             val raw =
                 (params["clientInfo"] as? Map<*, *>)?.get("name") as? String ?: return x.reply(400)
             val name =
@@ -230,13 +461,45 @@ internal class LocalMcpServer(
                     .filter { it.isLetterOrDigit() || it in " ._-" }
                     .trim()
                     .ifEmpty { "Desconocido" }
-            nextPrompt = System.currentTimeMillis() + 5000
-            if (!approve(Approval(name)) || closed || !valid()) return x.reply(403)
+            val pending = Approval(name)
+            if (remembered == null) {
+                if (grants?.clients()?.any { it.name.equals(name, ignoreCase = true) } == true)
+                    return x.reply(401)
+                if (
+                    System.currentTimeMillis() < nextPrompt || !prompting.compareAndSet(false, true)
+                )
+                    return x.reply(429)
+                try {
+                    if (!approve(pending)) {
+                        nextPrompt = System.currentTimeMillis() + 5000
+                        return x.reply(403)
+                    }
+                } finally {
+                    prompting.set(false)
+                }
+            }
+            val grant = remembered ?: pending.grant
             val key = UUID.randomUUID().toString()
-            registry = tools { !closed && valid() && token == key }.specifications()
-            expiresAt = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(30)
-            token = key
-            changed(name)
+            synchronized(this) {
+                if (closed || !valid() || (grant != null && grants?.contains(grant) != true))
+                    return x.reply(403)
+                if (links.size >= 32) {
+                    val oldest =
+                        links.entries
+                            .filter { grant != null && it.value.id == grant }
+                            .minByOrNull { it.value.last } ?: return x.reply(429)
+                    links.remove(oldest.key)
+                }
+                links[key] =
+                    Link(
+                        grant ?: UUID.randomUUID().toString(),
+                        name,
+                        grant != null,
+                        remembered != null,
+                        tools { authorized(key) }.specifications(),
+                    )
+                publish()
+            }
             x.responseHeaders.set("Mcp-Session-Id", key)
             val version =
                 params["protocolVersion"]?.takeIf {
@@ -252,8 +515,10 @@ internal class LocalMcpServer(
                 )
             )
         }
-        if (sid == null || token != sid) return x.reply(404)
-        expiresAt = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(30)
+        if (sid == null || link == null || !authorized(sid)) return x.reply(404)
+        link.last = System.currentTimeMillis()
+        val registry = link.registry.filter { it.tool().name() in allowed(link) }
+        publish()
         when (method) {
             "ping" -> answer(emptyMap<String, String>())
             "tools/list" -> answer(mapOf("tools" to registry.map { it.tool() }))
@@ -264,10 +529,22 @@ internal class LocalMcpServer(
                 @Suppress("UNCHECKED_CAST")
                 val args = params["arguments"] as? Map<String, Any> ?: emptyMap()
                 val result =
-                    spec
-                        .callHandler()
-                        .apply(null, McpSchema.CallToolRequest(spec.tool().name(), args))
-                if (!closed && valid() && sid == token) answer(result) else x.reply(403)
+                    synchronized(link) {
+                        if (!authorized(sid)) return x.reply(403)
+                        if (spec.tool().name() !in allowed(link))
+                            return error(-32602, "Herramienta no disponible")
+                        if (!budgets.computeIfAbsent(link.id) { McpBudget() }.take()) {
+                            x.responseHeaders.set("Retry-After", "1")
+                            return x.reply(429)
+                        }
+                        link.tool = spec.tool().name()
+                        publish()
+                        spec
+                            .callHandler()
+                            .apply(null, McpSchema.CallToolRequest(spec.tool().name(), args))
+                    }
+                if (authorized(sid) && spec.tool().name() in allowed(link)) answer(result)
+                else x.reply(403)
             }
             else ->
                 if (method.startsWith("notifications/")) x.reply(202)
@@ -277,7 +554,7 @@ internal class LocalMcpServer(
 
     override fun close() {
         closed = true
-        token = null
+        links.clear()
         server.stop(0)
         worker.shutdownNow()
     }

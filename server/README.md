@@ -7,11 +7,49 @@ solo en este equipo, en http://127.0.0.1:3847/mcp para estable y http://127.0.0.
 para beta. Puedes cambiar el puerto. La app debe estar abierta con una cuenta activa.
 La ventana puede permanecer en la bandeja.
 
-Cada conexión requiere confirmación en la app. El nombre lo declara el cliente.
-Acepta únicamente si acabas de iniciar la conexión. Un cliente autorizado puede transmitir
-datos a su proveedor de IA. La sesión usa Mcp-Session-Id y pierde acceso al cambiar de cuenta,
-revocar el permiso, aceptar otra conexión, salir o después de 30 minutos de inactividad.
-Las llamadas de herramientas se procesan de una en una.
+### Permisos y sesiones
+
+En **Ajustes → Integraciones → Añadir cliente**, crea una clave distinta para cada
+aplicación. También puedes elegir **Permitir siempre** al recibir una solicitud.
+El nombre del cliente lo declara la propia aplicación y no acredita su identidad.
+Confirma únicamente conexiones que hayas iniciado. Quien tenga la clave podrá leer los
+datos y archivos de esta cuenta y podría enviarlos a un proveedor de IA.
+
+Copia la clave en el cliente como token Bearer. Debe enviar `Authorization: Bearer <clave>`
+en todas las peticiones, incluida `initialize`. La clave se muestra para copiar una sola
+vez y Basadrito solo conserva su huella. Si la pierdes, revócala y genera otra.
+No la incluyas en la URL ni en el repositorio.
+
+En Codex, guarda la clave en la variable de entorno `BASADRITO_MCP_TOKEN` disponible
+para el proceso de Codex. Para la beta, usa este bloque en la configuración de Codex
+y reinicia el cliente. Si cambiaste el puerto, usa la dirección que indica la app.
+
+```toml
+[mcp_servers.basadrito]
+url = "http://127.0.0.1:3848/mcp"
+bearer_token_env_var = "BASADRITO_MCP_TOKEN"
+```
+
+El permiso permanente cubre todas las herramientas de lectura y se conserva entre
+reinicios hasta que se revoque en Ajustes. **Solo esta sesión** permite probar un
+cliente sin guardar una clave. En ese caso una conexión nueva requiere otra confirmación.
+
+En **Permisos** puedes activar o desactivar herramientas por cliente, incluso con
+sesiones abiertas. Se filtran tanto el listado como las llamadas. Si el cliente
+guarda el listado en caché, vuelve a conectarlo para descubrir herramientas nuevas.
+El control es por herramienta. La agenda también contiene fechas de entrega.
+Las sesiones de una misma clave comparten un máximo de 30 llamadas acumuladas,
+con recuperación de dos por segundo. Si se agota el cupo, el servidor responde
+HTTP 429 con `Retry-After: 1`. No hace falta volver a autorizar.
+
+Cada sesión usa su propio `Mcp-Session-Id`. El servidor acepta varias sesiones y
+serializa las llamadas dentro de cada una. Un `DELETE` cierra solo esa sesión.
+Las sesiones abiertas se cuentan hasta que el cliente las cierre, se revoque el acceso
+o se reinicie el servidor. Si el cliente termina sin avisar, la última actividad
+permite detectar sesiones inactivas. Cambiar de cuenta corta las sesiones en curso.
+Los permisos de una cuenta no funcionan en otra.
+
+### Herramientas del aula
 
 - **cursos** lista los identificadores sincronizados.
 - **tareas** incluye todos los estados y los adjuntos disponibles. Admite courseId, desde y

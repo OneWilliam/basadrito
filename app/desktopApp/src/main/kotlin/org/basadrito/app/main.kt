@@ -210,34 +210,62 @@ fun main() = application {
             }
         }
         val request by dependencies.mcp.request.collectAsState()
-        request?.let { pending ->
-            LaunchedEffect(pending) { showWindow() }
-            androidx.compose.material3.MaterialTheme(
-                colorScheme =
-                    if (darkAppearance) androidx.compose.material3.darkColorScheme()
-                    else androidx.compose.material3.lightColorScheme()
+        val issued by dependencies.mcp.issued.collectAsState()
+        if (issued != null || request != null) {
+            org.basadrito.app.designsystem.BasadritoTheme(
+                mode =
+                    if (darkAppearance) org.basadrito.app.designsystem.ThemeMode.DARK
+                    else org.basadrito.app.designsystem.ThemeMode.LIGHT,
+                appearance = dependencies.container.appearance,
             ) {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { pending.answer(false) },
-                    title = { androidx.compose.material3.Text("¿Permitir conexión MCP?") },
-                    text = {
-                        androidx.compose.material3.Text(
-                            "Un cliente local se identifica como «" +
-                                pending.name +
-                                "». Su identidad no está verificada. Si iniciaste la conexión, puedes permitirle leer tu agenda, asistencia, cursos, tareas y archivos de Moodle durante esta sesión. El cliente podría compartirlos con su proveedor de IA."
+                val key = issued
+                if (key != null) {
+                    org.basadrito.app.feature.settings.McpKeyDialog(
+                        key.name,
+                        dependencies.mcp.state.value.url,
+                        { dependencies.mcp.copySecret(key) },
+                        { dependencies.mcp.issued.compareAndSet(key, null) },
+                    )
+                } else
+                    request?.let { pending ->
+                        LaunchedEffect(pending) { showWindow() }
+                        var failed by remember(pending) { mutableStateOf(false) }
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { pending.answer(false) },
+                            title = {
+                                androidx.compose.material3.Text("¿Autorizar a ${pending.name}?")
+                            },
+                            text = {
+                                androidx.compose.material3.Text(
+                                    if (failed)
+                                        "No se pudo crear la clave. Revisa los permisos guardados en Ajustes."
+                                    else
+                                        "Este cliente local podrá consultar todas las herramientas de lectura, incluidos los archivos de Moodle. Podría enviar datos a su proveedor de IA. El nombre lo declara el cliente. Autorízalo solo si iniciaste la conexión. Para volver a conectarte sin avisos, guarda la clave en el cliente."
+                                )
+                            },
+                            confirmButton = {
+                                androidx.compose.material3.Button({
+                                    failed = !dependencies.mcp.rememberClient(pending)
+                                }) {
+                                    androidx.compose.material3.Text("Permitir siempre")
+                                }
+                            },
+                            dismissButton = {
+                                androidx.compose.foundation.layout.FlowRow {
+                                    androidx.compose.material3.TextButton({
+                                        pending.answer(false)
+                                    }) {
+                                        androidx.compose.material3.Text("Rechazar")
+                                    }
+                                    androidx.compose.material3.TextButton({
+                                        pending.answer(true)
+                                    }) {
+                                        androidx.compose.material3.Text("Solo esta sesión")
+                                    }
+                                }
+                            },
                         )
-                    },
-                    confirmButton = {
-                        androidx.compose.material3.TextButton({ pending.answer(true) }) {
-                            androidx.compose.material3.Text("Permitir esta sesión")
-                        }
-                    },
-                    dismissButton = {
-                        androidx.compose.material3.TextButton({ pending.answer(false) }) {
-                            androidx.compose.material3.Text("Rechazar")
-                        }
-                    },
-                )
+                    }
             }
         }
         CompositionLocalProvider(

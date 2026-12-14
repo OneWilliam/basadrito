@@ -39,7 +39,7 @@ class AcademicSession(
     private val connection = MutableStateFlow<Connection?>(null)
     private val active = MutableStateFlow<Connection?>(null)
 
-    /** El consentimiento de integraciones expira incluso al volver a iniciar la misma cuenta. */
+    /** Cada inicio invalida las sesiones de transporte anteriores, incluso para la misma cuenta. */
     class Login internal constructor(val id: org.basadrito.app.domain.auth.AccountId)
 
     val currentLogin: Login?

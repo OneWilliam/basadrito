@@ -88,7 +88,7 @@ class LocalMcpTest {
     private fun LocalMcpServer.post(
         body: String,
         status: Int = 200,
-        origin: Boolean = false,
+        bearer: String? = null,
     ): String {
         val http =
             URI("http://127.0.0.1:" + address.port + "/mcp").toURL().openConnection()
@@ -98,7 +98,7 @@ class LocalMcpTest {
         http.doOutput = true
         http.setRequestProperty("Content-Type", "application/json")
         sid?.let { http.setRequestProperty("Mcp-Session-Id", it) }
-        if (origin) http.setRequestProperty("Origin", "https://example.invalid")
+        bearer?.let { http.setRequestProperty("Authorization", "Bearer $it") }
         http.outputStream.use { it.write(body.toByteArray()) }
         assertEquals(status, http.responseCode)
         http.getHeaderField("Mcp-Session-Id")?.let { sid = it }
@@ -181,5 +181,103 @@ class LocalMcpTest {
                 valid = false
                 server.post(list, 403)
             }
+    }
+
+    @Test
+    fun toolBudgetRefillsWithoutAffectingOtherClients() {
+        var now = 0L
+        val budget = McpBudget { now }
+        repeat(30) { assertTrue(budget.take()) }
+        assertTrue(!budget.take())
+        assertTrue(McpBudget { now }.take())
+        now = 500_000_000L
+        assertTrue(budget.take())
+        assertTrue(!budget.take())
+    }
+
+    @kotlin.test.Test
+    fun rememberedClientsSurviveRestartAndRevokeSeparately() {
+        val root =
+            java.util.prefs.Preferences.userRoot()
+                .node("org/basadrito-tests/" + java.util.UUID.randomUUID())
+        try {
+            val first = McpGrants(root, "one")
+            val codex = first.issue("Codex")
+            val second = first.issue("Editor")
+            assertNull(McpGrants(root, "two").match(codex.secret))
+            val access = McpGrants(root, "one")
+            var prompts = 0
+            var clients = access.clients()
+            val list = """{"jsonrpc":"2.0","method":"tools/list","id":2}"""
+            fun server() =
+                LocalMcpServer(
+                    0,
+                    { true },
+                    {
+                        prompts++
+                        false
+                    },
+                    { clients = it },
+                    { McpTools(store) },
+                    access,
+                )
+            server().use { server ->
+                server.post(init.replace("test", "Codex"), 401)
+                server.post(init, 401, bearer = "invalid")
+                java.net.Socket("127.0.0.1", server.address.port).use { socket ->
+                    socket.soTimeout = 5000
+                    socket
+                        .getOutputStream()
+                        .write(
+                            ("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:${server.address.port}\r\n" +
+                                    "Origin: https://example.invalid\r\nContent-Length: 0\r\n\r\n")
+                                .toByteArray()
+                        )
+                    assertContains(socket.getInputStream().bufferedReader().readLine(), "403")
+                }
+                server.post(init, bearer = codex.secret)
+                val original = sid
+                server.post(list, 403)
+                server.post(list, 403, bearer = second.secret)
+                server.post(list, bearer = codex.secret)
+                sid = null
+                server.post(init, bearer = second.secret)
+                val editor = sid
+                sid = null
+                server.post(init, bearer = codex.secret)
+                assertEquals(2, clients.single { it.name == "Codex" }.sessions)
+                assertEquals(1, clients.single { it.name == "Editor" }.sessions)
+                sid = original
+                assertContains(server.post(list, bearer = codex.secret), "tareas")
+                access.setTools(codex.id, setOf("cursos"))
+                assertEquals(setOf("cursos"), McpGrants(root, "one").allowed(codex.id))
+                assertTrue(
+                    !server.post(list, bearer = codex.secret).contains(""""name":"tareas"""")
+                )
+                val denied =
+                    """{"jsonrpc":"2.0","id":42,"method":"tools/call","params":{"name":"tareas","arguments":{}}}"""
+                assertContains(server.post(denied, bearer = codex.secret), "-32602")
+                sid = editor
+                assertContains(server.post(list, bearer = second.secret), "tareas")
+                sid = original
+                access.setTools(codex.id, setOf("tareas"))
+                assertContains(server.post(list, bearer = codex.secret), "tareas")
+                access.revoke(codex.id)
+                server.disconnect(codex.id)
+                server.post(list, 401, bearer = codex.secret)
+                sid = editor
+                server.post(list, bearer = second.secret)
+                assertEquals("Editor", clients.single().name)
+            }
+            sid = null
+            server().use { it.post(init, bearer = second.secret) }
+            assertEquals(0, prompts)
+            assertNull(McpGrants(root, "one").match(codex.secret))
+            sid = null
+            server().use { it.post(init, 403) }
+            assertEquals(1, prompts)
+        } finally {
+            root.removeNode()
+        }
     }
 }
