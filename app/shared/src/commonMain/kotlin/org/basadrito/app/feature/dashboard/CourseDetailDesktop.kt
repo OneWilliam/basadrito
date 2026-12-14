@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
@@ -42,7 +41,6 @@ import org.basadrito.app.domain.courses.CourseSummary
 
 internal val ApprovedGreen = Color(0xFF1E9C69)
 internal val CautionAmber = Color(0xFFE39232)
-internal val SpreadIndigo = Color(0xFF5A5CD3)
 private const val PASSING_AVERAGE = 10.5
 private const val MAX_GRADE = 20.0
 
@@ -63,8 +61,6 @@ internal fun CourseDetailDesktop(
     canDownload: Boolean = false,
     savedFiles: List<DownloadedCourseFile> = emptyList(),
     onOpenSaved: (DownloadedCourseFile) -> Unit = {},
-    canPrepareAssignment: Boolean = false,
-    onPrepareAssignment: (AcademicTask) -> Unit = {},
     onContentOpenFailure: (Throwable) -> Unit = {},
     onSyllabus: (CourseGradeDetail) -> Unit = {},
     onFile: (CourseFile) -> Unit = {},
@@ -178,7 +174,7 @@ internal fun CourseDetailDesktop(
     val subtitle =
         listOfNotNull(
                 teacher,
-                classroom,
+                classroom?.takeUnless { it == teacher || it == room },
                 schedule?.let { "${it.day} ${it.startTime} – ${it.endTime}".trim() },
             )
             .joinToString(" · ")
@@ -191,52 +187,15 @@ internal fun CourseDetailDesktop(
             Column(Modifier.widthIn(max = 1280.dp).fillMaxWidth().padding(bottom = 24.dp)) {
                 CourseHeaderBlock(course, subtitle, chips, onBack)
                 Spacer(Modifier.height(18.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Notas", "Asistencia", "Aula virtual").forEachIndexed { index, title
-                            ->
-                            Box(
-                                Modifier.semantics(mergeDescendants = true) {
-                                    role = Role.Tab
-                                    selected = tab == index
-                                }
-                            ) {
-                                DesktopPill(
-                                    title,
-                                    selected = tab == index,
-                                    height = 38.dp,
-                                    onClick = { onTabChange(index) },
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    if (syllabusReady && canDownload) {
-                        DesktopSolidPill(
-                            "Abrir sílabo del curso",
-                            onClick = { onSyllabus(grade) },
-                            leading = {
-                                DeskIcon(
-                                    DeskIconKind.FILE_TEXT,
-                                    Modifier.size(15.dp),
-                                    color = palette.base,
-                                )
-                            },
-                        )
-                    } else {
-                        DesktopPill(
-                            "Abrir sílabo del curso",
-                            enabled = false,
-                            height = 38.dp,
-                            leading = {
-                                DeskIcon(
-                                    DeskIconKind.FILE_TEXT,
-                                    Modifier.size(15.dp),
-                                    color = palette.faint,
-                                )
-                            },
-                        )
-                    }
+                CourseOverview(
+                    tab,
+                    onTabChange,
+                    pendingCount,
+                    attendance?.percentage,
+                    grade?.finalGrade,
+                    syllabusReady && canDownload,
+                ) {
+                    grade?.let(onSyllabus)
                 }
 
                 Spacer(Modifier.height(18.dp))
@@ -308,7 +267,6 @@ internal fun CourseDetailDesktop(
                                         onToggle = { simulateAbsence = it },
                                     )
                                     NextClassCard(course, next)
-                                    WeeklyHistoryCard(week)
                                 }
                                 Column(
                                     Modifier.weight(419f),
@@ -324,15 +282,8 @@ internal fun CourseDetailDesktop(
                             course = course,
                             contents = contents,
                             tasks = tasks,
-                            pending = pending,
-                            pendingKnown = pendingKnown,
                             tasksPartial = tasksPartial,
-                            pendingCount = pendingCount,
-                            syllabusReady = syllabusReady && canDownload,
-                            onSyllabus = { grade?.let(onSyllabus) },
                             canDownload = canDownload,
-                            canPrepareAssignment = canPrepareAssignment,
-                            onPrepareAssignment = onPrepareAssignment,
                             onOpenTask = onOpenTask,
                             onContentOpenFailure = onContentOpenFailure,
                             onFile = onFile,
@@ -340,7 +291,7 @@ internal fun CourseDetailDesktop(
                         )
                 }
 
-                if (savedFiles.isNotEmpty()) {
+                if (tab == 2 && savedFiles.isNotEmpty()) {
                     Spacer(Modifier.height(16.dp))
                     DesktopCard {
                         DesktopSectionTitle("Archivos guardados")
@@ -378,15 +329,21 @@ private fun CourseHeaderBlock(
             )
             Spacer(Modifier.height(10.dp))
         }
-        Text(
-            courseDisplayName(course.name),
-            color = palette.strong,
-            fontSize = 30.sp,
-            lineHeight = 36.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CourseGlyph(course, 44.dp)
+            Text(
+                courseDisplayName(course.name),
+                color = palette.strong,
+                fontSize = 26.sp,
+                lineHeight = 32.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         if (subtitle.isNotBlank()) {
             Spacer(Modifier.height(3.dp))
             Text(
@@ -1072,44 +1029,6 @@ private fun NextClassCard(course: CourseSummary, next: AcademicClass?) {
 }
 
 @Composable
-private fun WeeklyHistoryCard(week: Pair<Int, Int>?) {
-    val palette = LocalGlassPalette.current
-    val weeks = (week?.second ?: 17).coerceIn(1, 17)
-    DesktopCard(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            DesktopSectionTitle("Historial por semana")
-            Spacer(Modifier.weight(1f))
-            Text(
-                week?.let { "Semana ${it.first} de ${it.second}" } ?: "Semana actual por confirmar",
-                color = palette.faint,
-                fontSize = 11.sp,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(weeks) { index ->
-                val number = index + 1
-                Box(
-                    Modifier.size(26.dp).clip(CircleShape).background(palette.card).semantics {
-                        contentDescription = "Semana $number: sin registro"
-                    },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(number.toString(), color = palette.faint, fontSize = 10.sp)
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Intranet no expone el detalle semanal: no hay asistencias ni faltas por semana para mostrar.",
-            color = palette.muted,
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-        )
-    }
-}
-
-@Composable
 private fun AttendanceMetricsCard(attendance: CourseAttendance?, week: Pair<Int, Int>?) {
     val palette = LocalGlassPalette.current
     DesktopCard(Modifier.fillMaxWidth()) {
@@ -1212,19 +1131,12 @@ private fun AttendanceWarningCard(attendance: CourseAttendance?) {
 /* ------------------------------------------------------------ aula virtual */
 
 @Composable
-private fun VirtualClassroom(
+internal fun VirtualClassroom(
     course: CourseSummary,
     contents: Result<List<CourseContentSection>>?,
     tasks: List<AcademicTask>?,
-    pending: List<AcademicTask>,
-    pendingKnown: Boolean,
     tasksPartial: Boolean,
-    pendingCount: Int?,
-    syllabusReady: Boolean,
-    onSyllabus: () -> Unit,
     canDownload: Boolean,
-    canPrepareAssignment: Boolean,
-    onPrepareAssignment: (AcademicTask) -> Unit,
     onOpenTask: (AcademicTask) -> Unit,
     onContentOpenFailure: (Throwable) -> Unit,
     onFile: (CourseFile) -> Unit,
@@ -1232,323 +1144,162 @@ private fun VirtualClassroom(
 ) {
     val palette = LocalGlassPalette.current
     val uriHandler = LocalUriHandler.current
-    var selected by rememberSaveable(course.id) { mutableStateOf<String?>(null) }
+    var selected by rememberSaveable(course.id) { mutableIntStateOf(0) }
+    var onlyTasks by rememberSaveable(course.id) { mutableStateOf(false) }
     val openUrl: (String) -> Unit = { url ->
         runCatching { uriHandler.openUri(url) }.onFailure(onContentOpenFailure)
     }
-    val sections =
-        remember(contents) {
-            val loaded = contents?.getOrNull().orEmpty()
-            val named = loaded.filter {
-                it.name.contains("unidad", ignoreCase = true) ||
-                    it.name.contains("laboratorio", ignoreCase = true)
-            }
-            val otherModules = loaded.filterNot { it in named }.flatMap { it.modules }
-            val hasOthers = loaded.any { it !in named }
-            named +
-                if (!hasOthers) emptyList()
-                else listOf(CourseContentSection("Otros recursos", otherModules))
+    val sections = contents?.getOrNull().orEmpty()
+    val rows = tasks.orEmpty()
+    val linked =
+        remember(sections, rows) {
+            sections.map { section -> section.modules.mapNotNull { taskForModule(it, rows) } }
         }
-
-    val pendingBySection =
-        remember(pending, sections) {
-            val matches = pending.associateWith { task ->
-                sections.filter { section ->
-                    val key = courseNameKey(section.name)
-                    key.isNotEmpty() && courseNameKey(task.name).contains(key)
-                }
-            }
-            sections.associateWith { section ->
-                matches.values.count { hit -> hit.size == 1 && hit.first() == section }
-            }
-        }
-
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            ActionCard(
-                title = "Avisos",
-                subtitle = "Comunicados del docente",
-                icon = DeskIconKind.BELL,
-                tint = palette.accent,
-                badge =
-                    pendingCount?.let {
-                        when {
-                            it == 0 -> "Sin pendientes"
-                            it == 1 -> "1 pendiente"
-                            else -> "$it pendientes"
+    val extra =
+        remember(rows, linked, onlyTasks) {
+            val linkedIds = linked.flatten().map { it.id }.toSet()
+            rows
+                .filter { onlyTasks || it.id !in linkedIds }
+                .sortedWith(
+                    compareBy<AcademicTask> {
+                            when (it.pending) {
+                                true -> 0
+                                null -> 1
+                                false -> 2
+                            }
                         }
-                    } ?: "Sin datos",
-                badgeColor = palette.accent,
-                modifier = Modifier.weight(1f),
-            )
-            ActionCard(
-                title = "Sílabo",
-                subtitle =
-                    if (syllabusReady) "Plan de estudios del curso" else "Sílabo no disponible",
-                icon = DeskIconKind.FILE_TEXT,
-                tint = SpreadIndigo,
-                enabled = syllabusReady,
-                onClick = if (syllabusReady) onSyllabus else null,
-                modifier = Modifier.weight(1f),
-            )
-            ActionCard(
-                title = "Videollamada",
-                subtitle = "Unirse a la clase en línea",
-                icon = DeskIconKind.VIDEO,
-                tint = CautionAmber,
-                badge = "No disponible",
-                badgeColor = palette.faint,
-                enabled = false,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            DesktopSectionTitle("Contenido del curso")
-            Spacer(Modifier.weight(1f))
-            if (sections.isNotEmpty()) {
-                DesktopBadge(
-                    if (sections.size == 1) "1 sección publicada"
-                    else "${sections.size} secciones publicadas",
-                    color = palette.muted,
+                        .thenBy { it.dueAtEpochSeconds ?: Long.MAX_VALUE }
                 )
-            }
         }
-
-        when {
-            contents == null ->
-                DesktopCard(Modifier.fillMaxWidth()) { DesktopEmpty("Consultando aula virtual…") }
-            contents.isFailure ->
-                DesktopCard(Modifier.fillMaxWidth()) {
-                    DesktopEmpty("No se pudo consultar el aula virtual de este curso.")
-                }
-            sections.isEmpty() ->
-                DesktopCard(Modifier.fillMaxWidth()) {
-                    DesktopEmpty("El aula virtual no tiene contenido publicado.")
-                }
-            else -> {
-                // La sección activa se recuerda por nombre; si desaparece, vuelve a la primera.
-                val active = sections.firstOrNull { it.name == selected } ?: sections.first()
-                ClassroomPanel(
-                    sections = sections,
-                    active = active,
-                    pendingBySection = pendingBySection,
-                    tasks = tasks.orEmpty(),
-                    canDownload = canDownload,
-                    onSelect = { selected = it.name },
-                    onFile = onFile,
-                    onOpenUrl = openUrl,
-                    onOpenTask = onOpenTask,
-                )
-            }
-        }
-
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            DeliveriesCard(
-                pending = pending,
-                pendingKnown = pendingKnown,
-                tasksPartial = tasksPartial,
-                canPrepareAssignment = canPrepareAssignment,
-                onPrepareAssignment = onPrepareAssignment,
-                onOpenTask = onOpenTask,
-                now = now,
-                modifier = Modifier.weight(1f),
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DesktopPill(
+                "Contenido",
+                selected = !onlyTasks,
+                height = 48.dp,
+                onClick = { onlyTasks = false },
             )
-            RecentNoticesCard(
-                tasks = tasks,
-                course = course,
-                tasksPartial = tasksPartial,
-                now = now,
-                modifier = Modifier.weight(1f),
+            DesktopPill(
+                "Tareas" + (tasks?.let { " (" + it.size + ")" } ?: ""),
+                selected = onlyTasks,
+                height = 48.dp,
+                onClick = { onlyTasks = true },
             )
         }
-    }
-}
-
-@Composable
-private fun ActionCard(
-    title: String,
-    subtitle: String,
-    icon: DeskIconKind,
-    tint: Color,
-    modifier: Modifier,
-    badge: String? = null,
-    badgeColor: Color = LocalGlassPalette.current.muted,
-    enabled: Boolean = true,
-    onClick: (() -> Unit)? = null,
-) {
-    val palette = LocalGlassPalette.current
-    val clickable =
-        if (onClick != null)
-            Modifier.clickable(role = Role.Button, onClickLabel = "Abrir $title", onClick = onClick)
-        else Modifier
-    DesktopCard(modifier.then(clickable), radius = 20.dp, padding = 16.dp) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconTile(icon, if (enabled) tint else palette.faint, 44.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        title,
-                        modifier = Modifier.weight(1f),
-                        color = if (enabled) palette.strong else palette.muted,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (badge != null) {
-                        Spacer(Modifier.width(6.dp))
-                        DesktopBadge(badge, color = if (enabled) badgeColor else palette.faint)
-                    }
-                }
-                Text(
-                    subtitle,
-                    color = palette.faint,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (onClick != null) {
-                DeskIcon(DeskIconKind.ARROW_UP_RIGHT, Modifier.size(16.dp), color = palette.muted)
-            }
-        }
-    }
-}
-
-/*
- * Panel del aula virtual: lista navegable a la izquierda y detalle a la derecha.
- * Alto fijo y scroll propio por panel: la sección activa nunca estira la página,
- * aunque traiga decenas de recursos o tareas.
- */
-private val ClassroomPanelHeight = 560.dp
-private val ClassroomNavWidth = 264.dp
-
-@Composable
-private fun ClassroomPanel(
-    sections: List<CourseContentSection>,
-    active: CourseContentSection,
-    pendingBySection: Map<CourseContentSection, Int>,
-    tasks: List<AcademicTask>,
-    canDownload: Boolean,
-    onSelect: (CourseContentSection) -> Unit,
-    onFile: (CourseFile) -> Unit,
-    onOpenUrl: (String) -> Unit,
-    onOpenTask: (AcademicTask) -> Unit,
-) {
-    val palette = LocalGlassPalette.current
-    val navScroll = rememberScrollState()
-    // Un scroll por sección: al cambiar de sección el detalle vuelve arriba.
-    val contentScroll = remember(active.name) { ScrollState(0) }
-    val resources = remember(sections) { sections.sumOf { it.modules.size } }
-    val pending = pendingBySection[active] ?: 0
-
-    DesktopCard(Modifier.fillMaxWidth(), radius = 24.dp, padding = 0.dp) {
-        Row(Modifier.fillMaxWidth().height(ClassroomPanelHeight)) {
-            Column(
-                Modifier.width(ClassroomNavWidth)
-                    .fillMaxHeight()
-                    .background(palette.track.copy(alpha = 0.16f))
+        if (tasksPartial || tasks == null)
+            Text(
+                if (tasks == null) "Tareas sin sincronizar" else "Sincronización parcial de tareas",
+                color = palette.muted,
+            )
+        if (onlyTasks && tasks != null && extra.isEmpty())
+            DesktopEmpty("No hay tareas sincronizadas para este curso.")
+        if (!onlyTasks && extra.isNotEmpty())
+            DesktopSectionTitle(if (sections.isEmpty()) "Tareas" else "Tareas sin sección")
+        extra.forEach { task ->
+            Row(
+                Modifier.fillMaxWidth()
+                    .clickable(role = Role.Button) { onOpenTask(task) }
+                    .heightIn(min = 56.dp)
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
-                    DesktopLabel("Secciones")
-                    Spacer(Modifier.height(3.dp))
+                IconTile(DeskIconKind.ASSIGNMENT, palette.accent, 36.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        buildString {
-                            append(
-                                if (sections.size == 1) "1 sección"
-                                else "${sections.size} secciones"
+                        task.name,
+                        color = palette.strong,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                    )
+                    val status =
+                        when {
+                            task.graded == true -> "Calificada"
+                            task.pending == false -> "Entregada"
+                            task.pending == true -> "Pendiente"
+                            else -> "Sin confirmar"
+                        }
+                    Text(
+                        listOfNotNull(status, task.dueAtEpochSeconds?.let(::dueLine))
+                            .joinToString(" · "),
+                        color =
+                            if (
+                                task.pending == true &&
+                                    (task.dueAtEpochSeconds ?: Long.MAX_VALUE) < now
                             )
-                            append(" · ")
-                            append(if (resources == 1) "1 recurso" else "$resources recursos")
-                        },
-                        color = palette.faint,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                                palette.warning
+                            else palette.muted,
+                        fontSize = 13.sp,
                     )
                 }
-                DesktopDivider()
-                Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(navScroll).padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    sections.forEach { section ->
-                        SectionNavRow(
-                            section = section,
-                            selected = section == active,
-                            pending = pendingBySection[section] ?: 0,
-                            onClick = { onSelect(section) },
-                        )
-                    }
-                }
+                DeskIcon(DeskIconKind.CHEVRON_RIGHT, Modifier.size(18.dp), palette.muted)
             }
-            Box(Modifier.width(1.dp).fillMaxHeight().background(palette.cardBorder))
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-                Row(
-                    Modifier.fillMaxWidth()
-                        .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconTile(sectionIcon(active), sectionTint(active, palette), 38.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            active.name,
-                            color = palette.strong,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            when {
-                                active.modules.isEmpty() -> "Sin recursos publicados"
-                                active.modules.size == 1 -> "1 recurso publicado"
-                                else -> "${active.modules.size} recursos publicados"
-                            },
-                            color = palette.faint,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                        )
-                    }
-                    if (pending > 0) {
-                        DesktopBadge(
-                            if (pending == 1) "1 pendiente" else "$pending pendientes",
-                            color = palette.accent,
-                        )
-                    }
-                }
-                DesktopDivider()
-                Column(
-                    Modifier.weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(contentScroll)
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    if (active.modules.isEmpty()) {
-                        DesktopEmpty("Esta sección no tiene recursos ni tareas publicadas.")
-                    } else {
-                        active.modules.forEach { module ->
-                            ClassroomModule(
-                                module,
-                                tasks,
-                                canDownload,
-                                onFile,
-                                onOpenUrl,
-                                onOpenTask,
-                            )
+            DesktopDivider()
+        }
+        if (!onlyTasks)
+            when {
+                contents == null -> DesktopEmpty("Consultando aula virtual…")
+                contents.isFailure -> DesktopEmpty("No se pudo consultar el aula virtual.")
+                sections.isEmpty() -> DesktopEmpty("Sin secciones publicadas.")
+                else ->
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val active = selected.takeIf { it in sections.indices } ?: 0
+                        val wide = maxWidth >= 720.dp
+                        @Composable
+                        fun sectionBody(section: CourseContentSection) {
+                            Column(
+                                Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                if (section.modules.isEmpty())
+                                    DesktopEmpty("Sin recursos publicados.")
+                                section.modules.forEachIndexed { index, module ->
+                                    if (index > 0) DesktopDivider()
+                                    ClassroomModule(
+                                        module,
+                                        rows,
+                                        canDownload,
+                                        onFile,
+                                        openUrl,
+                                        onOpenTask,
+                                    )
+                                }
+                            }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        ) {
+                            Column(
+                                if (wide) Modifier.width(232.dp) else Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                sections.forEachIndexed { index, section ->
+                                    SectionNavRow(
+                                        section,
+                                        active == index,
+                                        linked[index].count { it.pending == true },
+                                    ) {
+                                        selected = index
+                                    }
+                                    if (!wide && active == index) {
+                                        Spacer(Modifier.height(4.dp))
+                                        sectionBody(section)
+                                        Spacer(Modifier.height(12.dp))
+                                    }
+                                }
+                            }
+                            if (wide)
+                                Column(
+                                    Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                                ) {
+                                    DesktopSectionTitle(sections[active].name.ifBlank { "Sección" })
+                                    sectionBody(sections[active])
+                                }
                         }
                     }
-                }
             }
-        }
     }
 }
 
@@ -1585,7 +1336,7 @@ private fun SectionNavRow(
         Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
-                section.name,
+                section.name.ifBlank { "Sección" },
                 color = if (selected) palette.strong else palette.muted,
                 fontSize = 12.sp,
                 lineHeight = 15.sp,
@@ -1633,7 +1384,7 @@ private fun ClassroomModule(
                 Text(
                     module.name,
                     color = palette.strong,
-                    fontSize = 13.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -1650,6 +1401,9 @@ private fun ClassroomModule(
                 }
             }
             if (task != null) {
+                task.dueAtEpochSeconds?.let {
+                    Text(dueLine(it), color = palette.muted, fontSize = 13.sp)
+                }
                 ModuleTaskAction(task, onClick = { onOpenTask(task) })
             } else {
                 module.url
@@ -1657,7 +1411,7 @@ private fun ClassroomModule(
                     ?.let { url ->
                         DesktopPill(
                             label = "Abrir enlace",
-                            height = 30.dp,
+                            height = 48.dp,
                             leading = {
                                 DeskIcon(
                                     DeskIconKind.LINK,
@@ -1702,6 +1456,7 @@ private fun ModuleTaskAction(task: AcademicTask, onClick: () -> Unit) {
             .background(tint.copy(alpha = 0.12f))
             .border(BorderStroke(1.dp, tint.copy(alpha = 0.3f)), shape)
             .clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
+            .heightIn(min = 48.dp)
             .semantics { contentDescription = description }
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1742,8 +1497,8 @@ private fun AttachmentRow(
             Text(
                 file.name,
                 color = palette.strong,
-                fontSize = 11.sp,
-                maxLines = 1,
+                fontSize = 13.sp,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -1770,6 +1525,7 @@ private fun DownloadAction(
             Modifier.clip(RoundedCornerShape(50))
                 .clickable(role = Role.Button, onClickLabel = label, onClick = { onFile(file) })
                 .semantics { contentDescription = label }
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1778,7 +1534,7 @@ private fun DownloadAction(
             Text(
                 "Descargar",
                 color = palette.accent,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
             )
         }
@@ -1805,13 +1561,14 @@ private fun sectionIcon(section: CourseContentSection): DeskIconKind =
 private fun sectionTint(section: CourseContentSection, palette: GlassPalette): Color =
     when {
         section.name.contains("laboratorio", ignoreCase = true) -> ApprovedGreen
-        section.name.contains("unidad", ignoreCase = true) -> SpreadIndigo
+        section.name.contains("unidad", ignoreCase = true) -> palette.indigo
         else -> palette.muted
     }
 
 /** Icono del módulo: primero la actividad (tarea, foro, cuestionario…), luego el archivo. */
 private fun moduleIconKind(module: CourseModule): DeskIconKind =
-    activityIconKind(module.type)
+    activityIconKind(module.modName)
+        ?: activityIconKind(module.type)
         ?: fileIconKind(module.files.firstOrNull())
         ?: DeskIconKind.FILE_TEXT
 
@@ -1969,11 +1726,11 @@ internal fun moduleTint(kind: DeskIconKind, palette: GlassPalette): Color =
         DeskIconKind.FILE_PDF -> palette.warning
         DeskIconKind.FILE_SHEET -> ApprovedGreen
         DeskIconKind.FILE_SLIDES -> CautionAmber
-        DeskIconKind.FILE_TEXT -> SpreadIndigo
+        DeskIconKind.FILE_TEXT -> palette.indigo
         DeskIconKind.IMAGE -> palette.info
         DeskIconKind.LINK -> palette.indigo
         DeskIconKind.ASSIGNMENT -> palette.accent
-        DeskIconKind.QUIZ -> SpreadIndigo
+        DeskIconKind.QUIZ -> palette.indigo
         DeskIconKind.FORUM -> palette.info
         DeskIconKind.FOLDER -> palette.muted
         DeskIconKind.TAG -> palette.faint
@@ -1998,186 +1755,6 @@ internal fun iconDescription(kind: DeskIconKind): String =
         DeskIconKind.VIDEO -> "Video"
         else -> "Recurso"
     }
-
-@Composable
-private fun DeliveriesCard(
-    pending: List<AcademicTask>,
-    pendingKnown: Boolean,
-    tasksPartial: Boolean,
-    canPrepareAssignment: Boolean,
-    onPrepareAssignment: (AcademicTask) -> Unit,
-    onOpenTask: (AcademicTask) -> Unit,
-    now: Long,
-    modifier: Modifier,
-) {
-    val palette = LocalGlassPalette.current
-    val dated = pending.filter { it.dueAtEpochSeconds != null }
-    DesktopCard(modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            DesktopSectionTitle("Próximas entregas")
-            Spacer(Modifier.weight(1f))
-            if (dated.isNotEmpty()) {
-                DesktopBadge(
-                    if (dated.size == 1) "1 pendiente" else "${dated.size} pendientes",
-                    color = palette.accent,
-                )
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        when {
-            !pendingKnown && tasksPartial ->
-                DesktopEmpty("No se pudieron confirmar las entregas pendientes.")
-            !pendingKnown -> DesktopEmpty("El estado de las entregas no está disponible.")
-            pending.isEmpty() -> DesktopEmpty("No hay entregas pendientes con fecha.")
-            dated.isEmpty() -> DesktopEmpty("Las tareas pendientes no tienen fecha publicada.")
-            else ->
-                dated.take(4).forEachIndexed { index, task ->
-                    if (index > 0) Spacer(Modifier.height(10.dp))
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(
-                                role = Role.Button,
-                                onClickLabel = "Abrir tarea ${task.name}",
-                            ) {
-                                onOpenTask(task)
-                            }
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconTile(DeskIconKind.SEND, palette.accent, 34.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Column(
-                            Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                task.name,
-                                color = palette.strong,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                task.dueAtEpochSeconds?.let { dueLine(it) }
-                                    ?: "Sin fecha de entrega",
-                                color = palette.faint,
-                                fontSize = 10.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (canPrepareAssignment) {
-                                TextButton(
-                                    onClick = { onPrepareAssignment(task) },
-                                    contentPadding = PaddingValues(0.dp),
-                                    modifier = Modifier.height(24.dp),
-                                ) {
-                                    Text("Preparar entrega", fontSize = 10.sp)
-                                }
-                            }
-                        }
-                        task.dueAtEpochSeconds?.let { due ->
-                            DesktopBadge(
-                                deadlineChip(due, now),
-                                color = if (due < now) palette.warning else CautionAmber,
-                            )
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        DeskIcon(
-                            DeskIconKind.CHEVRON_RIGHT,
-                            Modifier.size(14.dp),
-                            color = palette.faint,
-                        )
-                    }
-                }
-        }
-        if (dated.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "Abre una entrega para ver el enunciado, sus adjuntos y confirmar el envío.",
-                color = palette.faint,
-                fontSize = 10.sp,
-                lineHeight = 14.sp,
-            )
-        }
-    }
-}
-
-@Composable
-private fun RecentNoticesCard(
-    tasks: List<AcademicTask>?,
-    course: CourseSummary,
-    tasksPartial: Boolean,
-    now: Long,
-    modifier: Modifier,
-) {
-    val palette = LocalGlassPalette.current
-    val recent =
-        remember(tasks) {
-            tasks
-                .orEmpty()
-                .sortedByDescending {
-                    it.opensAtEpochSeconds ?: it.dueAtEpochSeconds ?: Long.MIN_VALUE
-                }
-                .take(3)
-        }
-    DesktopCard(modifier) {
-        DesktopSectionTitle("Avisos recientes")
-        Spacer(Modifier.height(10.dp))
-        when {
-            tasks == null -> DesktopEmpty("Las tareas y avisos del curso no están disponibles.")
-            tasksPartial && tasks.isEmpty() ->
-                DesktopEmpty("No se pudieron confirmar los avisos del curso.")
-            recent.isEmpty() -> DesktopEmpty("No hay tareas ni avisos registrados en este curso.")
-            else ->
-                recent.forEachIndexed { index, task ->
-                    if (index > 0) Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        IconTile(
-                            DeskIconKind.BELL,
-                            if (task.pending == true) palette.accent else palette.info,
-                            34.dp,
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column(
-                            Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                task.name,
-                                color = palette.strong,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                "${courseDisplayName(course.name)} · " +
-                                    (task.dueAtEpochSeconds?.let { dueLine(it) } ?: "Sin fecha"),
-                                color = palette.faint,
-                                fontSize = 10.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        task.dueAtEpochSeconds?.let { due ->
-                            DesktopBadge(deadlineChip(due, now), color = palette.accent)
-                        }
-                    }
-                }
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            if (tasksPartial)
-                "Intranet no publica avisos del docente: se listan las tareas disponibles (la lista puede estar incompleta)."
-            else "Intranet no publica avisos del docente: aquí se listan las tareas del curso.",
-            color = palette.faint,
-            fontSize = 10.sp,
-            lineHeight = 14.sp,
-        )
-    }
-}
 
 /* ------------------------------------------------------------------ apoyo */
 

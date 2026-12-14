@@ -130,30 +130,18 @@ fun DashboardScreen(
         } else {
             FeatureScreen("Cursos", onBack, scrolled = scrolled) {
                 LazyColumn(
-                    Modifier.fillMaxSize()
-                        .background(
-                            if (LocalDarkAppearance.current) MaterialTheme.colorScheme.background
-                            else Color(0xFFF3F3F5)
-                        ),
+                    Modifier.fillMaxSize(),
                     state = scroll,
                     contentPadding = PaddingValues(top = 76.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item(key = "course-header") {
-                        Box(Modifier.fillMaxWidth().height(112.dp)) {
-                            FeatureBackdrop(
-                                Modifier.fillMaxWidth()
-                                    .wrapContentHeight(Alignment.Bottom, unbounded = true)
-                                    .height(200.dp)
-                            )
+                        Box(Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
                             Column(
                                 Modifier.fillMaxWidth()
                                     .padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
                                 verticalArrangement = Arrangement.spacedBy(24.dp),
                             ) {
-                                // El resumen "Semestre · N cursos · Semana" sobraba: el título ya
-                                // dice
-                                // Cursos y la semana vive en el dashboard.
                                 Surface(
                                     shape = RoundedCornerShape(28.dp),
                                     color = MaterialTheme.colorScheme.surface,
@@ -169,18 +157,17 @@ fun DashboardScreen(
                                             ),
                                         modifier =
                                             Modifier.fillMaxWidth()
-                                                .height(44.dp)
+                                                .heightIn(min = 48.dp)
                                                 .padding(horizontal = 14.dp),
                                         decorationBox = { field ->
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                             ) {
-                                                Text(
-                                                    "⌕",
-                                                    fontSize = 22.sp,
-                                                    color =
-                                                        MaterialTheme.colorScheme.onSurfaceVariant,
+                                                DeskIcon(
+                                                    DeskIconKind.SEARCH,
+                                                    Modifier.size(19.dp),
+                                                    MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )
                                                 Box(Modifier.weight(1f)) {
                                                     if (query.isEmpty())
@@ -267,7 +254,7 @@ fun DashboardScreen(
                                 )
                             AcademicDataStatus(snapshotState, localOnly)
                             AcademicWarnings(academic)
-                            if (isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                            if (isLoading && filtered.isEmpty()) CourseSkeleton()
                             if (errorMessage != null) {
                                 TextButton(onRetry, enabled = !isLoading) { Text("Reintentar") }
                             }
@@ -370,12 +357,7 @@ private fun CoursesDesktop(
                 palette.warning,
             )
         if (localOnly) DesktopNotice("Sin conexión · lectura local de esta cuenta", palette.muted)
-        if (isLoading)
-            LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth(),
-                color = palette.accent,
-                trackColor = palette.track,
-            )
+        if (isLoading && filtered.isEmpty()) CourseSkeleton()
         if (errorMessage != null)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(errorMessage, Modifier.weight(1f), color = palette.warning, fontSize = 12.sp)
@@ -580,7 +562,7 @@ private fun CourseGridCard(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.Top) {
-                DesktopCourseGlyph(index, size = 44.dp)
+                CourseGlyph(course, 44.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
@@ -788,7 +770,7 @@ private fun CourseListRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(Modifier.weight(2.6f), verticalAlignment = Alignment.CenterVertically) {
-                DesktopCourseGlyph(index, size = 40.dp)
+                CourseGlyph(course, 40.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(

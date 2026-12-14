@@ -37,7 +37,6 @@ import org.basadrito.app.designsystem.DeskIconKind
 import org.basadrito.app.designsystem.DesktopAccentCard
 import org.basadrito.app.designsystem.DesktopBadge
 import org.basadrito.app.designsystem.DesktopCard
-import org.basadrito.app.designsystem.DesktopCourseGlyph
 import org.basadrito.app.designsystem.DesktopDivider
 import org.basadrito.app.designsystem.DesktopEmpty
 import org.basadrito.app.designsystem.DesktopOutlinePill
@@ -53,13 +52,13 @@ import org.basadrito.app.designsystem.LocalGlassPalette
 import org.basadrito.app.designsystem.LocalShellBackAvailable
 import org.basadrito.app.designsystem.compactText
 import org.basadrito.app.designsystem.decimalText
-import org.basadrito.app.designsystem.desktopCourseAccent
 import org.basadrito.app.designsystem.fixedText
 import org.basadrito.app.designsystem.successColor
 import org.basadrito.app.domain.academic.CourseGradeDetail
 import org.basadrito.app.domain.academic.CourseGradeUnit
 import org.basadrito.app.domain.academic.uniqueCourseMatch
 import org.basadrito.app.domain.courses.CourseSummary
+import org.basadrito.app.feature.dashboard.CourseGlyph
 import org.basadrito.app.feature.dashboard.WeightedAverage
 import org.basadrito.app.feature.dashboard.courseDisplayName
 import org.basadrito.app.feature.dashboard.gradeValue
@@ -87,10 +86,9 @@ fun AveragesScreen(
     val palette = LocalGlassPalette.current
     val gradeList = grades?.getOrNull().orEmpty()
     val average = weightedAverage(gradeList)
-    val rows = courses.mapIndexed { index, course ->
+    val rows = courses.map { course ->
         CourseAverageRow(
             course = course,
-            index = index,
             detail = uniqueCourseMatch(course, courses, gradeList) { it.courseName },
         )
     }
@@ -148,10 +146,10 @@ fun AveragesScreen(
             FeatureScreen(
                 "Promedios",
                 onBack = onBack,
-                subtitle = "Simula tus notas curso por curso o define una meta para el semestre.",
+                scrolled = scroll.value > 0,
             ) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    Spacer(Modifier.height(70.dp))
+                Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                    Spacer(Modifier.height(84.dp))
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -178,7 +176,6 @@ fun AveragesScreen(
 
 private data class CourseAverageRow(
     val course: CourseSummary,
-    val index: Int,
     val detail: CourseGradeDetail?,
 ) {
     val credits: String = detail?.credits?.takeIf { it.isNotBlank() } ?: "—"
@@ -270,58 +267,54 @@ private fun SimulatePanel(
 @Composable
 private fun CourseSimulationRow(row: CourseAverageRow, onSimulate: () -> Unit) {
     val palette = LocalGlassPalette.current
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.width(4.dp)
-                .height(38.dp)
-                .clip(RoundedCornerShape(50))
-                .background(desktopCourseAccent(row.index))
-        )
-        Spacer(Modifier.width(11.dp))
-        DesktopCourseGlyph(row.index, size = 28.dp)
-        Spacer(Modifier.width(11.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                courseDisplayName(row.course.name),
-                color = palette.strong,
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                "${row.credits} créditos · Unidad 1: ${row.u1?.let { compactText(it) } ?: "—"}" +
-                    " · Unidad 2 (parcial): ${row.u2?.let { compactText(it) } ?: "—"}",
-                color = palette.faint,
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    Column(Modifier.fillMaxWidth().padding(vertical = 11.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CourseGlyph(row.course, 32.dp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    courseDisplayName(row.course.name),
+                    color = palette.strong,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${row.credits} créditos · Unidad 1: ${row.u1?.let { compactText(it) } ?: "—"}" +
+                        " · Unidad 2 (parcial): ${row.u2?.let { compactText(it) } ?: "—"}",
+                    color = palette.faint,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Promedio actual", color = palette.faint, fontSize = 9.sp, lineHeight = 12.sp)
+                Text(
+                    row.average?.let { fixedText(it, 1) } ?: "—",
+                    color = palette.strong,
+                    fontSize = 20.sp,
+                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            DarkButton(
+                "Simular",
+                onSimulate,
+                height = 44.dp,
+                icon = DeskIconKind.CALCULATOR,
+                iconSize = 13.dp,
             )
         }
-        Spacer(Modifier.width(12.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            Text("Promedio actual", color = palette.faint, fontSize = 9.sp, lineHeight = 12.sp)
-            Text(
-                row.average?.let { fixedText(it, 1) } ?: "—",
-                color = palette.strong,
-                fontSize = 20.sp,
-                lineHeight = 24.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        DarkButton(
-            "Simular",
-            onSimulate,
-            height = 34.dp,
-            icon = DeskIconKind.CALCULATOR,
-            iconSize = 13.dp,
-        )
     }
 }
 
@@ -338,7 +331,7 @@ private fun MiniStatsRow(average: WeightedAverage, courseCount: Int) {
             Modifier.weight(1f),
             value = fixedText(REFERENCE_GOAL, 0),
             unit = null,
-            label = "Meta de referencia",
+            label = "Meta",
         )
         MiniStat(Modifier.weight(1f), value = courseCount.toString(), unit = null, label = "Cursos")
     }
@@ -769,22 +762,37 @@ fun CourseTargetScreen(
             }
         } else {
             FeatureScreen(
-                course?.let { courseDisplayName(it.name) } ?: "Meta del curso",
+                "Simulador",
                 onBack = onBack,
-                subtitle = "Simulador de nota",
+                scrolled = scroll.value > 0,
             ) {
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                    Spacer(Modifier.height(70.dp))
+                    Spacer(Modifier.height(84.dp))
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
+                        if (course != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                CourseGlyph(course, 36.dp)
+                                Text(
+                                    courseDisplayName(course.name),
+                                    color = palette.strong,
+                                    fontSize = 18.sp,
+                                    lineHeight = 23.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
                         Text(
                             when {
                                 course == null -> "No encontramos este curso en tu matrícula."
                                 detail == null && grades == null ->
                                     "Consultando las notas del curso…"
-                                detail == null -> "Simulador de nota · sin notas registradas"
+                                detail == null -> "Sin notas registradas"
                                 hasTwoUnits ->
                                     "Unidad 1 cerrada con " +
                                         (firstUnitScore?.let { compactText(it) } ?: "—")

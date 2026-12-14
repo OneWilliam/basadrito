@@ -11,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -19,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import org.basadrito.app.designsystem.FeatureBackdrop
 import org.basadrito.app.designsystem.FeatureScreen
 import org.basadrito.app.designsystem.HomeNotice
 import org.basadrito.app.designsystem.LocalNotificationCenter
@@ -57,7 +55,7 @@ fun CourseDetailRoute(
     if (course == null) {
         FeatureScreen("Curso", onBack) {
             Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(if (state.isLoading) "Cargando curso…" else "Este curso no está disponible.")
+                if (state.isLoading) CourseSkeleton() else Text("Este curso no está disponible.")
             }
         }
     } else {
@@ -68,41 +66,6 @@ fun CourseDetailRoute(
         val contents = detail.contents
         val scope = rememberCoroutineScope()
         val center = LocalNotificationCenter.current
-        val draft =
-            remember(accountId, course.id, model, scope, center, selectAssignmentFile) {
-                AssignmentDraftController(
-                    accountId,
-                    course.id,
-                    model,
-                    scope,
-                    selectAssignmentFile,
-                ) { task ->
-                    center?.publish(
-                        "assignment:${task.id}",
-                        listOf(
-                            HomeNotice(
-                                "assignment:${task.id}",
-                                "Borrador guardado",
-                                task.name,
-                                true,
-                            )
-                        ),
-                    )
-                }
-            }
-        draft.task?.let { task ->
-            AssignmentDraftDialog(
-                task,
-                draft.policy,
-                draft.file,
-                draft.busy,
-                draft.error,
-                draft.canSelect,
-                draft::select,
-                draft::save,
-                draft::dismiss,
-            )
-        }
         val files =
             remember(
                 accountId,
@@ -166,8 +129,6 @@ fun CourseDetailRoute(
             downloadingFile = files.downloadingName,
             savedFiles = files.savedFiles,
             onOpenSaved = files::openFile,
-            canPrepareAssignment = draft.canSelect,
-            onPrepareAssignment = draft::prepare,
             taskDetail = taskDetail,
             onOpenTask = taskDetail::open,
             onDownloadTaskAttachment = { attachment ->
@@ -227,8 +188,6 @@ internal fun CourseDetailScreen(
     downloadingFile: String? = null,
     savedFiles: List<DownloadedCourseFile> = emptyList(),
     onOpenSaved: (DownloadedCourseFile) -> Unit = {},
-    canPrepareAssignment: Boolean = false,
-    onPrepareAssignment: (AcademicTask) -> Unit = {},
     taskDetail: TaskDetailController? = null,
     onOpenTask: (AcademicTask) -> Unit = {},
     onDownloadTaskAttachment: (org.basadrito.app.domain.academic.TaskAttachment) -> Unit = {},
@@ -238,7 +197,8 @@ internal fun CourseDetailScreen(
     onFile: (org.basadrito.app.domain.academic.CourseFile) -> Unit = {},
     onSimulate: (Int) -> Unit = {},
 ) {
-    var tab by rememberSaveable(course.id) { mutableIntStateOf(0) }
+    var tab by rememberSaveable(course.id) { mutableIntStateOf(2) }
+    val courseState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     var simulateAbsence by rememberSaveable(course.id) { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val desktopScroll = rememberScrollState()
@@ -274,7 +234,7 @@ internal fun CourseDetailScreen(
         }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val openedTask = taskDetail?.task
-        if (openedTask != null && maxWidth >= 840.dp) {
+        if (openedTask != null) {
             TaskDetailDesktop(
                 course,
                 openedTask,
@@ -293,373 +253,289 @@ internal fun CourseDetailScreen(
                 onDownloadAttachment = onDownloadTaskAttachment,
                 onDownloadSubmissionFile = onDownloadSubmissionFile,
             )
-        } else if (maxWidth >= 840.dp) {
-            CourseDetailDesktop(
-                course,
-                courses,
-                academic,
-                onBack,
-                tasksPartial,
-                grades,
-                contents,
-                canDownload,
-                savedFiles,
-                onOpenSaved,
-                canPrepareAssignment,
-                onPrepareAssignment,
-                onContentOpenFailure,
-                onSyllabus,
-                onFile,
-                onSimulate,
-                onOpenTask = onOpenTask,
-                tab = tab,
-                onTabChange = { tab = it },
-                scroll = desktopScroll,
-                attendancePeriods = attendancePeriods,
-                selectedPeriodId = activePeriod?.id.orEmpty(),
-                onSelectPeriod = { selectedPeriodId = it },
-            )
-        } else {
-            FeatureScreen(courseDisplayName(course.name), onBack, scrolled = scrolled) {
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(scroll),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(Modifier.fillMaxWidth().heightIn(min = 168.dp)) {
-                        FeatureBackdrop(Modifier.matchParentSize(), home = true)
+        } else
+            courseState.SaveableStateProvider(course.id) {
+                if (maxWidth >= 840.dp) {
+                    CourseDetailDesktop(
+                        course,
+                        courses,
+                        academic,
+                        onBack,
+                        tasksPartial,
+                        grades,
+                        contents,
+                        canDownload,
+                        savedFiles,
+                        onOpenSaved,
+                        onContentOpenFailure,
+                        onSyllabus,
+                        onFile,
+                        onSimulate,
+                        onOpenTask = onOpenTask,
+                        tab = tab,
+                        onTabChange = { tab = it },
+                        scroll = desktopScroll,
+                        attendancePeriods = attendancePeriods,
+                        selectedPeriodId = activePeriod?.id.orEmpty(),
+                        onSelectPeriod = { selectedPeriodId = it },
+                    )
+                } else {
+                    FeatureScreen("Curso", onBack, scrolled = scrolled) {
                         Column(
-                            Modifier.fillMaxWidth()
-                                .padding(start = 24.dp, end = 24.dp, top = 100.dp, bottom = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            Modifier.fillMaxSize().verticalScroll(scroll),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(
-                                listOf(course.shortName, academic.teachers?.get(course.id))
-                                    .filterNotNull()
-                                    .filter { it.isNotBlank() }
-                                    .joinToString(" · "),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            classes
-                                .map { it.detail }
-                                .filter { it.isNotBlank() }
-                                .distinct()
-                                .firstOrNull()
-                                ?.let {
-                                    Surface(
-                                        shape = RoundedCornerShape(20.dp),
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = .7f),
+                            Box(Modifier.fillMaxWidth()) {
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .padding(
+                                            start = 16.dp,
+                                            end = 16.dp,
+                                            top = 84.dp,
+                                            bottom = 10.dp,
+                                        ),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    CourseGlyph(course, 42.dp)
+                                    Column(
+                                        Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
                                         Text(
-                                            it,
-                                            Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                            style = MaterialTheme.typography.labelSmall,
+                                            courseDisplayName(course.name),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                         )
-                                    }
-                                }
-                        }
-                    }
-                    Column(
-                        Modifier.widthIn(max = 720.dp)
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        DetailCard {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                            ) {
-                                DetailMetric(
-                                    grade?.finalGrade?.takeIf { it.isNotBlank() } ?: "—",
-                                    "Nota",
-                                )
-                                DetailMetric(
-                                    attendance?.percentage?.let { "${academicNumber(it)} %" }
-                                        ?: "—",
-                                    "Asistencia",
-                                )
-                                DetailMetric(pending?.toString() ?: "—", "Pendientes")
-                            }
-                        }
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            listOf("Notas", "Asistencia", "Aula virtual").forEachIndexed {
-                                index,
-                                title ->
-                                SegmentedButton(
-                                    selected = tab == index,
-                                    onClick = { tab = index },
-                                    shape = SegmentedButtonDefaults.itemShape(index, 3),
-                                    label = { Text(title, fontSize = 12.sp) },
-                                )
-                            }
-                        }
-                        when (tab) {
-                            0 ->
-                                DetailCard {
-                                    Text(
-                                        "Calificaciones",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    when {
-                                        grades == null -> Text("Consultando calificaciones…")
-                                        grades.isFailure -> Text("Calificaciones no disponibles.")
-                                        grade == null -> Text("Calificaciones no disponibles.")
-                                        else -> {
-                                            if (grade.formula.isNotBlank())
-                                                Text(
-                                                    "Fórmula: ${grade.formula}",
-                                                    style = MaterialTheme.typography.bodySmall,
+                                        Text(
+                                            listOf(
+                                                    course.shortName,
+                                                    academic.teachers?.get(course.id),
                                                 )
-                                            if (grade.units.isEmpty())
-                                                Text("No hay parciales disponibles.")
-                                            grade.units.forEach { unit ->
-                                                HorizontalDivider()
-                                                Row(
-                                                    Modifier.fillMaxWidth(),
-                                                    horizontalArrangement =
-                                                        Arrangement.SpaceBetween,
+                                                .filterNotNull()
+                                                .filter { it.isNotBlank() }
+                                                .joinToString(" · "),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                        classes
+                                            .map { it.detail }
+                                            .filter { it.isNotBlank() }
+                                            .distinct()
+                                            .firstOrNull()
+                                            ?.let {
+                                                Surface(
+                                                    shape = RoundedCornerShape(20.dp),
+                                                    color =
+                                                        MaterialTheme.colorScheme.surface.copy(
+                                                            alpha = .7f
+                                                        ),
                                                 ) {
                                                     Text(
-                                                        unit.name,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                    )
-                                                    Text(unit.total, fontWeight = FontWeight.Bold)
-                                                }
-                                                Row(
-                                                    Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceEvenly,
-                                                ) {
-                                                    DetailMetric(
-                                                        unit.ec,
-                                                        "EC · ${unit.ecPercent} %",
-                                                    )
-                                                    DetailMetric(
-                                                        unit.ed,
-                                                        "ED · ${unit.edPercent} %",
-                                                    )
-                                                    DetailMetric(
-                                                        unit.ep,
-                                                        "EP · ${unit.epPercent} %",
+                                                        it,
+                                                        Modifier.padding(
+                                                            horizontal = 10.dp,
+                                                            vertical = 5.dp,
+                                                        ),
+                                                        style = MaterialTheme.typography.labelSmall,
                                                     )
                                                 }
                                             }
-                                            if (
-                                                grade.studentSectionId.isNotBlank() &&
-                                                    grade.syllabusTeacherId.isNotBlank()
-                                            )
-                                                Button(
-                                                    onClick = { onSyllabus(grade) },
-                                                    enabled = canDownload,
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                ) {
-                                                    Text("Descargar sílabo")
-                                                }
-                                        }
                                     }
-                                }
-                            1 -> {
-                                if (attendancePeriods.size > 1) {
-                                    AttendancePeriodChips(
-                                        attendancePeriods,
-                                        activePeriod?.id.orEmpty(),
-                                    ) {
-                                        selectedPeriodId = it
-                                    }
-                                }
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    AttendanceKindCard("Teoría", Modifier.weight(1f))
-                                    AttendanceKindCard("Laboratorio", Modifier.weight(1f))
-                                }
-                                DetailCard {
-                                    Text(
-                                        "Asistencia oficial total",
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    if (attendance?.percentage == null)
-                                        Text(
-                                            "Sin datos",
-                                            style = MaterialTheme.typography.bodySmall,
-                                        )
-                                    else {
-                                        Text(
-                                            "${academicNumber(attendance.percentage!!)} %",
-                                            style = MaterialTheme.typography.headlineMedium,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        LinearProgressIndicator(
-                                            progress = {
-                                                (attendance.percentage!! / 100).toFloat()
-                                            },
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
-                                        Text(
-                                            "${attendance.attended} de ${attendance.dictated} clases registradas",
-                                            style = MaterialTheme.typography.bodySmall,
-                                        )
-                                    }
-                                }
-                                DetailCard {
-                                    Row(
-                                        Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(
-                                                "¿Y si falto a la próxima clase?",
-                                                fontWeight = FontWeight.SemiBold,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                            )
-                                            val simulated =
-                                                attendance
-                                                    ?.takeIf { it.percentage != null }
-                                                    ?.let {
-                                                        it.attended * 100.0 / (it.dictated + 1)
-                                                    }
-                                            Text(
-                                                if (simulateAbsence && simulated != null)
-                                                    "Asistencia total: ${academicNumber(simulated)} %"
-                                                else "Simula una falta en el total oficial",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        Switch(
-                                            checked = simulateAbsence,
-                                            onCheckedChange = { simulateAbsence = it },
-                                            enabled = attendance?.percentage != null,
-                                        )
-                                    }
-                                }
-                                DetailCard {
-                                    Text("Historial por semana", fontWeight = FontWeight.SemiBold)
-                                    Text(
-                                        "Intranet no proporciona aquí el detalle por semana.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
                                 }
                             }
-                            2 ->
-                                DetailCard {
-                                    val uriHandler = LocalUriHandler.current
-                                    Text(
-                                        "Contenido del curso",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    when {
-                                        contents == null -> Text("Consultando aula virtual…")
-                                        contents.isFailure -> Text("Contenido no disponible.")
-                                        contents.getOrNull().isNullOrEmpty() ->
-                                            Text("No hay contenido disponible.")
-                                        else ->
-                                            contents.getOrNull().orEmpty().forEach { section ->
-                                                Text(
-                                                    section.name.ifBlank { "Sección" },
-                                                    fontWeight = FontWeight.SemiBold,
-                                                )
-                                                section.modules.forEach { module ->
-                                                    val url = module.url
-                                                    if (url != null)
-                                                        TextButton(
-                                                            onClick = {
-                                                                runCatching {
-                                                                        uriHandler.openUri(url)
-                                                                    }
-                                                                    .onFailure(onContentOpenFailure)
-                                                            }
-                                                        ) {
-                                                            Text(module.name)
-                                                        }
-                                                    else
+                            Column(
+                                Modifier.widthIn(max = 720.dp)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                CourseOverview(
+                                    tab,
+                                    { tab = it },
+                                    pending,
+                                    attendance?.percentage,
+                                    grade?.finalGrade,
+                                    false,
+                                ) {}
+                                when (tab) {
+                                    0 ->
+                                        DetailCard {
+                                            Text(
+                                                "Calificaciones",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                            )
+                                            when {
+                                                grades == null ->
+                                                    Text("Consultando calificaciones…")
+                                                grades.isFailure ->
+                                                    Text("Calificaciones no disponibles.")
+                                                grade == null ->
+                                                    Text("Calificaciones no disponibles.")
+                                                else -> {
+                                                    if (grade.formula.isNotBlank())
                                                         Text(
-                                                            module.name,
-                                                            style =
-                                                                MaterialTheme.typography.bodyMedium,
-                                                        )
-                                                    if (module.type.isNotBlank())
-                                                        Text(
-                                                            module.type,
+                                                            "Fórmula: ${grade.formula}",
                                                             style =
                                                                 MaterialTheme.typography.bodySmall,
-                                                            color =
-                                                                MaterialTheme.colorScheme
-                                                                    .onSurfaceVariant,
                                                         )
-                                                    module.files.forEach { file ->
-                                                        TextButton(
-                                                            onClick = { onFile(file) },
-                                                            enabled = canDownload,
+                                                    if (grade.units.isEmpty())
+                                                        Text("No hay parciales disponibles.")
+                                                    grade.units.forEach { unit ->
+                                                        HorizontalDivider()
+                                                        Row(
+                                                            Modifier.fillMaxWidth(),
+                                                            horizontalArrangement =
+                                                                Arrangement.SpaceBetween,
                                                         ) {
-                                                            Text("Descargar ${file.name}")
+                                                            Text(
+                                                                unit.name,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                            )
+                                                            Text(
+                                                                unit.total,
+                                                                fontWeight = FontWeight.Bold,
+                                                            )
+                                                        }
+                                                        Row(
+                                                            Modifier.fillMaxWidth(),
+                                                            horizontalArrangement =
+                                                                Arrangement.SpaceEvenly,
+                                                        ) {
+                                                            DetailMetric(
+                                                                unit.ec,
+                                                                "EC · ${unit.ecPercent} %",
+                                                            )
+                                                            DetailMetric(
+                                                                unit.ed,
+                                                                "ED · ${unit.edPercent} %",
+                                                            )
+                                                            DetailMetric(
+                                                                unit.ep,
+                                                                "EP · ${unit.epPercent} %",
+                                                            )
                                                         }
                                                     }
+                                                    if (
+                                                        grade.studentSectionId.isNotBlank() &&
+                                                            grade.syllabusTeacherId.isNotBlank()
+                                                    )
+                                                        Button(
+                                                            onClick = { onSyllabus(grade) },
+                                                            enabled = canDownload,
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                        ) {
+                                                            Text("Descargar sílabo")
+                                                        }
                                                 }
                                             }
-                                    }
-                                    HorizontalDivider()
-                                    Text(
-                                        "Tareas del aula virtual",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    when {
-                                        tasks == null -> Text("Las tareas no están disponibles.")
-                                        tasks.isEmpty() ->
+                                        }
+                                    1 -> {
+                                        if (attendancePeriods.size > 1) {
+                                            AttendancePeriodChips(
+                                                attendancePeriods,
+                                                activePeriod?.id.orEmpty(),
+                                            ) {
+                                                selectedPeriodId = it
+                                            }
+                                        }
+                                        DetailCard {
                                             Text(
-                                                if (tasksPartial)
-                                                    "No hay tareas confirmadas para este curso."
-                                                else "No hay tareas disponibles para este curso."
+                                                "Asistencia oficial total",
+                                                fontWeight = FontWeight.SemiBold,
                                             )
-                                        else ->
-                                            tasks.forEach { task ->
-                                                HorizontalDivider()
-                                                Column(
-                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                                ) {
-                                                    Text(task.name, fontWeight = FontWeight.Medium)
+                                            if (attendance?.percentage == null)
+                                                Text(
+                                                    "Sin datos",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                )
+                                            else {
+                                                Text(
+                                                    "${academicNumber(attendance.percentage!!)} %",
+                                                    style = MaterialTheme.typography.headlineMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                )
+                                                LinearProgressIndicator(
+                                                    progress = {
+                                                        (attendance.percentage!! / 100).toFloat()
+                                                    },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
+                                                Text(
+                                                    "${attendance.attended} de ${attendance.dictated} clases registradas",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                )
+                                            }
+                                        }
+                                        DetailCard {
+                                            Row(
+                                                Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Column(Modifier.weight(1f)) {
                                                     Text(
-                                                        when (task.pending) {
-                                                            true -> "Pendiente"
-                                                            false -> "Entregada o calificada"
-                                                            null -> "Estado no disponible"
-                                                        },
+                                                        "¿Y si falto a la próxima clase?",
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                    )
+                                                    val simulated =
+                                                        attendance
+                                                            ?.takeIf { it.percentage != null }
+                                                            ?.let {
+                                                                it.attended * 100.0 /
+                                                                    (it.dictated + 1)
+                                                            }
+                                                    Text(
+                                                        if (simulateAbsence && simulated != null)
+                                                            "Asistencia total: ${academicNumber(simulated)} %"
+                                                        else "Simula una falta en el total oficial",
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color =
                                                             MaterialTheme.colorScheme
                                                                 .onSurfaceVariant,
                                                     )
-                                                    if (canPrepareAssignment)
-                                                        TextButton(
-                                                            onClick = { onPrepareAssignment(task) }
-                                                        ) {
-                                                            Text("Preparar entrega")
-                                                        }
                                                 }
+                                                Switch(
+                                                    checked = simulateAbsence,
+                                                    onCheckedChange = { simulateAbsence = it },
+                                                    enabled = attendance?.percentage != null,
+                                                )
                                             }
+                                        }
                                     }
+                                    2 ->
+                                        VirtualClassroom(
+                                            course,
+                                            contents,
+                                            tasks,
+                                            tasksPartial,
+                                            canDownload,
+                                            onOpenTask,
+                                            onContentOpenFailure,
+                                            onFile,
+                                            kotlin.time.Clock.System.now().epochSeconds,
+                                        )
                                 }
-                        }
-                        if (savedFiles.isNotEmpty())
-                            DetailCard {
-                                Text(
-                                    "Archivos guardados",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                savedFiles.forEach { file ->
-                                    TextButton(onClick = { onOpenSaved(file) }) { Text(file.name) }
-                                }
+                                if (tab == 2 && savedFiles.isNotEmpty())
+                                    DetailCard {
+                                        Text(
+                                            "Archivos guardados",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        savedFiles.forEach { file ->
+                                            TextButton(onClick = { onOpenSaved(file) }) {
+                                                Text(file.name)
+                                            }
+                                        }
+                                    }
                             }
+                        }
                     }
                 }
             }
-        }
     }
 }
 
@@ -709,31 +585,6 @@ private fun DetailMetric(value: String, label: String) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun AttendanceKindCard(title: String, modifier: Modifier) {
-    Surface(
-        modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                title,
-                fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text("—", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            LinearProgressIndicator(progress = { 0f }, modifier = Modifier.fillMaxWidth())
-            Text(
-                "Sin desglose disponible",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 

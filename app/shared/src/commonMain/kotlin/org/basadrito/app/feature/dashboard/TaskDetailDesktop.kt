@@ -69,12 +69,18 @@ internal fun TaskDetailDesktop(
     val status = taskStatus(state, graded, palette)
     val due = task.dueAtEpochSeconds
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < 840.dp
         Column(
             Modifier.fillMaxSize().verticalScroll(scroll),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(Modifier.widthIn(max = 1280.dp).fillMaxWidth().padding(bottom = 24.dp)) {
+            Column(
+                Modifier.widthIn(max = 1280.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = if (compact) 16.dp else 0.dp)
+                    .padding(top = if (compact) 16.dp else 0.dp, bottom = 32.dp)
+            ) {
                 DesktopOutlinePill(
                     "Volver al curso",
                     onClick = onBack,
@@ -99,16 +105,14 @@ internal fun TaskDetailDesktop(
                 Text(
                     task.name,
                     color = palette.strong,
-                    fontSize = 30.sp,
-                    lineHeight = 36.sp,
+                    fontSize = if (compact) 22.sp else 28.sp,
+                    lineHeight = if (compact) 28.sp else 34.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(10.dp))
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     DesktopPill(
                         label = due?.let { "Vence ${dueDateLine(it)}" } ?: "Sin fecha de entrega",
@@ -139,16 +143,21 @@ internal fun TaskDetailDesktop(
                     Spacer(Modifier.height(16.dp))
                 }
 
-                Row(
+                FlowRow(
                     Modifier.fillMaxWidth(),
+                    maxItemsInEachRow = if (compact) 1 else 2,
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    verticalAlignment = Alignment.Top,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Column(
-                        Modifier.weight(840f),
+                        if (compact) Modifier.fillMaxWidth() else Modifier.weight(840f),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        StatementCard(description, ui.loading && detail == null, attachments.isNotEmpty())
+                        StatementCard(
+                            description,
+                            ui.loading && detail == null,
+                            attachments.isNotEmpty(),
+                        )
                         AttachmentsCard(
                             attachments,
                             ui.loading && detail == null,
@@ -157,7 +166,7 @@ internal fun TaskDetailDesktop(
                         )
                     }
                     Column(
-                        Modifier.weight(419f),
+                        if (compact) Modifier.fillMaxWidth() else Modifier.weight(419f),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         SubmissionCard(
@@ -189,7 +198,7 @@ private data class TaskStatus(val label: String, val color: Color)
 private fun taskStatus(state: SubmissionState, graded: Boolean, palette: GlassPalette): TaskStatus =
     when {
         graded -> TaskStatus("Calificada", ApprovedGreen)
-        state == SubmissionState.SUBMITTED -> TaskStatus("Entregada", SpreadIndigo)
+        state == SubmissionState.SUBMITTED -> TaskStatus("Entregada", palette.indigo)
         state == SubmissionState.DRAFT -> TaskStatus("Borrador guardado", CautionAmber)
         state == SubmissionState.NEW || state == SubmissionState.REOPENED ->
             TaskStatus("Pendiente", palette.muted)
@@ -589,8 +598,7 @@ private fun NewDraftSection(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                if (detail.policy.drafts)
-                    "Guardar como borrador no envía nada a calificación."
+                if (detail.policy.drafts) "Guardar como borrador no envía nada a calificación."
                 else
                     "Esta tarea no usa borradores: Moodle registra la entrega al guardar. " +
                         "Se pedirá confirmación antes de enviarla.",

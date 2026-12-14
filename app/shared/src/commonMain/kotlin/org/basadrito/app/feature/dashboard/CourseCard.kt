@@ -20,6 +20,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.time.Clock
+import org.basadrito.app.designsystem.DeskIcon
+import org.basadrito.app.designsystem.DeskIconKind
 import org.basadrito.app.domain.academic.*
 import org.basadrito.app.domain.courses.CourseSummary
 
@@ -47,8 +49,7 @@ internal fun CourseCard(
     allCourses: List<CourseSummary> = listOf(course),
     onClick: () -> Unit = {},
 ) {
-    val accents = listOf(Color(0xFF6FBBE3), Color(0xFF9873E4), Color(0xFF36C294), Color(0xFFF58C80))
-    val accent = accents[index % accents.size]
+    val accent = MaterialTheme.colorScheme.primary
     val classes =
         remember(course, academic.classes, allCourses) {
             matchingCourseClasses(course, allCourses, academic.classes)
@@ -81,6 +82,8 @@ internal fun CourseCard(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                CourseGlyph(course, 38.dp)
+                Spacer(Modifier.width(10.dp))
                 Text(
                     courseDisplayName(course.name),
                     Modifier.weight(1f),
@@ -92,7 +95,11 @@ internal fun CourseCard(
                 )
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
                     Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
-                        Text("↗", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        DeskIcon(
+                            DeskIconKind.CHEVRON_RIGHT,
+                            Modifier.size(15.dp),
+                            MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
