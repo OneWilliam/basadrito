@@ -174,4 +174,21 @@ class HomePresentationTest {
             academicWeek(courses + CourseSummary(2, "26-I ESIS Otro-A", ""), at("2026-10-23"))
         )
     }
+
+    @Test
+    fun secondUnitAndSubstituteExamsAreInDifferentTacnaWeeks() {
+        val courses = listOf(CourseSummary(1, "26-II ESIS Curso-A", ""))
+        val term = InstitutionalAcademicCalendar.terms.single { it.id == "2026-II" }
+        fun weekAt(timestamp: String) = academicWeek(courses, Instant.parse(timestamp).epochSeconds)
+        val secondUnitWeek = checkNotNull(weekAt("2026-12-14T05:00:00Z"))
+        val substituteWeek = checkNotNull(weekAt("2026-12-21T05:00:00Z"))
+        assertEquals(17 to 19, secondUnitWeek)
+        assertEquals(secondUnitWeek, weekAt("2026-12-21T04:59:59Z"))
+        assertEquals(18 to 19, substituteWeek)
+        assertEquals(19 to 19, weekAt("2026-12-28T05:00:00Z"))
+        assertEquals(secondUnitWeek.first, term.secondUnitEndsInWeek)
+        assertEquals("Exámenes de segunda unidad", term.weekLabels[secondUnitWeek.first])
+        assertEquals("Exámenes sustitutorios", term.weekLabels[substituteWeek.first])
+        assertNull(term.weekLabels[19])
+    }
 }

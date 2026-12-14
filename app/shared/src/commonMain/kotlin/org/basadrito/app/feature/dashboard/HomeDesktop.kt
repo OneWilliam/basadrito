@@ -55,6 +55,7 @@ import org.basadrito.app.domain.academic.AcademicTask
 import org.basadrito.app.domain.academic.CourseGradeDetail
 import org.basadrito.app.domain.academic.CourseGradeUnit
 import org.basadrito.app.domain.academic.CreditProgress
+import org.basadrito.app.domain.academic.InstitutionalAcademicCalendar
 import org.basadrito.app.domain.academic.matchesAcademicCourse
 import org.basadrito.app.domain.calendar.CalendarMonth
 import org.basadrito.app.domain.calendar.institutionDate
@@ -881,7 +882,19 @@ internal fun WeekCard(
         } else {
             WeekBars(week.first, week.second, metrics)
             Spacer(Modifier.height(6.dp))
-            UnitWeekLabels(week.second)
+            val term = InstitutionalAcademicCalendar.terms.singleOrNull { it.id == period }
+            val weekLabel = term?.weekLabels?.get(week.first)
+            if (weekLabel != null) {
+                Text(
+                    weekLabel,
+                    color = palette.strong,
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            } else {
+                UnitWeekLabels(week.second, term?.secondUnitEndsInWeek ?: week.second)
+            }
         }
     }
 }
@@ -928,7 +941,7 @@ internal fun WeekBars(current: Int, total: Int, metrics: DashMetrics = DashMetri
 }
 
 @Composable
-internal fun UnitWeekLabels(total: Int) {
+internal fun UnitWeekLabels(total: Int, secondUnitEnd: Int = total) {
     val palette = LocalGlassPalette.current
     val firstUnitEnd = total / 2
     Row(Modifier.fillMaxWidth()) {
@@ -942,8 +955,8 @@ internal fun UnitWeekLabels(total: Int) {
             maxLines = 1,
         )
         Text(
-            "UNIDAD 2 · sem. ${firstUnitEnd + 1}-$total",
-            Modifier.weight((total - firstUnitEnd).toFloat().coerceAtLeast(1f)),
+            "UNIDAD 2 · sem. ${firstUnitEnd + 1}-$secondUnitEnd",
+            Modifier.weight((secondUnitEnd - firstUnitEnd).toFloat().coerceAtLeast(1f)),
             color = palette.muted,
             fontSize = 10.sp,
             lineHeight = 13.sp,
