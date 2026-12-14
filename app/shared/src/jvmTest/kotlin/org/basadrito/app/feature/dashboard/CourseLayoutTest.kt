@@ -1,0 +1,363 @@
+package org.basadrito.app.feature.dashboard
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import org.basadrito.app.navigation.AppDestination
+import org.basadrito.app.navigation.MainNavigationScaffold
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.basadrito.app.designsystem.*
+import org.basadrito.app.domain.academic.*
+import org.basadrito.app.domain.auth.*
+import org.basadrito.app.domain.courses.CourseSummary
+import org.basadrito.app.feature.averages.*
+import org.basadrito.app.feature.calendar.*
+import org.basadrito.app.feature.settings.*
+import org.basadrito.app.feature.tools.*
+
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+class CourseLayoutTest {
+    private val course = CourseSummary(42, "Programación orientada a objetos", "INF 204")
+    private val task =
+        AcademicTask(21, 42, "Práctica de laboratorio", null, null, SubmissionState.NEW, false)
+    private val sections =
+        listOf(
+            CourseContentSection(
+                "Unidad 1 · Introducción",
+                listOf(
+                    CourseModule(
+                        "Guía de estudio",
+                        "Recurso",
+                        null,
+                        listOf(CourseFile("Guía.pdf", "application/pdf", 1)),
+                    ),
+                    CourseModule(task.name, "Tarea", null, instanceId = 21, modName = "assign"),
+                    CourseModule("Foro de consultas", "Foro", "https://example.org"),
+                ),
+            ),
+            CourseContentSection("Unidad 2 · Colecciones", emptyList()),
+            CourseContentSection("Laboratorio", emptyList()),
+        )
+    private val prefs =
+        object : DesktopPreferences {
+            override val icon = MutableStateFlow(DesktopIcon.AUTO)
+            override val prefer2D = MutableStateFlow(true)
+            override val stayInTray = MutableStateFlow(true)
+
+            override fun setIcon(icon: DesktopIcon) = Unit
+
+            override fun setPrefer2D(enabled: Boolean) = Unit
+
+            override fun setStayInTray(enabled: Boolean) = Unit
+        }
+
+    @Test
+    fun textureGallery() {
+        renderGallery(ThemeMode.DARK, "texturas")
+        renderGallery(ThemeMode.LIGHT, "texturas-claro")
+    }
+
+    private fun renderGallery(mode: ThemeMode, file: String) {
+        val styles = TextureStyle.entries
+        val scene =
+            ImageComposeScene(800, 400, Density(1f)) {
+                androidx.compose.foundation.layout.Column {
+                    styles.chunked(4).forEach { row ->
+                        androidx.compose.foundation.layout.Row {
+                            row.forEach { style ->
+                                val prefs =
+                                    androidx.compose.runtime.remember {
+                                        MemoryAppearancePreferences().apply { setTexture(style) }
+                                    }
+                                BasadritoTheme(mode, appearance = prefs) {
+                                    androidx.compose.foundation.layout.Box(Modifier.size(200.dp)) {
+                                        Dither(Modifier.fillMaxSize(), hero = true)
+                                        androidx.compose.material3.Text(
+                                            style.title,
+                                            Modifier.padding(12.dp),
+                                            color = LocalGlassPalette.current.strong,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        try {
+            scene.render().use { image ->
+                val bytes = checkNotNull(image.encodeToData()).bytes
+                assertTrue(bytes.size > 1000)
+                File("build/reports/layout").mkdirs()
+                File("build/reports/layout/$file.png").writeBytes(bytes)
+            }
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun paletteContrast() {
+        for (h in 0..359 step 10) for (s in listOf(0, 50, 100)) for (t in listOf(0, 12)) {
+            val palette = AppColorPalette.custom(h, s, t)
+            assertTrue(AppColorPalette.fromPreference(palette.name) == palette)
+            for (dark in listOf(false, true)) {
+                val colors = palette.glass(dark)
+                val a = colors.accent.luminance()
+                for (bg in listOf(colors.onAccent, colors.panel, colors.base)) {
+                    val b = bg.luminance()
+                    assertTrue((maxOf(a, b) + .05f) / (minOf(a, b) + .05f) >= 4.5f, palette.name)
+                }
+            }
+        }
+    }
+
+    @Test
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun renderWidths() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        try {
+            renderPages()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    private fun renderPages() {
+        for (width in listOf(360, 720, 1024)) for (page in
+            listOf(
+                "course",
+                "settings",
+                "task",
+                "welcome",
+                "intro",
+                "login",
+                "home",
+                "courses",
+                "calendar",
+                "tools",
+                "averages",
+                "target",
+                "map",
+                "consultant",
+                "recovery",
+            )) {
+            val owner =
+                object : ViewModelStoreOwner {
+                    override val viewModelStore = ViewModelStore()
+                }
+            val courses = listOf(course, CourseSummary(43, "Matemática discreta", "MAT 205"))
+            val feed = AcademicFeed(snapshot = AcademicSnapshot(tasks = listOf(task)))
+            val now = kotlin.time.Instant.fromEpochSeconds(1797184800)
+            val grades = Result.success(emptyList<CourseGradeDetail>())
+            val scene =
+                ImageComposeScene(width, 800, Density(1f)) {
+                    BasadritoTheme(
+                        if (width == 360) ThemeMode.LIGHT else ThemeMode.DARK,
+                        appearance = MemoryAppearancePreferences(initialBackgroundGradient = true),
+                    ) {
+                        Surface(Modifier.fillMaxSize()) {
+                            PreviewFrame(page, width) {
+                                if (page == "courses")
+                                    DashboardScreen(courses, false, null, {}, academic = feed)
+                                else if (page == "calendar")
+                                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                                        CalendarRoute({ CalendarViewModel() }, {})
+                                    }
+                                else if (page == "home")
+                                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                                        HomeRoute(
+                                            PortalAccess(
+                                                StudentIdentity("demo", "Estudiante de prueba"),
+                                                true,
+                                                AccountId("demo"),
+                                            ),
+                                            {
+                                                DashboardViewModel(
+                                                    object :
+                                                        org.basadrito.app.domain.courses.CoursesRepository {
+                                                        override suspend fun getCourses() =
+                                                            Result.success(courses)
+                                                    }
+                                                )
+                                            },
+                                            {},
+                                        )
+                                    }
+                                else if (page == "recovery")
+                                    org.basadrito.app.feature.auth.SessionRecoveryScreen(
+                                        org.basadrito.app.feature.auth.AuthUiState(),
+                                        {},
+                                        {},
+                                    )
+                                else if (page == "tools")
+                                    ToolsScreen(courses, feed, grades, now, {}, {}, {}, {}, {}, {}, {})
+                                else if (page == "averages") AveragesScreen(courses, grades, {}, {})
+                                else if (page == "target")
+                                    CourseTargetScreen(course.id, courses, grades, {}, {})
+                                else if (page == "map") CampusMapScreen(courses, feed, now, {})
+                                else if (page == "consultant")
+                                    ConsultantScreen(courses, feed, grades, now, {})
+                                else if (page == "login")
+                                    org.basadrito.app.feature.auth.LoginScreen(
+                                        org.basadrito.app.feature.auth.AuthUiState(),
+                                        {},
+                                        {},
+                                        {},
+                                        {},
+                                    )
+                                else if (page == "welcome" || page == "intro")
+                                    org.basadrito.app.feature.onboarding.OnboardingScreen(
+                                        if (page == "welcome") 0 else 1,
+                                        {},
+                                        {},
+                                    )
+                                else if (page == "task")
+                                    TaskDetailDesktop(
+                                        course,
+                                        task.copy(
+                                            description =
+                                                "Diseña una clase que represente un libro. Incluye título, autor y año de publicación. Adjunta el código y un ejemplo de uso.",
+                                            attachments =
+                                                listOf(
+                                                    TaskAttachment(
+                                                        "Práctica 01.pdf",
+                                                        "application/pdf",
+                                                        128400,
+                                                    )
+                                                ),
+                                        ),
+                                        TaskDetailUiState(
+                                            detail =
+                                                AssignmentSubmissionDetail(
+                                                    description =
+                                                        "Diseña una clase que represente un libro. Incluye título, autor y año de publicación. Adjunta el código y un ejemplo de uso.",
+                                                    attachments =
+                                                        listOf(
+                                                            TaskAttachment(
+                                                                "Práctica 01.pdf",
+                                                                "application/pdf",
+                                                                128400,
+                                                            )
+                                                        ),
+                                                    state = SubmissionState.DRAFT,
+                                                    files =
+                                                        listOf(
+                                                            AssignmentSubmissionFile(
+                                                                "Biblioteca.zip",
+                                                                "application/zip",
+                                                                24576,
+                                                            )
+                                                        ),
+                                                    graded = false,
+                                                    grade = null,
+                                                    policy =
+                                                        AssignmentUploadPolicy(false, null, 1024000),
+                                                    canSubmit = true,
+                                                    submitExplanation = null,
+                                                    canEdit = true,
+                                                    canReplaceFile = true,
+                                                )
+                                        ),
+                                        true,
+                                        true,
+                                        null,
+                                        {},
+                                        {},
+                                        {},
+                                        {},
+                                        {},
+                                        {},
+                                        {},
+                                        {},
+                                        {},
+                                        {},
+                                    )
+                                else if (page == "settings")
+                                    CompositionLocalProvider(
+                                        LocalDesktopPreferences provides
+                                            if (width >= 840) prefs else null
+                                    ) {
+                                        SettingsScreen(
+                                            PortalAccess(
+                                                StudentIdentity("demo", "Estudiante de prueba"),
+                                                true,
+                                                AccountId("demo"),
+                                            ),
+                                            {},
+                                            ThemeMode.SYSTEM,
+                                            {},
+                                            {},
+                                            backgroundGradient = true,
+                                            onSignOut = {},
+                                        )
+                                    }
+                                else
+                                    CourseDetailScreen(
+                                        course,
+                                        listOf(course),
+                                        AcademicSnapshot(tasks = listOf(task)),
+                                        {},
+                                        contents = Result.success(sections),
+                                        canDownload = true,
+                                    )
+                            }
+                        }
+                    }
+                }
+            try {
+                scene.render(0L).close()
+                scene.render(16_000_000L).close()
+                scene.render(1_000_000_000L).use { image ->
+                    val bytes = checkNotNull(image.encodeToData()).bytes
+                    assertTrue(bytes.size > 1000)
+                    File("build/reports/layout").mkdirs()
+                    File("build/reports/layout/" + page + "-$width.png").writeBytes(bytes)
+                }
+            } finally {
+                scene.close()
+                owner.viewModelStore.clear()
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewFrame(page: String, width: Int, content: @Composable () -> Unit) {
+    val destination = when (page) {
+        "home" -> AppDestination.Home
+        "courses" -> AppDestination.Courses
+        "course", "task" -> AppDestination.CourseDetail(42)
+        "settings" -> AppDestination.Settings
+        "calendar" -> AppDestination.Calendar
+        "tools" -> AppDestination.Tools
+        "averages" -> AppDestination.Averages
+        "target" -> AppDestination.CourseTarget(42)
+        "map" -> AppDestination.CampusMap
+        "consultant" -> AppDestination.Consultant
+        else -> null
+    }
+    if (destination != null && width < 840) {
+        MainNavigationScaffold(destination, {}, backgroundGradient = true, content = content)
+    } else {
+        if (destination != null) Dither(Modifier.fillMaxSize())
+        content()
+    }
+}
