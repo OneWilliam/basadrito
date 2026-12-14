@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import org.basadrito.app.navigation.AppDestination
-import org.basadrito.app.navigation.MainNavigationScaffold
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
@@ -31,6 +29,8 @@ import org.basadrito.app.feature.averages.*
 import org.basadrito.app.feature.calendar.*
 import org.basadrito.app.feature.settings.*
 import org.basadrito.app.feature.tools.*
+import org.basadrito.app.navigation.AppDestination
+import org.basadrito.app.navigation.MainNavigationScaffold
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 class CourseLayoutTest {
@@ -158,6 +158,10 @@ class CourseLayoutTest {
                 "map",
                 "consultant",
                 "recovery",
+                "mcp",
+                "chat",
+                "notes",
+                "loading",
             )) {
             val owner =
                 object : ViewModelStoreOwner {
@@ -175,14 +179,121 @@ class CourseLayoutTest {
                     ) {
                         Surface(Modifier.fillMaxSize()) {
                             PreviewFrame(page, width) {
-                                if (page == "courses")
+                                if (page == "loading") {
+                                    CourseSkeleton()
+                                } else if (page == "notes") {
+                                    androidx.compose.foundation.layout.Column(
+                                        Modifier.padding(20.dp)
+                                    ) {
+                                        ReleaseNoteContent(
+                                            "## Novedades\n- **Personas** y mensajes\n![Aula](tour_course_desktop.png)"
+                                        )
+                                    }
+                                } else if (page == "chat") {
+                                    val sample =
+                                        object : CampusMessages {
+                                            override suspend fun people(course: Int) =
+                                                Result.success(emptyList<CampusPerson>())
+
+                                            override suspend fun recent(offset: Int) =
+                                                Result.success(emptyList<CampusThread>())
+
+                                            override suspend fun history(peer: Int, offset: Int) =
+                                                Result.success(
+                                                    listOf(
+                                                        CampusMessage(
+                                                            2,
+                                                            true,
+                                                            "Sí, está en la primera unidad.",
+                                                            1797184800,
+                                                        ),
+                                                        CampusMessage(
+                                                            1,
+                                                            false,
+                                                            "¿Ya está disponible la guía?",
+                                                            1797184700,
+                                                        ),
+                                                    )
+                                                )
+
+                                            override suspend fun send(
+                                                peer: Int,
+                                                text: String,
+                                            ): Result<Unit> = error("Preview")
+
+                                            override suspend fun avatar(
+                                                url: String
+                                            ): Result<ByteArray> = error("Preview")
+                                        }
+                                    androidx.compose.foundation.layout.Column(
+                                        Modifier.fillMaxSize().padding(16.dp)
+                                    ) {
+                                        ChatPanel(sample, CampusPerson(7, "Ana"), false) {}
+                                    }
+                                } else if (page == "mcp") {
+                                    val sample =
+                                        androidx.compose.runtime.remember {
+                                            object : McpControls {
+                                                override val state =
+                                                    MutableStateFlow(
+                                                        McpStatus(
+                                                            true,
+                                                            3848,
+                                                            running = true,
+                                                            signedIn = true,
+                                                            clients =
+                                                                listOf(
+                                                                    McpClient(
+                                                                        "1",
+                                                                        "Codex",
+                                                                        true,
+                                                                        2,
+                                                                        "14/12 10:08",
+                                                                        "items_curso",
+                                                                    ),
+                                                                    McpClient("2", "Editor", true),
+                                                                    McpClient(
+                                                                        "3",
+                                                                        "Cliente local",
+                                                                        false,
+                                                                        1,
+                                                                        "14/12 10:05",
+                                                                        "tareas",
+                                                                    ),
+                                                                ),
+                                                        )
+                                                    )
+
+                                                override fun configure(
+                                                    enabled: Boolean,
+                                                    port: Int,
+                                                ) = Unit
+
+                                                override fun copyUrl() = Unit
+
+                                                override fun addClient(name: String) = false
+
+                                                override fun setTools(
+                                                    id: String,
+                                                    allowed: Set<String>,
+                                                ) = Unit
+
+                                                override fun revoke(id: String) = Unit
+                                            }
+                                        }
+                                    McpSettings(sample)
+                                } else if (page == "courses")
                                     DashboardScreen(courses, false, null, {}, academic = feed)
                                 else if (page == "calendar")
-                                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                                    CompositionLocalProvider(
+                                        LocalViewModelStoreOwner provides owner
+                                    ) {
                                         CalendarRoute({ CalendarViewModel() }, {})
                                     }
                                 else if (page == "home")
-                                    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                                    CompositionLocalProvider(
+                                        LocalViewModelStoreOwner provides owner
+                                    ) {
                                         HomeRoute(
                                             PortalAccess(
                                                 StudentIdentity("demo", "Estudiante de prueba"),
@@ -203,12 +314,26 @@ class CourseLayoutTest {
                                     }
                                 else if (page == "recovery")
                                     org.basadrito.app.feature.auth.SessionRecoveryScreen(
-                                        org.basadrito.app.feature.auth.AuthUiState(),
+                                        org.basadrito.app.feature.auth.AuthUiState(
+                                            isLoading = true
+                                        ),
                                         {},
                                         {},
                                     )
                                 else if (page == "tools")
-                                    ToolsScreen(courses, feed, grades, now, {}, {}, {}, {}, {}, {}, {})
+                                    ToolsScreen(
+                                        courses,
+                                        feed,
+                                        grades,
+                                        now,
+                                        {},
+                                        {},
+                                        {},
+                                        {},
+                                        {},
+                                        {},
+                                        {},
+                                    )
                                 else if (page == "averages") AveragesScreen(courses, grades, {}, {})
                                 else if (page == "target")
                                     CourseTargetScreen(course.id, courses, grades, {}, {})
@@ -269,7 +394,11 @@ class CourseLayoutTest {
                                                     graded = false,
                                                     grade = null,
                                                     policy =
-                                                        AssignmentUploadPolicy(false, null, 1024000),
+                                                        AssignmentUploadPolicy(
+                                                            false,
+                                                            null,
+                                                            1024000,
+                                                        ),
                                                     canSubmit = true,
                                                     submitExplanation = null,
                                                     canEdit = true,
@@ -341,19 +470,21 @@ class CourseLayoutTest {
 
 @Composable
 private fun PreviewFrame(page: String, width: Int, content: @Composable () -> Unit) {
-    val destination = when (page) {
-        "home" -> AppDestination.Home
-        "courses" -> AppDestination.Courses
-        "course", "task" -> AppDestination.CourseDetail(42)
-        "settings" -> AppDestination.Settings
-        "calendar" -> AppDestination.Calendar
-        "tools" -> AppDestination.Tools
-        "averages" -> AppDestination.Averages
-        "target" -> AppDestination.CourseTarget(42)
-        "map" -> AppDestination.CampusMap
-        "consultant" -> AppDestination.Consultant
-        else -> null
-    }
+    val destination =
+        when (page) {
+            "home" -> AppDestination.Home
+            "courses" -> AppDestination.Courses
+            "course",
+            "task" -> AppDestination.CourseDetail(42)
+            "settings" -> AppDestination.Settings
+            "calendar" -> AppDestination.Calendar
+            "tools" -> AppDestination.Tools
+            "averages" -> AppDestination.Averages
+            "target" -> AppDestination.CourseTarget(42)
+            "map" -> AppDestination.CampusMap
+            "consultant" -> AppDestination.Consultant
+            else -> null
+        }
     if (destination != null && width < 840) {
         MainNavigationScaffold(destination, {}, backgroundGradient = true, content = content)
     } else {
