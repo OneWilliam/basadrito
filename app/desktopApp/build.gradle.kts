@@ -9,6 +9,11 @@ plugins {
 
 dependencies {
     implementation(project(":app:shared"))
+    // Reutiliza el registro académico sin incorporar Netty ni arrancar Ktor.
+    implementation(project(":server")) { isTransitive = false }
+    implementation(libs.mcp.sdk)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.sqlite.bundled)
     implementation(project(":core:domain"))
     implementation(project(":core:data"))
     implementation(project(":core:database"))
@@ -90,6 +95,7 @@ compose.desktop {
         jvmArgs += listOf("--enable-native-access=ALL-UNNAMED")
 
         nativeDistributions {
+            modules("jdk.httpserver")
             // En Windows el instalador oficial lo produce Velopack desde release.yml
             // (Basadrito-Windows-x64-Setup.exe, con actualizaciones). Aquí solo quedan los
             // formatos nativos de macOS/Linux.

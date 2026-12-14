@@ -6,6 +6,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.map
 import org.basadrito.app.data.cache.AccountIdentityStore
 import org.basadrito.app.data.di.IntegrationClients
 import org.basadrito.app.data.diagnostics.*
@@ -31,11 +32,22 @@ class AcademicSession(
         var allowOfflineRead: Boolean = false,
     ) {
         // Work belongs to this login, so leaving a screen cannot cancel another screen's refresh.
+        var identity: Login? = null
         val workScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
 
     private val connection = MutableStateFlow<Connection?>(null)
     private val active = MutableStateFlow<Connection?>(null)
+
+    /** El consentimiento de integraciones expira incluso al volver a iniciar la misma cuenta. */
+    class Login internal constructor(val id: org.basadrito.app.domain.auth.AccountId)
+
+    val currentLogin: Login?
+        get() = active.value?.identity
+
+    val logins
+        get() = active.map { it?.identity }
+
     internal val activeConnection = active.asStateFlow()
 
     internal fun begin(): Connection {
@@ -66,6 +78,7 @@ class AcademicSession(
             candidate.moodle = null
             return false
         }
+        candidate.identity = candidate.account?.let { Login(it.id) }
         active.value = candidate
         if (!isCurrent(candidate)) {
             active.compareAndSet(candidate, null)

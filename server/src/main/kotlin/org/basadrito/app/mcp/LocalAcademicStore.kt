@@ -61,7 +61,8 @@ interface AcademicLocalStore : AutoCloseable {
                 ?: File(
                         File(
                             System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"),
-                            "Basadrito",
+                            if (System.getenv("BASADRITO_CHANNEL") == "beta") "BasadritoBetaData"
+                            else "Basadrito",
                         ),
                         "academic-cache.db",
                     )
@@ -92,7 +93,8 @@ interface AcademicLocalStore : AutoCloseable {
  * Room no expone un modo de apertura de solo lectura en KMP; la conexión es de escritura pero este
  * proceso nunca inserta, actualiza ni borra filas.
  */
-private class RoomStore(private val database: AcademicDatabase) : AcademicLocalStore {
+class RoomStore(private val database: AcademicDatabase, private val activeId: AccountId? = null) :
+    AcademicLocalStore {
     private val academic = RoomAcademicCache(database)
     private val courses = RoomCourseCache(database)
     private val agenda = RoomAgendaCache(database)
@@ -128,7 +130,9 @@ private class RoomStore(private val database: AcademicDatabase) : AcademicLocalS
      * consultar una cuenta arbitraria.
      */
     private suspend fun newestAccount(): CachedAccount? {
-        val owners = identities.all().map { AccountOwner(AccountId(it.id)) }
+        val owners =
+            activeId?.let { listOf(AccountOwner(it)) }
+                ?: identities.all().map { AccountOwner(AccountId(it.id)) }
         if (owners.isEmpty()) return null
         var selected: CachedAccount? = null
         var newest = Long.MIN_VALUE
@@ -157,7 +161,9 @@ private class RoomStore(private val database: AcademicDatabase) : AcademicLocalS
             throw LocalDataUnavailable("No se pudo leer la base local de Basadrito.", error)
         }
 
-    override fun close() = database.close()
+    override fun close() {
+        if (activeId == null) database.close()
+    }
 }
 
 /** Sustituto cuando la base no está disponible: cada lectura falla con un mensaje claro. */

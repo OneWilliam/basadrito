@@ -1,4 +1,34 @@
-# Servidor MCP académico
+# MCP académico
+
+## Basadrito para escritorio
+
+En Ajustes → Integraciones activa el servidor y copia la URL. Streamable HTTP escucha
+solo en este equipo, en http://127.0.0.1:3847/mcp para estable y http://127.0.0.1:3848/mcp
+para beta. Puedes cambiar el puerto. La app debe estar abierta con una cuenta activa.
+La ventana puede permanecer en la bandeja.
+
+Cada conexión requiere confirmación en la app. El nombre lo declara el cliente.
+Acepta únicamente si acabas de iniciar la conexión. Un cliente autorizado puede transmitir
+datos a su proveedor de IA. La sesión usa Mcp-Session-Id y pierde acceso al cambiar de cuenta,
+revocar el permiso, aceptar otra conexión, salir o después de 30 minutos de inactividad.
+Las llamadas de herramientas se procesan de una en una.
+
+- **cursos** lista los identificadores sincronizados.
+- **tareas** incluye todos los estados y los adjuntos disponibles. Admite courseId, desde y
+  limite. Usa siguiente para la página posterior. tareas_pendientes mantiene su filtro.
+- **items_curso** consulta las secciones, actividades y archivos del curso mediante Moodle.
+- **leer_archivo** recibe el archivoId de un adjunto o material. Devuelve base64 hasta 4 MiB.
+  Las referencias caducan con la sesión. Los enlaces externos y las credenciales se omiten.
+- El acceso es de lectura. No permite enviar, modificar ni calificar tareas.
+
+Los errores de escritorio se escriben en %LOCALAPPDATA%\BasadritoBetaData\logs\basadrito.log
+(o Basadrito para estable). Los registros rotan a los 512 KiB y conservan una copia anterior.
+
+## Servidor independiente para clientes stdio
+
+Este proceso separado se limita a la caché. Usa BASADRITO_CHANNEL=beta para la base beta.
+BASADRITO_DB_PATH tiene prioridad. Incluye cursos y tareas sin acceso a los binarios
+de Moodle. Las herramientas que necesitan una sesión en línea solo existen en escritorio.
 
 Servidor [MCP](https://modelcontextprotocol.io) de escritorio que expone, en **solo lectura**, los datos
 académicos que Basadrito ya sincronizó en su base local. Habla **stdio** únicamente: no abre puertos,
@@ -124,7 +154,7 @@ En Linux/macOS se usa el `gradlew` del repo con los mismos argumentos, sin `cmd 
 
 ## Limitaciones de datos
 
-1. **`promedio` no puede responder con datos locales.** El esquema Room (versión 8) guarda créditos,
+1. **`promedio` no puede responder con datos locales.** El esquema Room (versión 10) guarda créditos,
    horario, asistencia, docentes, tareas y agenda, pero **no** las calificaciones: `courseGrades()`
    las pide en línea a Intranet y no las persiste. La herramienta devuelve un error controlado
    (`calificaciones_no_persistidas`) en lugar de fabricar un promedio. Para cerrarlo haría falta una
@@ -134,18 +164,7 @@ En Linux/macOS se usa el `gradlew` del repo con los mismos argumentos, sin `cmd 
    entregas y agenda propia.
 3. **Tareas:** se descartan las de estado desconocido como "pendientes" y se informan en
    `tareasSinConfirmar`, respetando la regla de la app.
-4. La base debe corresponder al esquema que compiló este módulo (v8). Una app más nueva exige recompilar.
+4. La base debe corresponder al esquema que compiló este módulo (v10). Una app más nueva exige recompilar.
 5. **Concurrencia:** Room KMP no expone apertura en solo lectura, así que la conexión es de escritura
    aunque este proceso solo ejecute SELECT. No se ha probado leyendo mientras la app escribe una
    sincronización; si SQLite responde bloqueado, la herramienta devuelve `almacenamiento_local`.
-
-## Qué faltaría para la variante HTTP (no implementada)
-
-No hay HTTP hoy: ni puerto, ni endpoints. Para montar este mismo registro sobre Streamable HTTP haría falta:
-
-- un `McpServerTransportProvider` HTTP (servlet o Reactor) con `McpServer.sync(...)` igual que stdio;
-- **autenticación por sesión**: los datos son académicos de un estudiante, así que no se pueden exponer
-  sin credenciales (token por sesión u OAuth), además de validar `Origin`, limitar tasa y auditar accesos;
-- por defecto, escuchar solo en `127.0.0.1`; para acceso remoto, TLS y una política de sesión explícita.
-
-Sin ese trabajo, este servidor debe quedarse en stdio.
