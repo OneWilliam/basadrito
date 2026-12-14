@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.res.loadImageBitmap
 import androidx.compose.ui.unit.dp
@@ -52,25 +53,50 @@ fun main() = application {
         windowVisible = true
         activationRequest++
     }
-    val activationFile = remember { System.getenv("BASADRITO_ACTIVATION_FILE")?.let { Path.of(it) } }
+    val activationFile = remember {
+        System.getenv("BASADRITO_ACTIVATION_FILE")?.let { Path.of(it) }
+    }
     LaunchedEffect(activationFile) {
         if (activationFile != null) watchDesktopActivation(activationFile, showWindow)
     }
     val windowState = rememberWindowState(width = 1360.dp, height = 900.dp)
-    val icon = remember {
-        AppIcon.image(256)?.let { BitmapPainter(it.toComposeImageBitmap()) }
-            ?: BitmapPainter(
-                loadImageBitmap(
-                    requireNotNull(object {}.javaClass.getResourceAsStream("/basadrito.png"))
-                )
-            )
+    var darkAppearance by remember { mutableStateOf(false) }
+    val palette by dependencies.container.appearance.colorPalette.collectAsState()
+    SideEffect {
+        notifications.menu.dark = darkAppearance
+        notifications.menu.accent =
+            Color((if (darkAppearance) palette.dark else palette.light).toArgb())
     }
+    val iconChoice by desktopPreferences.icon.collectAsState()
+    val useRed = iconChoice.red(darkAppearance)
+    LaunchedEffect(useRed, activationFile) {
+        if (activationFile != null && System.getenv("BASADRITO_UPDATE_DIRECTORY") != null) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    java.nio.file.Files.writeString(
+                        activationFile.resolveSibling("icon"),
+                        if (useRed) "red" else "black",
+                    )
+                }
+            }
+        }
+    }
+    val icon =
+        remember(useRed) {
+            AppIcon.image(256, useRed)?.let { BitmapPainter(it.toComposeImageBitmap()) }
+                ?: BitmapPainter(
+                    loadImageBitmap(
+                        requireNotNull(object {}.javaClass.getResourceAsStream("/basadrito.png"))
+                    )
+                )
+        }
     val trayAvailable = remember {
         notifications.start(showWindow, { exitApplication() })
     }
-    val closeWindow: () -> Unit = remember(trayAvailable, stayInTray) {
-        { if (trayAvailable && stayInTray) windowVisible = false else exitApplication() }
-    }
+    val closeWindow: () -> Unit =
+        remember(trayAvailable, stayInTray) {
+            { if (trayAvailable && stayInTray) windowVisible = false else exitApplication() }
+        }
     val decorations = remember {
         JBR.getWindowDecorations().also {
             check(it != null || !System.getProperty("os.name").startsWith("Windows")) {
@@ -80,7 +106,6 @@ fun main() = application {
     }
     val titleBar = remember(decorations) { decorations?.let(::createDesktopTitleBar) }
     val hitTestState = remember { WindowHitTestState() }
-    var darkAppearance by remember { mutableStateOf(false) }
     var windowControlsInset by remember { mutableStateOf(0.dp) }
     var windowCaptionHeight by remember { mutableStateOf(0.dp) }
     var maximized by remember { mutableStateOf(false) }
@@ -109,8 +134,9 @@ fun main() = application {
         }
         // JBR lee las propiedades del título al adjuntarlo: cada cambio de tema
         // debe volver a adjuntar para que los botones nativos se pinten claros u oscuros.
-        DisposableEffect(window) {
-            window.iconImages = AppIcon.windowImages()
+        DisposableEffect(window, useRed) {
+            window.iconImages = AppIcon.windowImages(useRed)
+            notifications.updateIcon(useRed)
             onDispose {}
         }
         DisposableEffect(darkAppearance, window, decorations, titleBar) {
@@ -183,7 +209,39 @@ fun main() = application {
                 bar.forceHitTest(false)
             }
         }
+        val request by dependencies.mcp.request.collectAsState()
+        request?.let { pending ->
+            LaunchedEffect(pending) { showWindow() }
+            androidx.compose.material3.MaterialTheme(
+                colorScheme =
+                    if (darkAppearance) androidx.compose.material3.darkColorScheme()
+                    else androidx.compose.material3.lightColorScheme()
+            ) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { pending.answer(false) },
+                    title = { androidx.compose.material3.Text("¿Permitir conexión MCP?") },
+                    text = {
+                        androidx.compose.material3.Text(
+                            "Un cliente local se identifica como «" +
+                                pending.name +
+                                "». Su identidad no está verificada. Si iniciaste la conexión, puedes permitirle leer tu agenda, asistencia, cursos, tareas y archivos de Moodle durante esta sesión. El cliente podría compartirlos con su proveedor de IA."
+                        )
+                    },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton({ pending.answer(true) }) {
+                            androidx.compose.material3.Text("Permitir esta sesión")
+                        }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton({ pending.answer(false) }) {
+                            androidx.compose.material3.Text("Rechazar")
+                        }
+                    },
+                )
+            }
+        }
         CompositionLocalProvider(
+            org.basadrito.app.feature.settings.LocalMcp provides dependencies.mcp,
             LocalAppUpdateControls provides updates,
             LocalDesktopPreferences provides desktopPreferences,
             LocalDesktopAvatarVisible provides (windowVisible && !windowState.isMinimized),

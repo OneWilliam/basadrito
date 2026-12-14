@@ -20,7 +20,7 @@ fun BasadritoPrimaryButton(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(BasadritoTokens.buttonRadius)
-    val contentColor = BasadritoColors.white
+    val contentColor = MaterialTheme.colorScheme.onPrimary
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
@@ -30,15 +30,15 @@ fun BasadritoPrimaryButton(
                 .shadow(
                     if (enabled) 12.dp else 0.dp,
                     shape,
-                    ambientColor = BasadritoColors.coral,
-                    spotColor = BasadritoColors.coral,
+                    ambientColor = MaterialTheme.colorScheme.primary,
+                    spotColor = MaterialTheme.colorScheme.primary,
                 ),
         shape = shape,
         colors =
             ButtonDefaults.buttonColors(
-                containerColor =
-                    if (LocalDarkAppearance.current) MaterialTheme.colorScheme.surfaceContainer
-                    else BasadritoColors.ink,
+                containerColor = MaterialTheme.colorScheme.primary,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 contentColor = contentColor,
             ),
     ) {

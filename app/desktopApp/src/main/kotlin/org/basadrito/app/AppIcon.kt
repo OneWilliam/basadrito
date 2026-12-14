@@ -11,8 +11,12 @@ internal object AppIcon {
         AppIcon::class.java.getResourceAsStream("/basadrito.png")?.use { ImageIO.read(it) }
     }
 
-    fun image(size: Int): BufferedImage? {
-        val src = source ?: return null
+    private val redSource by lazy {
+        AppIcon::class.java.getResourceAsStream("/basadrito-red.png")?.use { ImageIO.read(it) }
+    }
+
+    fun image(size: Int, red: Boolean = false): BufferedImage? {
+        val src = (if (red) redSource ?: source else source) ?: return null
         val out = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
         val graphics = out.createGraphics()
         try {
@@ -36,5 +40,6 @@ internal object AppIcon {
     }
 
     /** Varias resoluciones para que Windows elija la nítida en taskbar y alt-tab. */
-    fun windowImages(): List<Image> = listOf(16, 24, 32, 48, 64, 128, 256).mapNotNull { image(it) }
+    fun windowImages(red: Boolean = false): List<Image> =
+        listOf(16, 24, 32, 48, 64, 128, 256).mapNotNull { image(it, red) }
 }

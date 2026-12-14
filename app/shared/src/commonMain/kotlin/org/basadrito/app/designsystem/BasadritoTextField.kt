@@ -51,7 +51,11 @@ fun BasadritoTextField(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val focus = LocalFocusManager.current
-    val colors = BasadritoColors
+    val colors = MaterialTheme.colorScheme
+    val iconTint =
+        androidx.compose.ui.graphics.ColorFilter.tint(
+            if (focused) colors.primary else colors.onSurfaceVariant
+        )
     val shape = RoundedCornerShape(BasadritoTokens.fieldRadius)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -72,21 +76,21 @@ fun BasadritoTextField(
                 Modifier.fillMaxWidth()
                     .heightIn(min = BasadritoTokens.fieldMinHeight)
                     .semantics { contentDescription = label }
-                    .background(LoginColors.fieldSurface, shape)
+                    .background(colors.surfaceContainerLowest, shape)
                     .border(
                         if (focused) 2.dp else 1.dp,
-                        if (focused) colors.coral else colors.inputBorder,
+                        if (focused) colors.primary else colors.outline,
                         shape,
                     ),
             textStyle =
                 MaterialTheme.typography.bodyMedium.copy(
                     fontSize = 15.sp,
                     lineHeight = 20.sp,
-                    color = LoginColors.fieldText,
+                    color = colors.onSurface,
                 ),
             singleLine = true,
             interactionSource = interaction,
-            cursorBrush = SolidColor(colors.coral),
+            cursorBrush = SolidColor(colors.primary),
             visualTransformation =
                 if (isPassword && !passwordVisible) PasswordVisualTransformation()
                 else VisualTransformation.None,
@@ -107,13 +111,13 @@ fun BasadritoTextField(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Image(painterResource(icon), null, Modifier.size(20.dp))
+                    Image(painterResource(icon), null, Modifier.size(20.dp), colorFilter = iconTint)
                     Box(Modifier.weight(1f)) {
                         if (value.isEmpty())
                             Text(
                                 placeholder,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
-                                color = LoginColors.fieldHint,
+                                color = colors.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -123,12 +127,13 @@ fun BasadritoTextField(
                         IconButton(
                             onClick = { passwordVisible = !passwordVisible },
                             enabled = enabled,
-                            modifier = Modifier.size(44.dp),
+                            modifier = Modifier.size(48.dp),
                         ) {
                             Image(
                                 painterResource(Res.drawable.icon_eye),
                                 if (passwordVisible) "Ocultar $label" else "Mostrar $label",
                                 Modifier.size(20.dp),
+                                colorFilter = iconTint,
                             )
                         }
                 }

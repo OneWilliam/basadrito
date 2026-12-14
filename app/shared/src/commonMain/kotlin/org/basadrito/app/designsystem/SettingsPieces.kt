@@ -48,7 +48,7 @@ fun SettingsCardHeader(
                 lineHeight = 21.sp,
                 fontWeight = FontWeight.SemiBold,
             )
-            Text(subtitle, color = palette.faint, fontSize = 11.sp, lineHeight = 15.sp)
+            Text(subtitle, color = palette.muted, fontSize = 12.sp, lineHeight = 17.sp)
         }
     }
 }
@@ -62,7 +62,7 @@ fun SettingsRowLayout(
 ) {
     val palette = LocalGlassPalette.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 9.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
@@ -72,11 +72,11 @@ fun SettingsRowLayout(
             Text(
                 title,
                 color = palette.strong,
-                fontSize = 13.sp,
-                lineHeight = 17.sp,
+                fontSize = 14.sp,
+                lineHeight = 19.sp,
                 fontWeight = FontWeight.Medium,
             )
-            Text(subtitle, color = palette.faint, fontSize = 11.sp, lineHeight = 15.sp)
+            Text(subtitle, color = palette.muted, fontSize = 12.sp, lineHeight = 17.sp)
         }
         control()
     }

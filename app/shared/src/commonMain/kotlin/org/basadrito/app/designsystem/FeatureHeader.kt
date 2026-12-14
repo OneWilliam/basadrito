@@ -4,13 +4,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -26,7 +24,6 @@ import org.jetbrains.compose.resources.painterResource
 
 val LocalWindowControlsInset = staticCompositionLocalOf { 0.dp }
 
-/** Only the controls stay pinned; the caller scrolls the backdrop and its cards. */
 @Composable
 fun FeatureScreen(
     title: String,
@@ -40,7 +37,7 @@ fun FeatureScreen(
     content: @Composable () -> Unit,
 ) {
     val center = LocalNotificationCenter.current
-    Box(Modifier.fillMaxSize().background(background)) {
+    Box(Modifier.fillMaxSize()) {
         content()
         // La cabecera va fija sobre el contenido. Compose no tiene blur de fondo,
         // así que se usa un velo del color base que se desvanece: al desplazar,
@@ -71,17 +68,6 @@ fun FeatureScreen(
             )
         }
     }
-}
-
-/** Velo glass sobre la malla; el look lo da el fondo de escritorio, ya no una banda de color. */
-@Composable
-fun FeatureBackdrop(modifier: Modifier = Modifier, home: Boolean = false) {
-    val palette = LocalGlassPalette.current
-    Box(
-        modifier
-            .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
-            .background(palette.pill)
-    )
 }
 
 /** Native controls shared by Inicio, Cursos and Ajustes. */

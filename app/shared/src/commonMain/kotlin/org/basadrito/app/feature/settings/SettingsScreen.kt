@@ -47,13 +47,13 @@ private enum class SettingsSection(val label: String, val available: Boolean) {
     APPEARANCE("Apariencia", true),
     NOTIFICATIONS("Notificaciones", true),
     ACCOUNTS("Cuentas vinculadas", true),
+    MCP("Integraciones", true),
     DATA("Datos y caché", true),
     PRIVACY("Privacidad y seguridad", false),
     ABOUT("Acerca de Basadrito", false),
 }
 
-private const val AppearanceSubtitle = "Tema, color de acento e idioma"
-private const val LanguagePending = "Por ahora la aplicación solo está disponible en español."
+private const val AppearanceSubtitle = "Tema, paleta y aspecto de la aplicación"
 private const val SilentHoursPending =
     "El horario silencioso se aplicará cuando el sistema de notificaciones lo admita."
 
@@ -74,6 +74,16 @@ fun SettingsScreen(
     onDeleteAccount: () -> Unit = {},
     onSignOut: () -> Unit,
 ) {
+    var tour by rememberSaveable(access.accountId.value) { mutableIntStateOf(-1) }
+    if (tour >= 0) {
+        org.basadrito.app.feature.onboarding.OnboardingScreen(
+            tour,
+            { tour = if (tour == 3) -1 else tour + 1 },
+            { tour-- },
+            onClose = { tour = -1 },
+        )
+        return
+    }
     val colors = MaterialTheme.colorScheme
     val updates = LocalAppUpdateControls.current
     var showAppearance by rememberSaveable { mutableStateOf(false) }
@@ -92,6 +102,7 @@ fun SettingsScreen(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth >= 840.dp) {
             SettingsDesktop(
+                onTour = { tour = 0 },
                 access = access,
                 accounts = accounts,
                 themeMode = themeMode,
@@ -108,15 +119,16 @@ fun SettingsScreen(
         } else {
             FeatureScreen("Ajustes", onBack, scrolled = scroll.value > 0) {
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                    Box(Modifier.fillMaxWidth().heightIn(min = 208.dp)) {
-                        FeatureBackdrop(Modifier.fillMaxWidth().height(184.dp))
+                    Box(Modifier.fillMaxWidth().heightIn(min = 152.dp)) {
                         Column(
                             Modifier.widthIn(max = 640.dp)
                                 .fillMaxWidth()
                                 .align(Alignment.TopCenter)
-                                .padding(start = 16.dp, end = 16.dp, top = 120.dp, bottom = 12.dp)
+                                .padding(start = 16.dp, end = 16.dp, top = 84.dp, bottom = 4.dp)
                         ) {
                             ProfileCard(access)
+                            if (access.mode == AccessMode.LOCAL_ONLY)
+                                Text("Sin conexión · Solo lectura", Modifier.padding(8.dp))
                         }
                     }
                     Column(
@@ -126,6 +138,7 @@ fun SettingsScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
+                        TourButton { tour = 0 }
                         if (updates != null) UpdatesCard(updates)
                         Text(
                             "APARIENCIA",
@@ -144,7 +157,7 @@ fun SettingsScreen(
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(
-                                        "Tema y paleta",
+                                        "Tema, paleta y textura",
                                         style = MaterialTheme.typography.bodyMedium,
                                     )
                                     Text(
@@ -156,6 +169,12 @@ fun SettingsScreen(
                                 Text(themeMode.label, style = MaterialTheme.typography.labelMedium)
                             }
                         }
+                        LocalDesktopPreferences.current?.let { prefs ->
+                            Surface(shape = RoundedCornerShape(18.dp), color = colors.surface) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp)) { IconChoice(prefs) }
+                            }
+                        }
+                        LocalMcp.current?.let { McpSettings(it) }
                         Text(
                             "CUENTAS VINCULADAS",
                             style = MaterialTheme.typography.labelMedium,
@@ -313,7 +332,7 @@ private fun AppearanceDialog(
         title = { Text("Apariencia") },
         confirmButton = { TextButton(onDismiss) { Text("Listo") } },
         text = {
-            Column(Modifier.selectableGroup()) {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
                 ThemeMode.entries.forEach { mode ->
                     Row(
                         Modifier.fillMaxWidth()
@@ -334,6 +353,7 @@ private fun AppearanceDialog(
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 PalettePicker()
+                if (backgroundGradient) TexturePicker()
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -341,7 +361,7 @@ private fun AppearanceDialog(
                     Column(Modifier.weight(1f)) {
                         Text("Fondo degradado")
                         Text(
-                            "Malla de color detrás de la interfaz",
+                            "Textura de pantalla y tarjetas con los colores de tu paleta",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -360,6 +380,7 @@ private fun AppearanceDialog(
 
 @Composable
 private fun SettingsDesktop(
+    onTour: () -> Unit,
     access: PortalAccess,
     accounts: List<AccountIdentity>,
     themeMode: ThemeMode,
@@ -380,6 +401,7 @@ private fun SettingsDesktop(
     val appearanceCard = remember { BringIntoViewRequester() }
     val notificationsCard = remember { BringIntoViewRequester() }
     val accountsCard = remember { BringIntoViewRequester() }
+    val mcpCard = remember { BringIntoViewRequester() }
     val dataCard = remember { BringIntoViewRequester() }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -410,6 +432,7 @@ private fun SettingsDesktop(
                                         SettingsSection.NOTIFICATIONS -> notificationsCard
                                         SettingsSection.ACCOUNTS -> accountsCard
                                         SettingsSection.DATA -> dataCard
+                                        SettingsSection.MCP -> mcpCard
                                         else -> null
                                     }
                                 target?.bringIntoView()
@@ -425,6 +448,8 @@ private fun SettingsDesktop(
                     Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    if (access.mode == AccessMode.LOCAL_ONLY)
+                        Text("Sin conexión · Solo lectura", color = LocalGlassPalette.current.muted)
                     if (updates != null) UpdatesCard(updates)
                     Box(Modifier.fillMaxWidth().bringIntoViewRequester(appearanceCard)) {
                         AppearanceCard(
@@ -434,6 +459,7 @@ private fun SettingsDesktop(
                             onBackgroundGradientChange,
                         )
                     }
+                    TourButton(onTour)
                     Box(Modifier.fillMaxWidth().bringIntoViewRequester(notificationsCard)) {
                         NotificationsCard()
                     }
@@ -444,6 +470,11 @@ private fun SettingsDesktop(
                             onReconnect,
                             onAccounts,
                         )
+                    }
+                    LocalMcp.current?.let {
+                        Box(Modifier.fillMaxWidth().bringIntoViewRequester(mcpCard)) {
+                            McpSettings(it)
+                        }
                     }
                     Box(Modifier.fillMaxWidth().bringIntoViewRequester(dataCard)) {
                         DataCard(
@@ -458,6 +489,15 @@ private fun SettingsDesktop(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TourButton(onClick: () -> Unit) {
+    OutlinedButton(onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        DeskIcon(DeskIconKind.HELP, Modifier.size(18.dp), MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(8.dp))
+        Text("Ver recorrido de bienvenida")
     }
 }
 
@@ -573,13 +613,17 @@ private fun ProfilePanel(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Spacer(Modifier.height(8.dp))
-                SettingsSection.entries.forEach { section ->
-                    SettingsMenuOption(
-                        section = section,
-                        selected = selected == section,
-                        onClick = { onSection(section) },
-                    )
-                }
+                SettingsSection.entries
+                    .filter {
+                        it.available && (it != SettingsSection.MCP || LocalMcp.current != null)
+                    }
+                    .forEach { section ->
+                        SettingsMenuOption(
+                            section = section,
+                            selected = selected == section,
+                            onClick = { onSection(section) },
+                        )
+                    }
                 Spacer(Modifier.height(8.dp))
             }
             if (unavailable != null) {
@@ -654,6 +698,7 @@ private fun SettingsMenuIcon(section: SettingsSection, tint: Color) {
         SettingsSection.APPEARANCE -> PaletteIcon(Modifier.size(18.dp), tint)
         SettingsSection.NOTIFICATIONS -> DeskIcon(DeskIconKind.BELL, Modifier.size(18.dp), tint)
         SettingsSection.ACCOUNTS -> LinkIcon(Modifier.size(18.dp), tint)
+        SettingsSection.MCP -> DeskIcon(DeskIconKind.LINK, Modifier.size(18.dp), tint)
         SettingsSection.DATA -> DeskIcon(DeskIconKind.LAYERS, Modifier.size(18.dp), tint)
         SettingsSection.PRIVACY -> DeskIcon(DeskIconKind.LOCK, Modifier.size(18.dp), tint)
         SettingsSection.ABOUT -> DeskIcon(DeskIconKind.HELP, Modifier.size(18.dp), tint)
@@ -672,7 +717,6 @@ private fun AppearanceCard(
     val palette = LocalGlassPalette.current
     val appearance = LocalAppearancePreferences.current
     val sidebarVisible = appearance?.sidebarVisible?.collectAsState()?.value ?: true
-    var languagePending by rememberSaveable { mutableStateOf(false) }
     DesktopCard(
         Modifier.fillMaxWidth(),
         radius = 24.dp,
@@ -689,10 +733,11 @@ private fun AppearanceCard(
             ThemeSegmented(themeMode, onThemeChange)
         }
         DesktopDivider()
-        SettingsRowLayout("Fondo degradado", "Malla de color detrás de la interfaz") {
+        SettingsRowLayout("Fondo degradado", "Textura de pantalla y tarjetas con los colores de tu paleta") {
             SettingsSwitch(backgroundGradient, onCheckedChange = onBackgroundGradientChange)
         }
         DesktopDivider()
+        if (backgroundGradient) TexturePicker()
         SettingsRowLayout("Paleta de colores", "Colores de toda la interfaz") {
             PalettePicker()
         }
@@ -705,23 +750,56 @@ private fun AppearanceCard(
         val desktopPreferences = LocalDesktopPreferences.current
         if (desktopPreferences != null) {
             DesktopDivider()
+            IconChoice(desktopPreferences)
+            DesktopDivider()
             SettingsRowLayout("Avatar en 2D", "Usa la mascota ilustrada en el consultor") {
                 val prefer2D by desktopPreferences.prefer2D.collectAsState()
                 SettingsSwitch(prefer2D, onCheckedChange = desktopPreferences::setPrefer2D)
             }
             DesktopDivider()
-            SettingsRowLayout("Mantener en la bandeja", "Mantiene las notificaciones al cerrar la ventana") {
+            SettingsRowLayout(
+                "Mantener en la bandeja",
+                "Mantiene las notificaciones al cerrar la ventana",
+            ) {
                 val stayInTray by desktopPreferences.stayInTray.collectAsState()
                 SettingsSwitch(stayInTray, onCheckedChange = desktopPreferences::setStayInTray)
             }
         }
-        DesktopDivider()
-        SettingsRowLayout("Idioma", "Idioma de la aplicación") {
-            LanguageChip {
-                languagePending = true
+    }
+}
+
+@Composable
+private fun IconChoice(preferences: DesktopPreferences) {
+    val selected by preferences.icon.collectAsState()
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("Icono de la aplicación", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Rojo en modo oscuro y negro en modo claro. Los accesos directos se actualizan al salir de la aplicación.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DesktopIcon.entries.forEach { choice ->
+                FilterChip(
+                    selected == choice,
+                    { preferences.setIcon(choice) },
+                    label = { Text(choice.label) },
+                    leadingIcon =
+                        if (choice == selected) {
+                            {
+                                DeskIcon(
+                                    DeskIconKind.CHECK_CIRCLE,
+                                    Modifier.size(16.dp),
+                                    MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        } else null,
+                )
             }
         }
-        if (languagePending) SettingsNote(LanguagePending)
     }
 }
 
@@ -1088,11 +1166,42 @@ private fun themeLabel(mode: ThemeMode): String =
     }
 
 @Composable
+private fun TexturePicker() {
+    val appearance = LocalAppearancePreferences.current ?: return
+    val current by appearance.texture.collectAsState()
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Textura de fondo", style = MaterialTheme.typography.titleSmall)
+        Box(Modifier.fillMaxWidth().height(68.dp).clip(RoundedCornerShape(14.dp))) {
+            Dither(Modifier.matchParentSize(), hero = true)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextureStyle.entries.forEach { style ->
+                FilterChip(
+                    current == style,
+                    { appearance.setTexture(style) },
+                    label = { Text(style.title) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun PalettePicker() {
     val appearance = LocalAppearancePreferences.current
     val selected = appearance?.colorPalette?.collectAsState()?.value ?: AppColorPalette.DEFAULT
     val dark = LocalDarkAppearance.current
     var expanded by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    if (editing && appearance != null) {
+        CustomPaletteDialog(appearance.savedCustom ?: selected, { editing = false }) {
+            appearance.setColorPalette(it)
+            editing = false
+        }
+    }
     Box {
         OutlinedButton(onClick = { expanded = true }, enabled = appearance != null) {
             Text(selected.label)
@@ -1100,7 +1209,7 @@ private fun PalettePicker() {
             ChevronDownIcon(Modifier.size(12.dp))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            AppColorPalette.entries.forEach { palette ->
+            (AppColorPalette.entries + listOfNotNull(appearance?.savedCustom)).forEach { palette ->
                 DropdownMenuItem(
                     text = { Text(palette.label) },
                     leadingIcon = {
@@ -1116,6 +1225,19 @@ private fun PalettePicker() {
                     },
                 )
             }
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        if (appearance?.savedCustom == null) "Crear paleta"
+                        else "Editar personalizada"
+                    )
+                },
+                leadingIcon = { DeskIcon(DeskIconKind.SETTINGS, Modifier.size(18.dp)) },
+                onClick = {
+                    expanded = false
+                    editing = true
+                },
+            )
         }
     }
 }
@@ -1347,4 +1469,75 @@ private fun ProfileCard(access: PortalAccess) {
             }
         }
     }
+}
+
+@Composable
+private fun CustomPaletteDialog(
+    initial: AppColorPalette,
+    close: () -> Unit,
+    save: (AppColorPalette) -> Unit,
+) {
+    var hue by rememberSaveable { mutableIntStateOf(initial.hue) }
+    var saturation by rememberSaveable { mutableIntStateOf(initial.saturation) }
+    var tint by rememberSaveable { mutableIntStateOf(initial.tint) }
+    val draft = remember(hue, saturation, tint) { AppColorPalette.custom(hue, saturation, tint) }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Paleta personalizada") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (dark in listOf(false, true)) {
+                        val colors = draft.glass(dark)
+                        CompositionLocalProvider(
+                            LocalDarkAppearance provides dark,
+                            LocalAppColorPalette provides draft,
+                            LocalGlassPalette provides colors,
+                        ) {
+                            Box(
+                                Modifier.weight(1f).height(100.dp).clip(RoundedCornerShape(14.dp))
+                            ) {
+                                Dither(Modifier.matchParentSize(), hero = true)
+                                Text(
+                                    if (dark) "Oscuro" else "Claro",
+                                    Modifier.padding(8.dp)
+                                        .background(colors.panel, CircleShape)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    color = colors.accent,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                PaletteSlider("Tono", hue, 359, "°") { hue = it }
+                PaletteSlider("Saturación", saturation, 100, "%") { saturation = it }
+                PaletteSlider("Tinte del fondo", tint, 12, "%") { tint = it }
+                Text(
+                    "La luminosidad se ajusta para mantener el contraste en ambos temas.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        },
+        confirmButton = { TextButton({ save(draft) }) { Text("Guardar") } },
+        dismissButton = { TextButton(close) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+private fun PaletteSlider(
+    label: String,
+    value: Int,
+    limit: Int,
+    suffix: String,
+    update: (Int) -> Unit,
+) {
+    Text("$label · $value$suffix", style = MaterialTheme.typography.labelLarge)
+    Slider(
+        value.toFloat(),
+        { update(kotlin.math.round(it).toInt()) },
+        modifier = Modifier.semantics { contentDescription = label },
+        valueRange = 0f..limit.toFloat(),
+    )
 }

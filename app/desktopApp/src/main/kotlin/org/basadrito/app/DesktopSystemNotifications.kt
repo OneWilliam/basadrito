@@ -3,10 +3,10 @@ package org.basadrito.app
 import io.github.smyrgeorge.log4k.Level
 import io.github.smyrgeorge.log4k.Logger
 import java.awt.Color
-import java.awt.MenuItem
-import java.awt.PopupMenu
 import java.awt.SystemTray
 import java.awt.TrayIcon
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
 import java.awt.image.BufferedImage
 import java.security.MessageDigest
 import java.util.prefs.Preferences
@@ -19,6 +19,14 @@ internal class DesktopSystemNotifications(
     override val refreshWhileRunning = true
     private val logger = Logger.of("BasadritoNotifications")
     private var icon: TrayIcon? = null
+    private var red = false
+    val menu = TrayMenu()
+
+    fun updateIcon(useRed: Boolean) {
+        red = useRed
+        AppIcon.image(32, red)?.let { icon?.image = it }
+    }
+
     private var onOpen: (() -> Unit)? = null
     private var onExit: (() -> Unit)? = null
 
@@ -85,6 +93,7 @@ internal class DesktopSystemNotifications(
     }
 
     private fun removeIcon() {
+        menu.close()
         try {
             icon?.let { if (SystemTray.isSupported()) SystemTray.getSystemTray().remove(it) }
         } catch (error: Exception) {
@@ -102,7 +111,7 @@ internal class DesktopSystemNotifications(
 
     private fun createIcon(): TrayIcon {
         val image =
-            AppIcon.image(32)
+            AppIcon.image(32, red)
                 ?: run {
                     // Respaldo dibujado si el recurso no estuviera presente.
                     BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB).also { fallback ->
@@ -118,12 +127,15 @@ internal class DesktopSystemNotifications(
                         }
                     }
                 }
-        val menu =
-            PopupMenu().apply {
-                add(MenuItem("Abrir Basadrito").apply { addActionListener { onOpen?.invoke() } })
-                add(MenuItem("Salir").apply { addActionListener { onExit?.invoke() } })
-            }
-        return TrayIcon(image, "Basadrito", menu).apply {
+        return TrayIcon(image, if (desktopBeta) "Basadrito Beta" else "Basadrito").apply {
+            addMouseListener(
+                object : MouseAdapter() {
+                    override fun mouseReleased(event: MouseEvent) {
+                        if (event.isPopupTrigger || event.button == MouseEvent.BUTTON3)
+                            menu.show(red, { onOpen?.invoke() }, { onExit?.invoke() })
+                    }
+                }
+            )
             isImageAutoSize = true
             addActionListener { onOpen?.invoke() }
         }

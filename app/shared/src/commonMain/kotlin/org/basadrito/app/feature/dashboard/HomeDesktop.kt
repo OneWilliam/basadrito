@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -273,20 +274,8 @@ internal fun dashMetricsFor(width: Dp): DashMetrics =
         else -> DashMetrics.Expanded
     }
 
-/* Tintes de la franja "Tu semana" (nodo 1064:2702): cada día con actividad usa su
- * propio tinte y el día activo va en violeta. El verde mint de Figma
- * (--accent/support/mint) es la serie "Unidad 2" del gráfico de notas. */
-private val dashTintLavender = Color(0xFF201B38)
-private val dashTintSky = Color(0xFF122431)
-private val dashTintAmber = Color(0xFF2C2419)
-private val dashSurfaceInset = Color(0xFF0C0D17)
-private val dashMint = Color(0xFF90E4C1)
-
-/* Degradado del resumen de promedio (nodo 1064:2658): card-bottom #090a13,
- * glow/mid #302047 al 65 % y glow/highlight #7254b7 al pie. */
-private val averageGradientStart = Color(0xFF090A13)
-private val averageGradientMid = Color(0xFF302047)
-private val averageGradientEnd = Color(0xFF7254B7)
+private val dashMint: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xFF90E4C1) else Color(0xFF146344)
 
 /**
  * Home de escritorio del diseño "03 - Home v2". Reproduce el dashboard en tres bloques: avance y
@@ -350,9 +339,13 @@ internal fun HomeDesktop(
             weeklyAgenda(feed.snapshot.classes, feed.snapshot.tasks, courses, date)
         }
 
-    val weekLabel = week?.let { "Semana ${it.first} de ${it.second}" } ?: "Semana —"
-    val semesterLabel = period?.let { "Semestre $it" } ?: "Semestre —"
-    val subtitle = "${institutionDateLabel(date)} · $weekLabel · $semesterLabel"
+    val subtitle =
+        listOfNotNull(
+                institutionDateLabel(date),
+                week?.let { "Semana ${it.first} de ${it.second}" },
+                period?.let { "Semestre $it" },
+            )
+            .joinToString(" · ")
     val greeting =
         when (institutionTime(now.epochSeconds).take(2).toIntOrNull() ?: 9) {
             in 5..11 -> "Buenos días"
@@ -429,7 +422,7 @@ internal fun HomeDesktop(
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             DesktopPageHeader(
-                title = "$greeting, $name",
+                title = if (this@BoxWithConstraints.maxWidth < 480.dp) greeting else "$greeting, $name",
                 subtitle = subtitle,
                 // Sin botón de actualizar: el refresco ocurre al abrir y desde el aviso de estado.
             )
@@ -1162,8 +1155,6 @@ private fun LegendDot(color: Color, label: String) {
 @Composable
 internal fun UnitLineChart(points: List<UnitPerformance>, modifier: Modifier = Modifier) {
     val palette = LocalGlassPalette.current
-    // Serie del diseño: Unidad 1 en violeta --text/accent #B8A5FF y Unidad 2 en
-    // verde mint --accent/support/mint #90E4C1.
     val firstColor = palette.info
     val secondColor = dashMint
     val ringColor = palette.base
@@ -1639,107 +1630,100 @@ internal fun AverageCard(
     metrics: DashMetrics = DashMetrics.Expanded,
 ) {
     val palette = LocalGlassPalette.current
-    // Resumen del diseño: 324 x 264, radio 16, padding 19.25, borde 0.75 y
-    // degradado vertical #090a13 → 65 % #302047 → #7254b7.
     val shape = RoundedCornerShape(16.dp)
-    Column(
-        modifier
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    0f to averageGradientStart,
-                    0.65f to averageGradientMid,
-                    1f to averageGradientEnd,
-                )
-            )
-            .border(BorderStroke(0.75.dp, palette.cardBorder), shape)
-            .padding(19.25.dp)
+    Box(
+        modifier.clip(shape).background(palette.card).border(BorderStroke(0.75.dp, palette.cardBorder), shape),
+        propagateMinConstraints = true,
     ) {
-        Text(
-            "Promedio ponderado del semestre",
-            color = palette.muted,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                average?.let { decimalDot(it, 2) } ?: "—",
-                color = palette.info,
-                fontSize = 40.sp,
-                lineHeight = 48.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                "/ 20",
-                color = palette.muted,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                modifier = Modifier.padding(bottom = 6.dp),
-            )
+        if (LocalAppearancePreferences.current?.backgroundGradient?.collectAsState()?.value == true) {
+            Dither(Modifier.matchParentSize(), strength = .14f)
         }
-        Spacer(Modifier.height(8.dp))
-        if (delta != null) {
-            // Chip del volcado: degradado de tarjeta y radio 999.
-            Row(
-                Modifier.clip(RoundedCornerShape(50))
-                    .background(Brush.verticalGradient(listOf(palette.cardTop, palette.cardBottom)))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        Column(Modifier.fillMaxWidth().padding(19.25.dp)) {
+            Text(
+                "Promedio ponderado del semestre",
+                color = palette.muted,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    "${signedDecimal(delta, 2)} vs. Unidad 1",
-                    color = palette.muted,
-                    fontSize = 12.sp,
-                    lineHeight = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    average?.let { decimalDot(it, 2) } ?: "—",
+                    color = palette.info,
+                    fontSize = 40.sp,
+                    lineHeight = 48.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                 )
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-        if (delta != null && average != null && unitOneAverage != null) {
-            AverageSparkline(
-                from = unitOneAverage,
-                to = average,
-                modifier =
-                    Modifier.fillMaxWidth().height(56.dp).semantics {
-                        contentDescription =
-                            "Evolución del promedio: ${decimalDot(unitOneAverage, 2)} en Unidad 1, " +
-                                "${decimalDot(average, 2)} en el semestre"
-                    },
-            )
-            Spacer(Modifier.height(18.dp))
-            Row(Modifier.fillMaxWidth()) {
+                Spacer(Modifier.width(6.dp))
                 Text(
-                    "Sem. 1",
+                    "/ 20",
                     color = palette.muted,
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    "Sem. 9",
-                    color = palette.muted,
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(bottom = 6.dp),
                 )
             }
-        } else {
-            Text(
-                if (average == null) "Promedio sin calificaciones finales."
-                else "Sin comparación por unidad.",
-                color = palette.muted.copy(alpha = 0.72f),
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-            )
+            Spacer(Modifier.height(8.dp))
+            if (delta != null) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(Brush.verticalGradient(listOf(palette.cardTop, palette.cardBottom)))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "${signedDecimal(delta, 2)} vs. Unidad 1",
+                        color = palette.muted,
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            if (delta != null && average != null && unitOneAverage != null) {
+                AverageSparkline(
+                    from = unitOneAverage,
+                    to = average,
+                    modifier =
+                        Modifier.fillMaxWidth().height(56.dp).semantics {
+                            contentDescription =
+                                "Evolución del promedio: ${decimalDot(unitOneAverage, 2)} en Unidad 1, " +
+                                    "${decimalDot(average, 2)} en el semestre"
+                        },
+                )
+                Spacer(Modifier.height(18.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        "Sem. 1",
+                        color = palette.muted,
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "Sem. 9",
+                        color = palette.muted,
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            } else {
+                Text(
+                    if (average == null) "Promedio sin calificaciones finales."
+                    else "Sin comparación por unidad.",
+                    color = palette.muted.copy(alpha = 0.72f),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                )
+            }
         }
     }
 }
@@ -1940,9 +1924,6 @@ internal fun TodayClassesCard(
 internal fun FocusClassCard(row: AcademicClass, now: Instant) {
     val status = classStatus(row, now)
     val palette = LocalGlassPalette.current
-    // Bloque "Próxima clase": 122 px, radio 20, padding 16, gap 8 y borde 0.75.
-    // Degradado vertical del volcado: arriba --surface/card-bottom #090A13, abajo
-    // --tint/lavender #201B38 (se aclara hacia abajo, no al revés).
     Column(
         Modifier.fillMaxWidth()
             .height(122.dp)
@@ -2350,7 +2331,6 @@ internal data class WeekDayCell(
     val activities: Int,
     val isToday: Boolean,
     val isWeekend: Boolean,
-    val tint: Color,
 )
 
 @Composable
@@ -2383,8 +2363,6 @@ private fun WeekStrip(
 
 /**
  * Tarjeta de día pulsable: no navega, filtra "Mis pendientes y eventos" al día con [onSelect].
- * Mantiene los tintes del diseño, marca el día activo y añade un velo blanco al pasar el puntero y
- * al pulsar.
  */
 @Composable
 private fun WeekDayCard(
@@ -2399,13 +2377,12 @@ private fun WeekDayCard(
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
     val shape = RoundedCornerShape(16.dp)
-    // Día activo: violeta sólido del tema y texto blanco. Día con actividad: su
-    // tinte del volcado en degradado vertical. Fin de semana sin datos: inset.
     val background =
         when {
             active -> SolidColor(palette.accent)
-            day.activities > 0 -> Brush.verticalGradient(listOf(day.tint, palette.cardBottom))
-            else -> SolidColor(dashSurfaceInset)
+            day.activities > 0 ->
+                Brush.verticalGradient(listOf(palette.accentSoft, palette.cardBottom))
+            else -> SolidColor(palette.base)
         }
     val labelColor =
         when {
@@ -2625,20 +2602,6 @@ private val monthNames =
         "diciembre",
     )
 
-/**
- * Tinte de cada día de la franja según el volcado (nodo 1064:2702): lavanda para lunes y martes,
- * azul cielo para el miércoles, ámbar para el viernes y el inset del tema para jueves, sábado y
- * domingo.
- */
-private fun weekDayTint(offset: Int): Color =
-    when (offset) {
-        0,
-        1 -> dashTintLavender
-        2 -> dashTintSky
-        4 -> dashTintAmber
-        else -> dashSurfaceInset
-    }
-
 /** Lunes de la semana civil de [today], restando el índice del día (0 = lunes). */
 private fun weekStart(today: String): String {
     val epoch =
@@ -2684,7 +2647,6 @@ internal fun weeklyAgenda(
             activities = total,
             isToday = date == today,
             isWeekend = offset >= 5,
-            tint = weekDayTint(offset),
         )
     }
 }

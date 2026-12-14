@@ -62,9 +62,7 @@ fun HomeRoute(
         LaunchedEffect(state.courses, state.updatedAtMillis, academic.isRefreshing) {
             if (!academic.isRefreshing) model.loadGrades(state.courses)
         }
-        // En escritorio manda la plataforma, no el ancho: Windows/macOS/Linux siempre
-        // usan riel + topbar de escritorio. El umbral solo aplica en móvil/tablet.
-        if (isDesktopPlatform || maxWidth >= 840.dp) {
+        if (maxWidth >= 840.dp) {
             val palette = LocalGlassPalette.current
             Column(Modifier.fillMaxSize()) {
                 if (
@@ -166,10 +164,7 @@ fun HomeRoute(
                 home = true,
             ) {
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                    // El velo y el hueco de 95 dp dejan la primera tarjeta bajo el saludo
-                    // de la cabecera del shell: aquí no se dibuja cabecera ni campana.
                     Box(Modifier.fillMaxWidth()) {
-                        FeatureBackdrop(Modifier.matchParentSize(), home = true)
                         Column(
                             Modifier.widthIn(max = 720.dp)
                                 .fillMaxWidth()

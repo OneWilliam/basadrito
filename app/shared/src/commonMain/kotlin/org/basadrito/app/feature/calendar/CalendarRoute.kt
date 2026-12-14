@@ -18,7 +18,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -104,7 +103,6 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
             mutableStateOf(today.takeIf { it.startsWith(month.key) } ?: month.firstDate)
         }
     var filter by rememberSaveable { mutableStateOf("Todo") }
-    // Las fuentes solo filtran la vista de escritorio. Universidad todavía no tiene datos.
     var sourceMoodle by rememberSaveable { mutableStateOf(true) }
     var sourceIntranet by rememberSaveable { mutableStateOf(true) }
     var sourcePersonal by rememberSaveable { mutableStateOf(true) }
@@ -157,7 +155,6 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
                 when (filter) {
                     "Académico" ->
                         it.origin == CalendarOrigin.CLASS || it.origin == CalendarOrigin.MOODLE
-                    "Universidad" -> false
                     "Mis eventos" ->
                         it.origin != CalendarOrigin.CLASS && it.origin != CalendarOrigin.MOODLE
                     else -> true
@@ -219,13 +216,7 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
             )
         } else {
             FeatureScreen("Calendario", onBack, scrolled = scrolled) {
-                Column(
-                    Modifier.fillMaxSize()
-                        .background(
-                            if (LocalDarkAppearance.current) MaterialTheme.colorScheme.background
-                            else Color(0xFFF3F3F5)
-                        )
-                ) {
+                Column(Modifier.fillMaxSize()) {
                     LazyColumn(
                         Modifier.weight(1f),
                         state = scroll,
@@ -234,7 +225,6 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
                     ) {
                         item(key = "month") {
                             Box(Modifier.fillMaxWidth()) {
-                                FeatureBackdrop(Modifier.matchParentSize())
                                 Column(
                                     Modifier.padding(
                                         start = 16.dp,
@@ -277,34 +267,32 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
                                     Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    listOf("Todo", "Académico", "Universidad", "Mis eventos")
-                                        .forEach { option ->
-                                            FilterChip(
-                                                selected = filter == option,
-                                                enabled = option != "Universidad",
-                                                onClick = { filter = option },
-                                                shape = RoundedCornerShape(20.dp),
-                                                border = null,
-                                                colors =
-                                                    FilterChipDefaults.filterChipColors(
-                                                        selectedContainerColor =
-                                                            MaterialTheme.colorScheme.onSurface,
-                                                        selectedLabelColor =
-                                                            MaterialTheme.colorScheme.surface,
-                                                        containerColor =
-                                                            MaterialTheme.colorScheme.surface,
-                                                    ),
-                                                label = { Text(option, fontSize = 11.sp) },
-                                            )
-                                        }
+                                    listOf("Todo", "Académico", "Mis eventos").forEach { option ->
+                                        FilterChip(
+                                            selected = filter == option,
+                                            onClick = { filter = option },
+                                            shape = RoundedCornerShape(20.dp),
+                                            border = null,
+                                            colors =
+                                                FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor =
+                                                        MaterialTheme.colorScheme.onSurface,
+                                                    selectedLabelColor =
+                                                        MaterialTheme.colorScheme.surface,
+                                                    containerColor =
+                                                        MaterialTheme.colorScheme.surface,
+                                                ),
+                                            label = { Text(option, fontSize = 11.sp) },
+                                        )
+                                    }
                                 }
                                 IconButton(
                                     { filtersOpen = true },
-                                    Modifier.size(32.dp).semantics {
+                                    Modifier.size(48.dp).semantics {
                                         contentDescription = "Filtros del calendario"
                                     },
                                 ) {
-                                    Text("☷", fontSize = 20.sp)
+                                    DeskIcon(DeskIconKind.LAYERS, Modifier.size(20.dp))
                                 }
                             }
                         }
@@ -366,14 +354,10 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
                                             ),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Text(
-                                            when (event.origin) {
-                                                CalendarOrigin.CLASS -> "◇"
-                                                CalendarOrigin.MOODLE -> "▤"
-                                                else -> "✎"
-                                            },
-                                            color = event.origin.dotColor(),
-                                            fontSize = 20.sp,
+                                        DeskIcon(
+                                            event.origin.deskIcon(),
+                                            Modifier.size(19.dp),
+                                            event.origin.dotColor(),
                                         )
                                     }
                                     Column(
@@ -433,7 +417,9 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
                             ),
                         shape = RoundedCornerShape(16.dp),
                     ) {
-                        Text("+  Agregar evento", fontSize = 14.sp)
+                        DeskIcon(DeskIconKind.PLUS, Modifier.size(18.dp), LocalContentColor.current)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Agregar evento", fontSize = 14.sp)
                     }
                 }
             }
@@ -564,13 +550,6 @@ private fun DesktopCalendarFilters(
             leading = { SourceDot(desktopMoodleColor) },
         )
         DesktopPill(
-            "Universidad",
-            selected = false,
-            enabled = false,
-            onClick = {},
-            leading = { SourceDot(desktopUniversityColor.copy(alpha = .45f)) },
-        )
-        DesktopPill(
             "Mis eventos",
             selected = filter == "Mis eventos",
             onClick = { onFilter("Mis eventos") },
@@ -644,8 +623,6 @@ private fun DesktopMonthPanel(
             DesktopIconCircle("Mes siguiente", onNext, size = 32.dp, background = palette.card) {
                 DeskIcon(DeskIconKind.CHEVRON_RIGHT, Modifier.size(15.dp), palette.muted)
             }
-            Spacer(Modifier.weight(1f))
-            DesktopViewSwitch()
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -663,52 +640,6 @@ private fun DesktopMonthPanel(
         }
         Spacer(Modifier.height(6.dp))
         DesktopMonthGrid(month, byDate, day, today, onDay, Modifier.weight(1f).fillMaxWidth())
-    }
-}
-
-/** Mes está implementado; Semana y Agenda se muestran deshabilitadas para no simular datos. */
-@Composable
-private fun DesktopViewSwitch() {
-    val palette = LocalGlassPalette.current
-    val shape = RoundedCornerShape(50)
-    Row(
-        Modifier.clip(shape).background(palette.card).padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        listOf("Mes" to true, "Semana" to false, "Agenda" to false).forEach { (label, enabled) ->
-            val isCurrent = label == "Mes"
-            Box(
-                Modifier.height(28.dp)
-                    .clip(shape)
-                    .background(if (isCurrent) palette.strong else Color.Transparent)
-                    .then(
-                        if (enabled)
-                            Modifier.clickable(
-                                enabled = !isCurrent,
-                                role = Role.Button,
-                                onClick = {},
-                            )
-                        else Modifier
-                    )
-                    .semantics {
-                        contentDescription =
-                            if (enabled) "Vista $label"
-                            else "Vista $label no disponible en esta versión"
-                        selected = isCurrent
-                    }
-                    .padding(horizontal = 11.dp)
-                    .alpha(if (enabled) 1f else .5f),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    color = if (isCurrent) palette.base else palette.muted,
-                    fontSize = 11.sp,
-                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                )
-            }
-        }
     }
 }
 
@@ -1015,13 +946,6 @@ private fun DesktopSourcesCard(
             onIntranet,
         )
         DesktopSourceRow(
-            "Universidad",
-            "Aniversarios y eventos · aún no disponible",
-            desktopUniversityColor,
-            false,
-            false,
-        ) {}
-        DesktopSourceRow(
             "Mis eventos",
             "Tus recordatorios",
             desktopPersonalColor,
@@ -1115,7 +1039,6 @@ private fun CalendarEvent.matchesDesktopFilter(
     if (!sourceVisible) return false
     return when (filter) {
         "Académico" -> origin == CalendarOrigin.CLASS || origin == CalendarOrigin.MOODLE
-        "Universidad" -> false
         "Mis eventos" ->
             origin == CalendarOrigin.PERSONAL_TASK ||
                 origin == CalendarOrigin.PERSONAL_EVENT ||
@@ -1143,7 +1066,7 @@ private fun CalendarOrigin.desktopColor(): Color =
         CalendarOrigin.MOODLE -> desktopMoodleColor
         CalendarOrigin.CLASS -> desktopIntranetColor
         CalendarOrigin.PERSONAL_TASK -> desktopTaskColor
-        CalendarOrigin.PERSONAL_EXAM -> desktopUniversityColor
+        CalendarOrigin.PERSONAL_EXAM -> desktopExamColor
         CalendarOrigin.PERSONAL_EVENT -> desktopPersonalColor
     }
 
@@ -1158,7 +1081,7 @@ private fun CalendarOrigin.deskIcon(): DeskIconKind =
 
 private val desktopMoodleColor = Color(0xFF3E72C9)
 private val desktopIntranetColor = Color(0xFF177A58)
-private val desktopUniversityColor = Color(0xFF9C5A0E)
+private val desktopExamColor = Color(0xFF9C5A0E)
 private val desktopPersonalColor = Color(0xFF6656D9)
 private val desktopTaskColor = Color(0xFFC63F5C)
 private val desktopDoneColor = Color(0xFF177A58)
@@ -1181,9 +1104,9 @@ private fun MonthHeader(
     ) {
         IconButton(
             onPrevious,
-            Modifier.size(32.dp).semantics { contentDescription = "Mes anterior" },
+            Modifier.size(48.dp).semantics { contentDescription = "Mes anterior" },
         ) {
-            Text("‹", fontSize = 24.sp, color = muted)
+            DeskIcon(DeskIconKind.CHEVRON_RIGHT, Modifier.size(20.dp).rotate(180f), muted)
         }
         Text(
             "${monthNames[month.month - 1]} ${month.year}",
@@ -1193,9 +1116,9 @@ private fun MonthHeader(
         )
         IconButton(
             onNext,
-            Modifier.size(32.dp).semantics { contentDescription = "Mes siguiente" },
+            Modifier.size(48.dp).semantics { contentDescription = "Mes siguiente" },
         ) {
-            Text("›", fontSize = 24.sp, color = muted)
+            DeskIcon(DeskIconKind.CHEVRON_RIGHT, Modifier.size(20.dp), muted)
         }
     }
 }

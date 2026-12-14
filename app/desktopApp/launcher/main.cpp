@@ -1,6 +1,8 @@
 #include <windows.h>
 #include <objbase.h>
 #include <shellapi.h>
+#include <shlobj.h>
+#include <wrl/client.h>
 #include <Velopack.hpp>
 
 #include <filesystem>
@@ -138,6 +140,34 @@ static void serveUpdates(Velopack::UpdateManager& manager, const fs::path& direc
     }
 }
 
+// Solo se modifica el icono de los accesos propios instalados por Velopack.
+static void syncShortcutIcon(const fs::path& executable, bool beta, bool red) {
+    using Microsoft::WRL::ComPtr;
+    const auto filename = beta ? L"Basadrito Beta.lnk" : L"Basadrito.lnk";
+    for (const auto folder : {CSIDL_DESKTOPDIRECTORY, CSIDL_PROGRAMS}) {
+        wchar_t location[MAX_PATH]{};
+        if (FAILED(SHGetFolderPathW(nullptr, folder, nullptr, SHGFP_TYPE_CURRENT, location))) continue;
+        const auto shortcut = fs::path(location) / filename;
+        std::error_code ec;
+        if (!fs::is_regular_file(shortcut, ec) || fs::is_symlink(shortcut, ec)) continue;
+        ComPtr<IShellLinkW> link;
+        ComPtr<IPersistFile> file;
+        if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link))) ||
+            FAILED(link.As(&file)) || FAILED(file->Load(shortcut.c_str(), STGM_READWRITE))) continue;
+        wchar_t target[MAX_PATH]{}, icon[MAX_PATH]{};
+        int index = 0;
+        if (FAILED(link->GetPath(target, MAX_PATH, nullptr, SLGP_RAWPATH)) ||
+            _wcsicmp(target, executable.c_str()) ||
+            FAILED(link->GetIconLocation(icon, MAX_PATH, &index)) ||
+            _wcsicmp(icon, executable.c_str()) || (index != 0 && index != -2)) continue;
+        const int desired = red ? -2 : 0;
+        if (index != desired && SUCCEEDED(link->SetIconLocation(executable.c_str(), desired)) &&
+            SUCCEEDED(file->Save(shortcut.c_str(), TRUE))) {
+            SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, shortcut.c_str(), nullptr);
+        }
+    }
+}
+
 static int run() {
     Velopack::VelopackApp::Build().SetAutoApplyOnStartup(false).Run();
 
@@ -201,6 +231,13 @@ static int run() {
     DWORD exitCode = 1;
     checkWin32(GetExitCodeProcess(app.get(), &exitCode), "Read Basadrito exit code");
     if (updater.joinable()) updater.join();
+    if (manager) {
+        const auto choice = readText(session.path / L"icon");
+        if ((choice == "red" || choice == "black") && SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
+            syncShortcutIcon(executable, beta, choice == "red");
+            CoUninitialize();
+        }
+    }
     ReleaseMutex(instance.get());
     return static_cast<int>(exitCode);
 }

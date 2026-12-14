@@ -4,7 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -69,6 +68,7 @@ fun LoginScreen(
                     ),
                 contentAlignment = Alignment.TopCenter,
             ) {
+                org.basadrito.app.designsystem.Dither(Modifier.matchParentSize(), hero = true)
                 Column(
                     Modifier.widthIn(max = 480.dp)
                         .fillMaxWidth()
@@ -201,108 +201,102 @@ private fun DesktopLogin(
     canSubmit: Boolean,
 ) {
     val uriHandler = LocalUriHandler.current
-    val selected = LocalAppColorPalette.current
-    val usesDefault = selected == AppColorPalette.DEFAULT
-    val glass = selected.glass(darkMode = true)
-    val scheme =
-        if (usesDefault) darkColorScheme(primary = Color(0xFFFF6B5E), surface = Color(0xFF0A0A0B))
-        else DarkColorScheme.withPalette(glass)
-    MaterialTheme(colorScheme = scheme) {
-        Box(
-            Modifier.fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        if (usesDefault) listOf(Color(0xFF321114), Color(0xFF0C0C0C))
-                        else listOf(glass.meshWarm, glass.base),
-                        center = androidx.compose.ui.geometry.Offset(900f, 0f),
-                        radius = 1500f,
-                    )
-                ),
-            contentAlignment = Alignment.Center,
+    val glass = LocalGlassPalette.current
+    Box(
+        Modifier.fillMaxSize().background(glass.base),
+        contentAlignment = Alignment.Center,
+    ) {
+        Dither(Modifier.matchParentSize(), hero = true)
+        Column(
+            Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Column(
-                Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+            Surface(
+                Modifier.widthIn(max = 440.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border =
+                    androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        glass.panelBorder,
+                    ),
             ) {
-                Surface(
-                    Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border =
-                        androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            if (usesDefault) Color(0xFF393336) else glass.panelBorder,
-                        ),
+                Column(
+                    Modifier.padding(32.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Column(
-                        Modifier.padding(32.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    Image(
+                        painterResource(
+                            if (LocalDarkAppearance.current) Res.drawable.basadrito_red
+                            else Res.drawable.logo
+                        ),
+                        null,
+                        Modifier.size(52.dp),
+                    )
+                    Text(
+                        "Inicia sesión",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "Usa tus credenciales institucionales",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    BasadritoTextField(
+                        state.username,
+                        onUsernameChange,
+                        "Código universitario",
+                        "Ingresa tu código",
+                        Res.drawable.icon_user,
+                        !state.isLoading,
+                    )
+                    BasadritoTextField(
+                        state.moodlePassword,
+                        onMoodlePasswordChange,
+                        "Contraseña Moodle",
+                        "Ingresa tu contraseña",
+                        Res.drawable.icon_lock,
+                        !state.isLoading,
+                        isPassword = true,
+                    )
+                    BasadritoTextField(
+                        state.intranetPassword,
+                        onIntranetPasswordChange,
+                        "Contraseña Intranet",
+                        "Vacía: usar la de Moodle",
+                        Res.drawable.icon_lock,
+                        !state.isLoading,
+                        isPassword = true,
+                        imeAction = ImeAction.Done,
+                        onSubmit = { if (canSubmit) onLogin() },
+                    )
+                    TextButton(
+                        onClick = { uriHandler.openUri("https://campus.unjbg.edu.pe/") },
+                        enabled = !state.isLoading,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
                     ) {
-                        Text(
-                            "Inicia sesión",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            "Usa tus credenciales institucionales",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        BasadritoTextField(
-                            state.username,
-                            onUsernameChange,
-                            "Código universitario",
-                            "Ingresa tu código",
-                            Res.drawable.icon_user,
-                            !state.isLoading,
-                        )
-                        BasadritoTextField(
-                            state.moodlePassword,
-                            onMoodlePasswordChange,
-                            "Contraseña Moodle",
-                            "Ingresa tu contraseña",
-                            Res.drawable.icon_lock,
-                            !state.isLoading,
-                            isPassword = true,
-                        )
-                        BasadritoTextField(
-                            state.intranetPassword,
-                            onIntranetPasswordChange,
-                            "Contraseña Intranet",
-                            "Vacía: usar la de Moodle",
-                            Res.drawable.icon_lock,
-                            !state.isLoading,
-                            isPassword = true,
-                            imeAction = ImeAction.Done,
-                            onSubmit = { if (canSubmit) onLogin() },
-                        )
-                        TextButton(
-                            onClick = { uriHandler.openUri("https://campus.unjbg.edu.pe/") },
-                            enabled = !state.isLoading,
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
-                        ) {
-                            Text("¿Olvidaste tu contraseña?")
-                        }
-                        state.errorMessage?.let {
-                            Text(it, color = MaterialTheme.colorScheme.error)
-                        }
-                        Text(
-                            "Términos de uso y condiciones · Política de privacidad",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
+                        Text("¿Olvidaste tu contraseña?")
                     }
-                }
-                Spacer(Modifier.height(20.dp))
-                Box(Modifier.widthIn(max = 360.dp).fillMaxWidth()) {
-                    BasadritoPrimaryButton(
-                        canSubmit,
-                        state.isLoading,
-                        state.loadingMessage,
-                        onLogin,
+                    state.errorMessage?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error)
+                    }
+                    Text(
+                        "Términos de uso y condiciones · Política de privacidad",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
                     )
                 }
+            }
+            Spacer(Modifier.height(20.dp))
+            Box(Modifier.widthIn(max = 360.dp).fillMaxWidth()) {
+                BasadritoPrimaryButton(
+                    canSubmit,
+                    state.isLoading,
+                    state.loadingMessage,
+                    onLogin,
+                )
             }
         }
     }
@@ -311,56 +305,18 @@ private fun DesktopLogin(
 @Composable
 private fun LoginHero() {
     // El diseño incluye 44 px de barra de estado: la aplicación usa los insets reales del sistema.
-    Box(Modifier.fillMaxWidth().height(293.dp).clipToBounds()) {
-        if (LocalDarkAppearance.current) {
-            Box(
-                Modifier.offset(x = (-70).dp, y = (-24).dp)
-                    .size(240.dp)
-                    .background(Color.White.copy(alpha = .04f), CircleShape)
-            )
-            Box(
-                Modifier.align(Alignment.TopEnd)
-                    .offset(x = 40.dp, y = 66.dp)
-                    .size(180.dp)
-                    .background(Color.White.copy(alpha = .04f), CircleShape)
-            )
-            DarkBrandMark(
-                Modifier.align(Alignment.TopCenter).offset(y = 36.dp).size(143.dp, 155.dp)
-            )
-        } else {
-            Image(
-                painterResource(Res.drawable.login_deco_left),
-                null,
-                Modifier.offset(x = (-70).dp, y = (-24).dp).size(240.dp),
-            )
-            Image(
-                painterResource(Res.drawable.login_deco_right),
-                null,
-                Modifier.align(Alignment.TopEnd).offset(x = 40.dp, y = 66.dp).size(180.dp),
-            )
-            Image(
-                painterResource(Res.drawable.login_deco_small),
-                null,
-                Modifier.align(Alignment.TopEnd).offset(x = (-30).dp, y = (-24).dp).size(60.dp),
-            )
-            Image(
-                painterResource(Res.drawable.login_glow),
-                null,
-                Modifier.align(Alignment.TopCenter).offset(y = (-54).dp).size(300.dp),
-            )
-            Image(
-                painterResource(Res.drawable.logo),
-                "Logo de Basadrito",
-                contentScale = ContentScale.FillBounds,
-                modifier =
-                    Modifier.align(Alignment.TopCenter)
-                        .offset(y = 36.dp)
-                        .size(width = 154.dp, height = 141.dp),
-            )
-        }
+    Box(Modifier.fillMaxWidth().height(254.dp).clipToBounds()) {
+        Image(
+            painterResource(
+                if (LocalDarkAppearance.current) Res.drawable.basadrito_red else Res.drawable.logo
+            ),
+            null,
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = 32.dp).size(132.dp),
+            contentScale = ContentScale.Fit,
+        )
         Text(
             "Basadrito",
-            Modifier.align(Alignment.TopCenter).offset(y = 194.dp),
+            Modifier.align(Alignment.TopCenter).offset(y = 168.dp),
             style =
                 MaterialTheme.typography.displaySmall.copy(
                     fontSize = 36.sp,
@@ -368,9 +324,7 @@ private fun LoginHero() {
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.72).sp,
                 ),
-            color =
-                if (LocalDarkAppearance.current) MaterialTheme.colorScheme.onBackground
-                else BasadritoColors.ink,
+            color = LocalGlassPalette.current.strong,
         )
     }
 }

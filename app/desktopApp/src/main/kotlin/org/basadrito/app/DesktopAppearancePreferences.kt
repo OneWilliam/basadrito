@@ -12,10 +12,18 @@ internal class DesktopAppearancePreferences : AppearancePreferences {
             ThemeMode.entries.firstOrNull { it.name == preferences.get("theme", "") }
                 ?: ThemeMode.SYSTEM
         )
-    private val gradient = MutableStateFlow(preferences.getBoolean("backgroundGradient", false))
+    private val gradient = MutableStateFlow(preferences.getBoolean("backgroundGradient", true))
     private val palette =
         MutableStateFlow(AppColorPalette.fromPreference(preferences.get("palette", null)))
     private val sidebar = MutableStateFlow(preferences.getBoolean("sidebarVisible", true))
+    private val textureState = MutableStateFlow(TextureStyle.from(preferences.get("texture", null)))
+    override val texture = textureState.asStateFlow()
+
+    override fun setTexture(style: TextureStyle) {
+        preferences.put("texture", style.name)
+        textureState.value = style
+    }
+
     override val mode = value.asStateFlow()
     override val backgroundGradient = gradient.asStateFlow()
     override val colorPalette = palette.asStateFlow()
@@ -31,7 +39,15 @@ internal class DesktopAppearancePreferences : AppearancePreferences {
         gradient.value = enabled
     }
 
+    override var savedCustom: AppColorPalette? =
+        AppColorPalette.fromPreference(preferences.get("customPalette", null)).takeIf { it.custom }
+        private set
+
     override fun setColorPalette(palette: AppColorPalette) {
+        if (palette.custom) {
+            savedCustom = palette
+            preferences.put("customPalette", palette.name)
+        }
         preferences.put("palette", palette.name)
         this.palette.value = palette
     }

@@ -11,10 +11,30 @@ enum class ThemeMode(val label: String) {
     DARK("Oscuro"),
 }
 
+enum class TextureStyle(val title: String) {
+    WAVE("Onda"),
+    HORIZON("Horizonte"),
+    HALO("Halo"),
+    GRAIN("Grano"),
+    HALFTONE("Semitono"),
+    ORB("Píxeles"),
+    MESH("Malla"),
+    DRIFT("Onda en movimiento");
+
+    companion object {
+        fun from(key: String?) = entries.firstOrNull { it.name == key } ?: WAVE
+    }
+}
+
 interface AppearancePreferences {
+    val texture: StateFlow<TextureStyle>
+
+    fun setTexture(style: TextureStyle)
+
     val mode: StateFlow<ThemeMode>
     val backgroundGradient: StateFlow<Boolean>
     val colorPalette: StateFlow<AppColorPalette>
+    val savedCustom: AppColorPalette?
     val sidebarVisible: StateFlow<Boolean>
 
     fun setMode(mode: ThemeMode)
@@ -36,6 +56,13 @@ class MemoryAppearancePreferences(
     private val gradient = MutableStateFlow(initialBackgroundGradient)
     private val palette = MutableStateFlow(AppColorPalette.DEFAULT)
     private val sidebar = MutableStateFlow(true)
+    private val textureState = MutableStateFlow(TextureStyle.WAVE)
+    override val texture = textureState.asStateFlow()
+
+    override fun setTexture(style: TextureStyle) {
+        textureState.value = style
+    }
+
     override val mode = value.asStateFlow()
     override val backgroundGradient = gradient.asStateFlow()
     override val colorPalette = palette.asStateFlow()
@@ -49,7 +76,14 @@ class MemoryAppearancePreferences(
         gradient.value = enabled
     }
 
+    override var savedCustom: AppColorPalette? =
+        AppColorPalette.fromPreference(null).takeIf { it.custom }
+        private set
+
     override fun setColorPalette(palette: AppColorPalette) {
+        if (palette.custom) {
+            savedCustom = palette
+        }
         this.palette.value = palette
     }
 

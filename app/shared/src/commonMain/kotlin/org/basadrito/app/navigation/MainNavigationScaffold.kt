@@ -70,7 +70,7 @@ internal fun MainNavigationScaffold(
     val glass = LocalGlassPalette.current
     BoxWithConstraints(Modifier.fillMaxSize().background(glass.base)) {
         val wide = maxWidth >= 840.dp
-        MeshBackdrop(Modifier.matchParentSize(), enabled = backgroundGradient)
+        if (backgroundGradient) Dither(Modifier.matchParentSize())
         if (wide) {
             DesktopShell(
                 selected,

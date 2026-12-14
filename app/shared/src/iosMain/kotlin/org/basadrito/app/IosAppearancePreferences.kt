@@ -13,7 +13,11 @@ internal class IosAppearancePreferences : AppearancePreferences {
                 it.name == preferences.stringForKey("appearance.theme")
             } ?: ThemeMode.SYSTEM
         )
-    private val gradient = MutableStateFlow(preferences.boolForKey("appearance.backgroundGradient"))
+    private val gradient =
+        MutableStateFlow(
+            preferences.objectForKey("appearance.backgroundGradient") == null ||
+                preferences.boolForKey("appearance.backgroundGradient")
+        )
     private val palette =
         MutableStateFlow(
             AppColorPalette.fromPreference(preferences.stringForKey("appearance.palette"))
@@ -23,6 +27,15 @@ internal class IosAppearancePreferences : AppearancePreferences {
             preferences.objectForKey("appearance.sidebarVisible") == null ||
                 preferences.boolForKey("appearance.sidebarVisible")
         )
+    private val textureState =
+        MutableStateFlow(TextureStyle.from(preferences.stringForKey("appearance.texture")))
+    override val texture = textureState.asStateFlow()
+
+    override fun setTexture(style: TextureStyle) {
+        preferences.setObject(style.name, "appearance.texture")
+        textureState.value = style
+    }
+
     override val mode = value.asStateFlow()
     override val backgroundGradient = gradient.asStateFlow()
     override val colorPalette = palette.asStateFlow()
@@ -38,7 +51,16 @@ internal class IosAppearancePreferences : AppearancePreferences {
         gradient.value = enabled
     }
 
+    override var savedCustom: AppColorPalette? =
+        AppColorPalette.fromPreference(preferences.stringForKey("appearance.customPalette"))
+            .takeIf { it.custom }
+        private set
+
     override fun setColorPalette(palette: AppColorPalette) {
+        if (palette.custom) {
+            savedCustom = palette
+            preferences.setObject(palette.name, "appearance.customPalette")
+        }
         preferences.setObject(palette.name, "appearance.palette")
         this.palette.value = palette
     }

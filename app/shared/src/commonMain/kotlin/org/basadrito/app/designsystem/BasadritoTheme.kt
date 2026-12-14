@@ -87,7 +87,7 @@ fun BasadritoTheme(
     val scheme =
         remember(dark, palette) {
             val default = if (dark) DarkColorScheme else LightColorScheme
-            if (palette == AppColorPalette.DEFAULT) default else default.withPalette(glass)
+            default.withPalette(glass)
         }
     CompositionLocalProvider(
         LocalDarkAppearance provides dark,

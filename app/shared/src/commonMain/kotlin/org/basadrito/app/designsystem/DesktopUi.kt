@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,7 +19,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -332,6 +336,20 @@ fun DesktopBadge(
     background: Color = color.copy(alpha = 0.13f),
     modifier: Modifier = Modifier,
 ) {
+    val panel = LocalGlassPalette.current.panel
+    val ink =
+        androidx.compose.runtime.remember(color, background, panel) {
+            val base = background.compositeOver(panel)
+            val surface = base.luminance() + .05f
+            val end = if (surface > .23f) Color.Black else Color.White
+            var tone = color
+            for (step in 1..10) {
+                val text = tone.compositeOver(base).luminance() + .05f
+                if (maxOf(text, surface) / minOf(text, surface) >= 4.5f) break
+                tone = lerp(color, end, step / 10f)
+            }
+            tone
+        }
     Box(
         modifier
             .clip(RoundedCornerShape(50))
@@ -341,7 +359,7 @@ fun DesktopBadge(
     ) {
         Text(
             text,
-            color = color,
+            color = ink,
             fontSize = 10.sp,
             lineHeight = 12.sp,
             fontWeight = FontWeight.SemiBold,
@@ -403,24 +421,20 @@ fun DesktopEmpty(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Tarjeta de color de marca: promedio, meta o resumen. Color plano, sin degradado. */
 @Composable
 fun DesktopAccentCard(
     modifier: Modifier = Modifier,
-    color: Color = Color(0xFF5537D9),
+    color: Color = LocalAppColorPalette.current.light,
     radius: Dp = 22.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
-    // Figma: la tarjeta de promedio es un degradado violeta, más claro arriba
-    // (#7b5cff) y cerrando en violet/600 (#5537d9), no un relleno plano.
-    Column(
-        modifier
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF7B5CFF), color)))
-            .padding(20.dp),
-        content = content,
-    )
+    Box(modifier.clip(shape).background(color), propagateMinConstraints = true) {
+        if (LocalAppearancePreferences.current?.backgroundGradient?.collectAsState()?.value == true) {
+            Dither(Modifier.matchParentSize(), cover = color)
+        }
+        Column(Modifier.fillMaxWidth().padding(20.dp), content = content)
+    }
 }
 
 /** Chip de día L..S usado por Cursos y Horario. */

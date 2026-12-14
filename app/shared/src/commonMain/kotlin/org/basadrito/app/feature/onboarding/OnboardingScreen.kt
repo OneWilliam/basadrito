@@ -1,426 +1,285 @@
 package org.basadrito.app.feature.onboarding
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import basadrito.app.shared.generated.resources.*
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
-import org.basadrito.app.designsystem.AppColorPalette
-import org.basadrito.app.designsystem.BasadritoColors
-import org.basadrito.app.designsystem.LocalAppColorPalette
-import org.basadrito.app.designsystem.glass
+import org.basadrito.app.designsystem.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
-private data class OnboardingPage(
-    val eyebrow: String,
+private data class TourPage(
     val title: String,
     val description: String,
-    val illustration: DrawableResource,
+    val compact: DrawableResource,
+    val wide: DrawableResource,
 )
 
-private val pages =
+private val tourPages =
     listOf(
-        OnboardingPage(
-            "TODO EN ORDEN",
-            "Tus cursos, en un solo lugar",
-            "Revisa notas, sílabos y entregas sin saltar entre plataformas.",
-            Res.drawable.onboarding_core,
+        TourPage(
+            "Tu vida universitaria en Basadrito",
+            "Consulta Moodle e Intranet UNJBG desde un solo lugar.",
+            Res.drawable.basadrito_red,
+            Res.drawable.basadrito_red,
         ),
-        OnboardingPage(
-            "SIEMPRE A TIEMPO",
-            "Gestión y alertas inteligentes",
-            "Anticipa parciales, faltas y fechas límite antes de que se conviertan en un problema.",
-            Res.drawable.onboarding_alerts,
+        TourPage(
+            "Todo el curso a mano",
+            "Entra al aula, abre los materiales de cada unidad y revisa tus notas y asistencia desde la misma pantalla.",
+            Res.drawable.tour_course_mobile,
+            Res.drawable.tour_course_desktop,
         ),
-        OnboardingPage(
-            "TU SEMANA A MANO",
-            "Cursos, notas y entregas",
-            "Consulta Moodle e Intranet, revisa tus notas y no pierdas una entrega.",
-            Res.drawable.onboarding_campus,
+        TourPage(
+            "De la consigna a la entrega",
+            "Lee el enunciado y descarga los adjuntos. Revisa tu borrador antes de confirmar el envío.",
+            Res.drawable.tour_task_mobile,
+            Res.drawable.tour_task_desktop,
+        ),
+        TourPage(
+            "Hazlo tuyo",
+            "Elige el tema y los colores en Ajustes. También puedes volver a ver este recorrido cuando quieras.",
+            Res.drawable.tour_settings_mobile,
+            Res.drawable.tour_settings_desktop,
         ),
     )
 
 @Composable
-fun OnboardingScreen(step: Int, onNext: () -> Unit, onBack: () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth >= 760.dp) {
-            WideOnboarding(step, onNext, onBack)
-        } else {
-            CompactOnboarding(step, onNext, onBack)
+fun OnboardingScreen(
+    step: Int,
+    onNext: () -> Unit,
+    onBack: () -> Unit,
+    onClose: (() -> Unit)? = null,
+) {
+    val dark = LocalDarkAppearance.current
+    val ink = LocalGlassPalette.current.strong
+    val veil = if (dark) Color.Black else Color.White
+    val active = step.coerceIn(tourPages.indices)
+    val accent =
+        LocalAppColorPalette.current.let {
+            if (!dark) it.light
+            else if (it == AppColorPalette.DEFAULT) Color(0xFFFFA59B) else it.dark
         }
-    }
-}
-
-@Composable
-private fun CompactOnboarding(step: Int, onNext: () -> Unit, onBack: () -> Unit) {
-    if (step == 0) {
-        WelcomeScreen(onNext)
-        return
-    }
-    val page = pages[step - 1]
-    Box(
-        Modifier.fillMaxSize().background(onboardingBackground()),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        BoxWithConstraints(Modifier.widthIn(max = 480.dp).fillMaxSize().safeDrawingPadding()) {
-            val viewportHeight = maxHeight
-            Column(
-                Modifier.fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .heightIn(min = viewportHeight)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 760.dp
+        val horizontal = if (wide) 40.dp else 20.dp
+        Dither(Modifier.matchParentSize(), hero = true)
+        Spacer(
+            Modifier.matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to veil.copy(alpha = .12f),
+                        .50f to Color.Transparent,
+                        .78f to veil.copy(alpha = if (wide) .24f else .54f),
+                        1f to veil.copy(alpha = .65f),
+                    )
+                )
+        )
+        Column(
+            Modifier.align(Alignment.Center)
+                .safeDrawingPadding()
+                .widthIn(max = 1320.dp)
+                .fillMaxSize()
+                .padding(horizontal = horizontal, vertical = 12.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Image(
-                    painterResource(page.illustration),
+                    painterResource(if (dark) Res.drawable.basadrito_red else Res.drawable.logo),
                     null,
-                    Modifier.fillMaxWidth().aspectRatio(390f / 495f),
-                    contentScale = ContentScale.FillWidth,
+                    Modifier.size(32.dp),
                 )
-                Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
-                    Text(page.eyebrow, fontSize = 10.sp, lineHeight = 24.sp, color = Color.White)
-                    Text(
-                        page.title,
-                        style = MaterialTheme.typography.headlineLarge,
-                        lineHeight = 36.sp,
-                        color = Color.White,
-                    )
-                    Text(
-                        page.description,
-                        fontSize = 14.sp,
-                        lineHeight = 28.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.LightGray,
-                    )
-                }
-                Spacer(Modifier.weight(1f).heightIn(min = 24.dp))
-                Row(
-                    Modifier.align(Alignment.CenterHorizontally).padding(10.dp).semantics {
-                        contentDescription = "Paso $step de 3"
-                    },
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    repeat(3) { index ->
-                        Box(
-                            Modifier.size(10.dp)
-                                .background(
-                                    if (index == step - 1) Color.White else Color.Gray,
-                                    CircleShape,
-                                )
-                        )
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth()
-                        .padding(start = 21.dp, end = 15.dp, top = 12.dp, bottom = 20.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    OnboardingButton("Atrás", onBack)
-                    OnboardingButton(if (step == 3) "Ingresar" else "Siguiente", onNext)
-                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Basadrito",
+                    fontSize = 18.sp,
+                    color = ink,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.weight(1f))
+                if (onClose != null) TextButton(onClose) { Text("Cerrar", color = ink) }
             }
-        }
-    }
-}
-
-@Composable
-private fun onboardingBackground(): Brush {
-    val palette = LocalAppColorPalette.current
-    val themed = palette.glass(darkMode = true)
-    return Brush.radialGradient(
-        colors =
-            if (palette == AppColorPalette.DEFAULT)
-                listOf(Color(0xFF321114), Color(0xFF0C0C0C), Color(0xFF0C0C0C))
-            else listOf(themed.meshWarm, themed.meshRed, themed.base),
-        center = androidx.compose.ui.geometry.Offset(900f, 0f),
-        radius = 1500f,
-    )
-}
-
-@Composable
-private fun WideOnboarding(step: Int, onNext: () -> Unit, onBack: () -> Unit) {
-    BoxWithConstraints(
-        Modifier.fillMaxSize().background(onboardingBackground()).safeDrawingPadding(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.fillMaxSize()) {
-            if (step == 0) {
-                Column(
-                    Modifier.fillMaxSize().padding(40.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = Color(0xFF171717),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF383335)),
-                    ) {
-                        Image(
-                            painterResource(Res.drawable.logo),
-                            "Logo de Basadrito",
-                            Modifier.size(180.dp).padding(12.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(36.dp))
-                    Text(
-                        "Basadrito",
-                        color = Color.White,
-                        fontSize = 38.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        "Tu vida universitaria en un solo lugar.",
-                        Modifier.padding(top = 20.dp),
-                        color = Color.LightGray,
-                        fontSize = 18.sp,
-                    )
-                    Spacer(Modifier.height(70.dp))
-                    DesktopOnboardingButton("Comenzar", onNext)
-                }
-            } else {
-                val page = pages[step - 1]
-                Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 32.dp)) {
-                    Row(
-                        Modifier.weight(1f).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(32.dp),
-                    ) {
-                        Column(
-                            Modifier.weight(0.7f).padding(top = 35.dp),
-                            verticalArrangement = Arrangement.spacedBy(24.dp),
-                        ) {
-                            Text(page.eyebrow, color = Color.White, fontSize = 18.sp)
-                            Text(
-                                page.title,
-                                color = Color.White,
-                                fontSize = 34.sp,
-                                lineHeight = 38.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                page.description,
-                                color = Color.LightGray,
-                                fontSize = 20.sp,
-                                lineHeight = 26.sp,
-                            )
-                        }
-                        Box(
-                            Modifier.weight(1f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(Color(0xFF0A0A0B))
-                                .border(1.dp, Color(0xFF393336), RoundedCornerShape(24.dp))
-                        )
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 28.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+            AnimatedContent(
+                active,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = {
+                    (fadeIn(tween(260)) + slideInVertically(tween(300)) { it / 18 }) togetherWith
+                        fadeOut(tween(120))
+                },
+            ) { index ->
+                val page = tourPages[index]
+                key(index) {
+                    if (wide) {
                         Row(
-                            Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.spacedBy(32.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            repeat(3) { index ->
-                                Box(
-                                    Modifier.size(14.dp)
-                                        .background(
-                                            if (index == step - 1) Color.White
-                                            else Color(0xFF5D5659),
-                                            CircleShape,
-                                        )
-                                )
+                            Column(
+                                Modifier.weight(.84f)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(vertical = 16.dp)
+                            ) {
+                                TourCopy(page, index, true, accent)
+                            }
+                            Box(
+                                Modifier.weight(1.16f).fillMaxHeight(.87f),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                TourArt(page.wide, index, true)
                             }
                         }
-                        TextButton(onBack) { Text("Anterior", color = Color.White) }
-                        Spacer(Modifier.width(16.dp))
-                        DesktopOnboardingButton(if (step == 3) "Ingresar" else "Siguiente", onNext)
+                    } else {
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val h = maxHeight
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
+                                    .heightIn(min = h),
+                                verticalArrangement =
+                                    Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Box(
+                                    Modifier.fillMaxWidth()
+                                        .height((h * .56f).coerceIn(160.dp, 440.dp)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    TourArt(page.compact, index, false)
+                                }
+                                TourCopy(page, index, false, accent)
+                            }
+                        }
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun DesktopOnboardingButton(label: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick,
-        modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 140.dp),
-        shape = CircleShape,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF575052)),
-    ) {
-        Text(label, color = Color.White, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun OnboardingButton(text: String, onClick: () -> Unit) {
-    Button(
-        onClick,
-        Modifier.widthIn(min = 132.dp).heightIn(min = 48.dp),
-        shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(),
-    ) {
-        Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun WelcomeScreen(onStart: () -> Unit) {
-    val selected = LocalAppColorPalette.current
-    val themed = selected.glass(darkMode = true)
-    Box(
-        Modifier.fillMaxSize().background(onboardingBackground()),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        BoxWithConstraints(Modifier.widthIn(max = 480.dp).fillMaxSize().safeDrawingPadding()) {
-            val viewportHeight = maxHeight
-            Column(
-                Modifier.fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .heightIn(min = viewportHeight),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                WelcomeIllustration()
-                Spacer(Modifier.weight(1f).heightIn(min = 20.dp))
-                Text(
-                    buildAnnotatedString {
-                        append("Bienvenido a ")
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Basadrito") }
-                    },
-                    Modifier.padding(horizontal = 24.dp),
-                    fontSize = 30.sp,
-                    lineHeight = 36.sp,
-                    letterSpacing = (-1).sp,
-                    color = Color.White,
-                )
-                Text(
-                    "Tu vida universitaria en\nun solo lugar.",
-                    Modifier.padding(top = 38.dp, bottom = 60.dp),
-                    fontSize = 24.sp,
-                    lineHeight = 26.sp,
-                    letterSpacing = (-1).sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    color = Color.LightGray,
-                )
+                if (active > 0)
+                    TextButton(
+                        onBack,
+                        colors =
+                            ButtonDefaults.textButtonColors(
+                                containerColor = veil.copy(alpha = .46f)
+                            ),
+                    ) {
+                        Text("Atrás", color = ink)
+                    }
+                Spacer(Modifier.weight(1f))
+                Row(
+                    Modifier.semantics { contentDescription = "Paso " + (active + 1) + " de 4" },
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    repeat(tourPages.size) { i ->
+                        val width by animateDpAsState(if (i == active) 20.dp else 6.dp)
+                        Spacer(
+                            Modifier.size(width, 6.dp)
+                                .background(
+                                    if (i == active) accent else ink.copy(alpha = .42f),
+                                    RoundedCornerShape(6.dp),
+                                )
+                        )
+                    }
+                }
+                Spacer(Modifier.weight(1f))
                 Button(
-                    onStart,
-                    Modifier.padding(horizontal = 42.dp).fillMaxWidth().heightIn(min = 48.dp),
-                    shape = CircleShape,
+                    onNext,
+                    modifier = Modifier.heightIn(min = 48.dp),
                     colors =
                         ButtonDefaults.buttonColors(
-                            containerColor =
-                                if (selected == AppColorPalette.DEFAULT) Color(0xFFFF6B5E)
-                                else themed.accent,
-                            contentColor =
-                                if (selected == AppColorPalette.DEFAULT) BasadritoColors.ink
-                                else themed.onAccent,
+                            containerColor = ink,
+                            contentColor = veil,
                         ),
                 ) {
-                    Text("Comenzar", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        when (active) {
+                            0 -> "Comenzar"
+                            3 -> if (onClose != null) "Terminar" else "Continuar"
+                            else -> "Siguiente"
+                        }
+                    )
                 }
-                Spacer(Modifier.height(48.dp))
             }
         }
     }
 }
 
 @Composable
-private fun WelcomeIllustration() {
-    val transition = rememberInfiniteTransition(label = "Órbita de plataformas")
-    val angle by
-        transition.animateFloat(
-            0f,
-            (2 * PI).toFloat(),
-            infiniteRepeatable(tween(6000, easing = LinearEasing)),
-            label = "Órbita",
-        )
-    BoxWithConstraints(
-        Modifier.fillMaxWidth().aspectRatio(390f / 475f).clip(RoundedCornerShape(0.dp))
+private fun TourCopy(page: TourPage, index: Int, wide: Boolean, accent: Color) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val scale = maxWidth.value / 390f
-        fun x(phase: Float) = -108.5f + 108.5f * cos(phase) + 116.5f * sin(phase)
-        fun y(phase: Float) = 116.5f + 108.5f * sin(phase) - 116.5f * cos(phase)
-        val unjbgPhase = angle + (2 * PI * 28 / 60).toFloat()
-        Box(
-            Modifier.offset(((236 + x(unjbgPhase)) * scale).dp, ((62 + y(unjbgPhase)) * scale).dp)
-                .size((146 * scale).dp)
-                .shadow(4.dp, CircleShape)
-                .background(Color(0xFFC0392B), CircleShape)
-                .padding((17 * scale).dp)
-        ) {
-            Image(
-                painterResource(Res.drawable.welcome_unjbg),
-                null,
-                Modifier.fillMaxSize().clip(CircleShape),
-                contentScale = ContentScale.Crop,
-            )
-        }
-        Box(
-            Modifier.offset(((229 + x(angle)) * scale).dp, ((55 + y(angle)) * scale).dp)
-                .size((153 * scale).dp)
-                .shadow(4.dp, CircleShape)
-                .background(Color.White, CircleShape)
-                .padding((10 * scale).dp)
-        ) {
-            Box(Modifier.size((139 * scale).dp).clip(RoundedCornerShape(0.dp))) {
-                Image(
-                    painterResource(Res.drawable.welcome_moodle),
-                    null,
-                    Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
-                        .offset((-31.8f * scale).dp, (-32.2f * scale).dp)
-                        .size((202.6f * scale).dp),
-                    contentScale = ContentScale.FillBounds,
-                )
-            }
-        }
-        Image(
-            painterResource(Res.drawable.welcome_logo),
-            null,
-            Modifier.offset((92 * scale).dp, (153 * scale).dp)
-                .size((205 * scale).dp, (202 * scale).dp),
-            contentScale = ContentScale.FillBounds,
+        Text(
+            listOf("UNJBG", "AULA VIRTUAL", "TAREAS", "PERSONALIZACIÓN")[index],
+            color = accent,
+            fontSize = 12.sp,
+            letterSpacing = 1.5.sp,
+            fontWeight = FontWeight.Bold,
         )
-        Surface(
-            Modifier.align(Alignment.TopEnd).padding(16.dp, 6.dp),
-            color = Color(0xFF0A0B0B),
-            shape = CircleShape,
-        ) {
-            Text(
-                "ES",
-                Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                color = Color.White,
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-            )
-        }
+        Text(
+            page.title,
+            color = LocalGlassPalette.current.strong,
+            fontSize = if (wide) 38.sp else 27.sp,
+            lineHeight = if (wide) 44.sp else 32.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            page.description,
+            color = LocalGlassPalette.current.strong.copy(alpha = .88f),
+            fontSize = if (wide) 18.sp else 15.sp,
+            lineHeight = if (wide) 26.sp else 21.sp,
+        )
+    }
+}
+
+@Composable
+private fun TourArt(asset: DrawableResource, index: Int, wide: Boolean) {
+    if (index == 0) {
+        Image(
+            painterResource(if (LocalDarkAppearance.current) asset else Res.drawable.logo),
+            null,
+            Modifier.fillMaxSize(if (wide) .68f else .72f),
+            contentScale = ContentScale.Fit,
+        )
+    } else {
+        val shape = RoundedCornerShape(18.dp)
+        Image(
+            painterResource(asset),
+            null,
+            Modifier.aspectRatio(if (wide) 1024f / 800 else 360f / 800)
+                .clip(shape)
+                .border(1.dp, Color.White.copy(alpha = .24f), shape),
+            contentScale = ContentScale.Fit,
+        )
     }
 }
