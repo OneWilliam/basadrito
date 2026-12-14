@@ -105,6 +105,7 @@ internal fun MainNavigationScaffold(
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 private fun CompactShell(
     selected: AppDestination,
     onSelect: (MainSection) -> Unit,
@@ -127,36 +128,37 @@ private fun CompactShell(
                             WindowInsetsSides.Bottom
                     )
                 )
-                .padding(top = caption, bottom = 92.dp)
+                .padding(top = caption)
         ) {
             content()
         }
         // El panel se dibuja sobre la página actual (que sigue montada y atenuada) y bajo la
         // barra: así el contenido de debajo no cambia de destino al abrirlo.
         if (toolsOpen && toolsSheet != null) toolsSheet()
-        MainBottomBar(
-            selected,
-            onSelect = { section ->
-                when {
-                    section == MainSection.TOOLS && onToolsOpen != null -> onToolsOpen()
-                    toolsOpen -> {
-                        onToolsClose()
-                        onSelect(section)
+        if (WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
+            MainBottomBar(
+                selected,
+                onSelect = { section ->
+                    when {
+                        section == MainSection.TOOLS && onToolsOpen != null -> onToolsOpen()
+                        toolsOpen -> {
+                            onToolsClose()
+                            onSelect(section)
+                        }
+                        else -> onSelect(section)
                     }
-                    else -> onSelect(section)
-                }
-            },
-            modifier =
-                Modifier.align(Alignment.BottomCenter)
-                    .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(
-                            WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
+                },
+                modifier =
+                    Modifier.align(Alignment.BottomCenter)
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(
+                                WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
+                            )
                         )
-                    )
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-            toolsOpen = toolsOpen,
-            onToolsClose = onToolsClose,
-        )
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                toolsOpen = toolsOpen,
+                onToolsClose = onToolsClose,
+            )
     }
 }
 
@@ -755,6 +757,7 @@ internal fun MainBottomBar(
                         contentDescription =
                             when {
                                 closesTools -> "Cerrar acceso rápido"
+                                section == MainSection.TOOLS -> "Buscar y abrir herramientas"
                                 enabled -> section.label
                                 else -> "${section.label}, próximamente"
                             }
@@ -765,7 +768,7 @@ internal fun MainBottomBar(
                 val tint = if (isSelected) Color.White else palette.strong
                 when {
                     closesTools -> DeskIcon(DeskIconKind.CLOSE, Modifier.size(22.dp), tint)
-                    section == MainSection.TOOLS -> GridIcon(Modifier.size(22.dp), tint)
+                    section == MainSection.TOOLS -> SearchIcon(Modifier.size(22.dp), tint)
                     else ->
                         Icon(
                             painterResource(section.icon()),

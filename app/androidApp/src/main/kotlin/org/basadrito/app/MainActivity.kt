@@ -20,6 +20,14 @@ import org.basadrito.app.feature.auth.LoginScreen
 import org.basadrito.app.feature.evaluation.IntranetEvaluationPanel
 
 class MainActivity : ComponentActivity() {
+    private val searchShortcut = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    override fun onKeyShortcut(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (event.isCtrlPressed && keyCode == android.view.KeyEvent.KEYCODE_K && searchShortcut.subscriptionCount.value > 0)
+            return searchShortcut.tryEmit(Unit)
+        return super.onKeyShortcut(keyCode, event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -47,6 +55,7 @@ class MainActivity : ComponentActivity() {
                 onDispose { consultantVoice.liberar() }
             }
             androidx.compose.runtime.CompositionLocalProvider(
+                org.basadrito.app.navigation.LocalSearchShortcut provides searchShortcut,
                 org.basadrito.app.feature.tools.LocalConsultantVoice provides consultantVoice
             ) {
                 AndroidUpdates(dependencies.container.appearance) {

@@ -47,6 +47,7 @@ fun CourseDetailRoute(
     discardCourseFile: (suspend (String, Int, DownloadedCourseFile) -> Unit)? = null,
     selectAssignmentFile: (suspend () -> AssignmentUploadFile?)? = null,
     onSimulate: (Int) -> Unit = {},
+    initialTaskId: Int? = null,
 ) {
     val model: DashboardViewModel = viewModel { createViewModel() }
     val state by model.state.collectAsStateWithLifecycle()
@@ -93,6 +94,16 @@ fun CourseDetailRoute(
             remember(accountId, course.id, model, scope, selectAssignmentFile) {
                 TaskDetailController(accountId, course.id, model, scope, selectAssignmentFile)
             }
+        var opened by remember(taskDetail, initialTaskId) { mutableStateOf(false) }
+        LaunchedEffect(taskDetail, initialTaskId, academic.snapshot.tasks) {
+            if (!opened && initialTaskId != null)
+                academic.snapshot.tasks
+                    ?.firstOrNull { it.courseId == course.id && it.id == initialTaskId }
+                    ?.let {
+                        taskDetail.open(it)
+                        opened = true
+                    }
+        }
         LaunchedEffect(files) { if (openCourseFile != null) files.refresh() }
         val warnings = buildList {
             if (grades?.isFailure == true)
@@ -282,7 +293,7 @@ internal fun CourseDetailScreen(
                 } else {
                     FeatureScreen("Curso", onBack, scrolled = scrolled) {
                         Column(
-                            Modifier.fillMaxSize().verticalScroll(scroll),
+                            Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = 92.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(Modifier.fillMaxWidth()) {

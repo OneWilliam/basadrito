@@ -46,9 +46,7 @@ import org.basadrito.app.feature.dashboard.homeNotices
 import org.basadrito.app.feature.settings.SettingsScreen
 import org.basadrito.app.feature.tools.CampusMapScreen
 import org.basadrito.app.feature.tools.ConsultantScreen
-import org.basadrito.app.feature.tools.QuickAccessSheet
 import org.basadrito.app.feature.tools.ToolsScreen
-import org.basadrito.app.feature.tools.recentEntries
 import org.basadrito.app.notifications.ReminderDelivery
 import org.basadrito.app.notifications.SystemNotifications
 
@@ -246,14 +244,28 @@ private fun AcademicNavigation(
     }
     CompositionLocalProvider(LocalNotificationCenter provides notifications) {
         val darkAppearance = LocalDarkAppearance.current
-        // "Acceso rápido" no es un destino: se abre encima de la página actual y no toca la pila,
-        // así que al cerrarlo se vuelve exactamente a la página en la que estabas.
         var toolsOpen by remember { mutableStateOf(false) }
-        // Dos filas, como el diseño; el resto de la actividad vive en el panel de Recientes del
-        // dashboard.
-        val recentTools =
-            remember(academic, courseState.courses, now) {
-                recentEntries(academic, courseState.courses, now, limit = 2)
+        val searchCache =
+            remember(access.accountId, access.mode, courseState.updatedAtMillis) {
+                mutableStateMapOf<
+                    Int,
+                    List<org.basadrito.app.domain.academic.CourseContentSection>,
+                >()
+            }
+        val shortcut = LocalSearchShortcut.current
+        LaunchedEffect(shortcut) { shortcut?.collect { toolsOpen = true } }
+        if (toolsOpen)
+            CommandSearch(
+                notificationModel,
+                courseState.courses,
+                academic,
+                access.mode != org.basadrito.app.domain.auth.AccessMode.LOCAL_ONLY,
+                searchCache,
+                { toolsOpen = false },
+            ) { target ->
+                toolsOpen = false
+                val main = MainSection.entries.firstOrNull { it.destination == target }
+                if (main != null) navigator.select(main) else navigator.open(target)
             }
         if (notifications.open)
             HomeNotifications(
@@ -266,7 +278,7 @@ private fun AcademicNavigation(
             navigator.current,
             navigator::select,
             onProfile = { navigator.select(MainSection.SETTINGS) },
-            onSearch = { navigator.select(MainSection.COURSES) },
+            onSearch = { toolsOpen = true },
             onThemeToggle = {
                 onThemeChange(if (darkAppearance) ThemeMode.LIGHT else ThemeMode.DARK)
             },
@@ -295,36 +307,6 @@ private fun AcademicNavigation(
             toolsOpen = toolsOpen,
             onToolsOpen = { toolsOpen = true },
             onToolsClose = { toolsOpen = false },
-            toolsSheet = {
-                QuickAccessSheet(
-                    recents = recentTools,
-                    onAverages = {
-                        toolsOpen = false
-                        navigator.open(AppDestination.Averages)
-                    },
-                    onMap = {
-                        toolsOpen = false
-                        navigator.open(AppDestination.CampusMap)
-                    },
-                    onConsultant = {
-                        toolsOpen = false
-                        navigator.open(AppDestination.Consultant)
-                    },
-                    onCourses = {
-                        toolsOpen = false
-                        navigator.select(MainSection.COURSES)
-                    },
-                    onCalendar = {
-                        toolsOpen = false
-                        navigator.select(MainSection.CALENDAR)
-                    },
-                    onCourse = { courseId ->
-                        toolsOpen = false
-                        navigator.openCourse(courseId)
-                    },
-                    onClose = { toolsOpen = false },
-                )
-            },
         ) {
             NavDisplay(
                 backStack = backStack,
@@ -361,19 +343,24 @@ private fun AcademicNavigation(
                             )
                         }
                         entry<AppDestination.CourseDetail> { destination ->
-                            CourseDetailRoute(
-                                destination.courseId,
-                                createDashboardViewModel,
-                                navigator::back,
-                                access.accountId.value,
-                                saveCourseFile,
-                                openCourseFile,
-                                discardCourseFile,
-                                selectAssignmentFile,
-                                onSimulate = { courseId ->
-                                    navigator.open(AppDestination.CourseTarget(courseId))
-                                },
-                            )
+                            CompositionLocalProvider(
+                                LocalSearchSection provides destination.sectionIndex
+                            ) {
+                                CourseDetailRoute(
+                                    destination.courseId,
+                                    createDashboardViewModel,
+                                    navigator::back,
+                                    access.accountId.value,
+                                    saveCourseFile,
+                                    openCourseFile,
+                                    discardCourseFile,
+                                    selectAssignmentFile,
+                                    onSimulate = { courseId ->
+                                        navigator.open(AppDestination.CourseTarget(courseId))
+                                    },
+                                    initialTaskId = destination.taskId,
+                                )
+                            }
                         }
                         entry<AppDestination.Calendar> {
                             CalendarRoute(createCalendarViewModel, navigator::back)

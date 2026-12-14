@@ -1146,7 +1146,9 @@ internal fun VirtualClassroom(
 ) {
     val palette = LocalGlassPalette.current
     val uriHandler = LocalUriHandler.current
-    var selected by rememberSaveable(course.id) { mutableIntStateOf(0) }
+    val initialSection = org.basadrito.app.navigation.LocalSearchSection.current
+    var selected by
+        rememberSaveable(course.id, initialSection) { mutableIntStateOf(initialSection) }
     var onlyTasks by rememberSaveable(course.id) { mutableStateOf(false) }
     val openUrl: (String) -> Unit = { url ->
         runCatching { uriHandler.openUri(url) }.onFailure(onContentOpenFailure)

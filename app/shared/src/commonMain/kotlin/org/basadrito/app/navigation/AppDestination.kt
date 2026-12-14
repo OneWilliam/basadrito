@@ -10,7 +10,9 @@ sealed interface AppDestination : NavKey {
 
     @Serializable data object Courses : AppDestination
 
-    @Serializable data class CourseDetail(val courseId: Int) : AppDestination
+    @Serializable
+    data class CourseDetail(val courseId: Int, val taskId: Int? = null, val sectionIndex: Int = 0) :
+        AppDestination
 
     @Serializable data object Settings : AppDestination
 
