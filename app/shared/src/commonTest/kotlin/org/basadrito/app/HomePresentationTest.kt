@@ -174,4 +174,31 @@ class HomePresentationTest {
             academicWeek(courses + CourseSummary(2, "26-I ESIS Otro-A", ""), at("2026-10-23"))
         )
     }
+
+    @Test
+    fun examNoticesUseTheOfficialWindowsInTacna() {
+        val courses = listOf(CourseSummary(1, "Curso", "26.2.19.08444A"))
+        fun noticesAt(timestamp: String, enrolled: List<CourseSummary> = courses) =
+            homeNotices(AcademicFeed(), enrolled, Instant.parse(timestamp)).filter { it.isExamNotice() }
+
+        assertTrue(noticesAt("2026-12-14T04:59:59Z").isEmpty())
+        val secondUnit = noticesAt("2026-12-14T05:00:00Z").single()
+        assertEquals("Exámenes de segunda unidad", secondUnit.title)
+        assertTrue(secondUnit.detail.startsWith("Semana 17 · 14/12 al 18/12"))
+        assertFalse(secondUnit.task)
+        assertEquals(secondUnit, noticesAt("2026-12-19T04:59:59Z").single())
+        assertTrue(noticesAt("2026-12-19T05:00:00Z").isEmpty())
+
+        val substitute = noticesAt("2026-12-21T05:00:00Z").single()
+        assertEquals("Exámenes sustitutorios", substitute.title)
+        assertTrue(substitute.detail.startsWith("Semana 18 · 21/12 al 24/12"))
+        assertNotEquals(secondUnit.id, substitute.id)
+        assertEquals(substitute, noticesAt("2026-12-25T04:59:59Z").single())
+        assertTrue(noticesAt("2026-12-25T05:00:00Z").isEmpty())
+
+        assertTrue(noticesAt("2026-12-21T12:00:00Z", emptyList()).isEmpty())
+        val oldCourse = CourseSummary(2, "26-I ESIS Otro-A", "")
+        assertTrue(noticesAt("2026-12-21T12:00:00Z", listOf(oldCourse)).isEmpty())
+        assertTrue(noticesAt("2026-12-21T12:00:00Z", courses + oldCourse).isEmpty())
+    }
 }
