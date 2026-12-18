@@ -1,0 +1,26 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "org.basadrito.app",
+      "sha256_cert_fingerprints": [
+        "9F:0C:15:B3:9D:3F:FD:BC:9C:D1:A6:08:DF:26:72:59:F4:F8:6C:CA:76:ED:3D:7B:BF:02:A4:51:24:F9:29:96"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "org.basadrito.app.beta",
+      "sha256_cert_fingerprints": [
+        "9F:0C:15:B3:9D:3F:FD:BC:9C:D1:A6:08:DF:26:72:59:F4:F8:6C:CA:76:ED:3D:7B:BF:02:A4:51:24:F9:29:96"
+      ]
+    }
+  }
+]

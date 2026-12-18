@@ -172,6 +172,8 @@ private fun AcademicNavigation(
     val academic by notificationModel.academicState.collectAsStateWithLifecycle()
     val newTasks by notificationModel.newTasks.collectAsStateWithLifecycle()
     val courseState by notificationModel.state.collectAsStateWithLifecycle()
+    val notificationSettings by
+        org.basadrito.app.feature.settings.LocalNotificationPreferences.current.settings.collectAsStateWithLifecycle()
     var now by remember { mutableStateOf(Clock.System.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -208,13 +210,21 @@ private fun AcademicNavigation(
         remember(access.accountId, systemNotifications) {
             systemNotifications?.let { ReminderDelivery(access.accountId.value, it) }
         }
-    LaunchedEffect(notices, delivery) {
+    LaunchedEffect(notices, delivery, notificationSettings) {
         notices
-            .filter { it.id.startsWith("task:") || it.id.startsWith("class:") || it.isExamNotice() }
+            .filter { notice ->
+                when {
+                    notice.isExamNotice() -> notificationSettings.exams
+                    notice.id.startsWith("task:") -> notificationSettings.dueTasks
+                    notice.id.startsWith("class:") -> notificationSettings.others
+                    notice.id.startsWith("sync:") -> notificationSettings.courseNotices
+                    else -> notificationSettings.courseNotices
+                }
+            }
             .forEach { delivery?.deliver(it.id, it.title, it.detail) }
     }
-    LaunchedEffect(newTasks, systemNotifications, access.accountId, now) {
-        newTasks.forEach { task ->
+    LaunchedEffect(newTasks, systemNotifications, access.accountId, now, notificationSettings) {
+        if (notificationSettings.newTasks) newTasks.forEach { task ->
             if (
                 systemNotifications?.show(
                     access.accountId.value,

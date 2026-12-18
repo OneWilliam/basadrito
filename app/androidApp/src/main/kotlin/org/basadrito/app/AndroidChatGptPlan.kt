@@ -37,6 +37,19 @@ internal class AndroidChatGptPlan(context: Context) {
         @Volatile var retryAt = 0L
     }
 
+    private fun <T> retryIo(times: Int = 6, block: () -> T): T {
+        var last: java.io.IOException? = null
+        for (attempt in 0 until times) {
+            try {
+                return block()
+            } catch (error: java.net.UnknownHostException) {
+                last = error
+                if (attempt < times - 1) Thread.sleep(1_000L * (attempt + 1))
+            }
+        }
+        throw last!!
+    }
+
     private fun random() = ChatGptOAuthProtocol.encode(ByteArray(32).also(secure::nextBytes))
     private fun scope(account: String) = "chatgpt-registration:$account"
     private fun now() = System.currentTimeMillis() / 1000
@@ -110,37 +123,68 @@ internal class AndroidChatGptPlan(context: Context) {
                 val hostScope = "chatgpt-device-host"
                 val host = storage.read(hostScope)?.takeIf { it.startsWith("urn:uuid:") }
                     ?: "urn:uuid:${UUID.randomUUID()}".also { storage.write(hostScope, it) }
-                val state = random()
-                val nonce = random()
-                val verifier = random()
-                val grant = ServerSocket().use { socket ->
-                    socket.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 2)
-                    socket.soTimeout = 800
-                    val redirect = "http://127.0.0.1:${socket.localPort}${ChatGptOAuthProtocol.CALLBACK_PATH}"
-                    val url = ChatGptOAuthProtocol.authorizeUrl(priorClient, host, redirect, state, nonce, verifier, requestConsent = old?.optBoolean("planDisabled") == true)
-                    withContext(Dispatchers.Main) {
-                        val customTab = Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) }
-                        app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                            addCategory(Intent.CATEGORY_BROWSABLE)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            putExtras(customTab)
-                        })
-                    }
-                    val callback = awaitCallback(socket) { ChatGptOAuthProtocol.callback(it, state, priorClient) }
-                    if (callback is Callback.Approved) callback to redirect else null
-                } ?: return@withContext ConsultantChatGptConnection(false, "No se completó la autorización de ChatGPT.")
-                val (approval, redirect) = grant
-                val tokenInfo = json(
-                    ChatGptOAuthProtocol.TOKEN,
-                    form = ChatGptOAuthProtocol.form(mapOf(
-                        "grant_type" to "authorization_code",
-                        "client_id" to approval.clientId,
-                        "code" to approval.code,
-                        "code_verifier" to verifier,
-                        "redirect_uri" to redirect,
-                        "resource" to ChatGptOAuthProtocol.RESOURCE,
-                    )),
+                class Grant(
+                    val approval: Callback.Approved,
+                    val redirect: String,
+                    val verifier: String,
+                    val nonce: String,
                 )
+                class AuthorizationDenied : Exception()
+                suspend fun authorize(clientId: String?, requestConsent: Boolean): Grant? {
+                    val state = random()
+                    val nonce = random()
+                    val verifier = random()
+                    return ServerSocket().use { socket ->
+                        socket.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 2)
+                        socket.soTimeout = 800
+                        val redirect = "http://127.0.0.1:${socket.localPort}${ChatGptOAuthProtocol.CALLBACK_PATH}"
+                        val url = ChatGptOAuthProtocol.authorizeUrl(clientId, host, redirect, state, nonce, verifier, requestConsent = requestConsent)
+                        withContext(Dispatchers.Main) { openAuthTab(app, url) }
+                        val callback = awaitCallback(socket) { ChatGptOAuthProtocol.callback(it, state, clientId) }
+                        when (callback) {
+                            is Callback.Approved -> Grant(callback, redirect, verifier, nonce)
+                            is Callback.Denied -> throw AuthorizationDenied()
+                            else -> null
+                        }
+                    }
+                }
+                fun exchange(grant: Grant): JSONObject =
+                    json(
+                        ChatGptOAuthProtocol.TOKEN,
+                        form = ChatGptOAuthProtocol.form(mapOf(
+                            "grant_type" to "authorization_code",
+                            "client_id" to grant.approval.clientId,
+                            "code" to grant.approval.code,
+                            "code_verifier" to grant.verifier,
+                            "redirect_uri" to grant.redirect,
+                            "resource" to ChatGptOAuthProtocol.RESOURCE,
+                        )),
+                    )
+                // Registro nuevo: el primer canje con el client_id emitido devuelve invalid_grant.
+                // La especificación pide descartar el código y repetir la autorización una vez
+                // con ese client_id (sin agent_name_hint).
+                val denyMessage = "OpenAI no permitió autorizar esta conexión. Si tu cuenta no tiene un plan de ChatGPT compatible, usa OpenRouter o Gemini."
+                var grant = try {
+                    authorize(priorClient, old?.optBoolean("planDisabled") == true)
+                } catch (_: AuthorizationDenied) {
+                    return@withContext ConsultantChatGptConnection(false, denyMessage)
+                } ?: return@withContext ConsultantChatGptConnection(false, "No se completó la autorización de ChatGPT.")
+                val tokenInfo = try {
+                    exchange(grant)
+                } catch (error: HttpFailure) {
+                    if (error.status == 400 && error.body.contains("invalid_grant") && priorClient == null) {
+                        android.util.Log.i("ConsultorOAuth", "invalid_grant en registro nuevo; reintento con ${grant.approval.clientId}")
+                        grant = try {
+                            authorize(grant.approval.clientId, false)
+                        } catch (_: AuthorizationDenied) {
+                            return@withContext ConsultantChatGptConnection(false, denyMessage)
+                        } ?: return@withContext ConsultantChatGptConnection(false, "No se completó la autorización de ChatGPT.")
+                        exchange(grant)
+                    } else throw error
+                }
+                val approval = grant.approval
+                val redirect = grant.redirect
+                val nonce = grant.nonce
                 val jwks = json(ChatGptOAuthProtocol.JWKS)
                 val subject = ChatGptOAuthProtocol.verifiedSubject(tokenInfo.getString("id_token"), jwks, approval.clientId, nonce, now(), priorSubject)
                 val permitted = ChatGptOAuthProtocol.permitsPlanUse(tokenInfo.optString("scope"))
@@ -163,13 +207,19 @@ internal class AndroidChatGptPlan(context: Context) {
         } catch (error: CancellationException) {
             throw error
         } catch (error: HttpFailure) {
+            android.util.Log.w("ConsultorOAuth", "ChatGPT token HTTP " + error.status + " " + error.body, error)
             ConsultantChatGptConnection(false, when (error.status) {
                 401, 403 -> "OpenAI no autorizó esta conexión. Revisa tu cuenta y tu plan."
                 429 -> "ChatGPT alcanzó un límite. Inténtalo más tarde."
                 else -> "No se pudo verificar la autorización de ChatGPT."
             })
-        } catch (_: Exception) {
-            ConsultantChatGptConnection(false, "No se pudo completar la conexión. Reintenta en el navegador del sistema.")
+        } catch (error: Exception) {
+            android.util.Log.w("ConsultorOAuth", "ChatGPT connect: " + error.javaClass.simpleName + ": " + error.message, error)
+            val mensaje =
+                if (error is java.net.UnknownHostException)
+                    "No se pudo conectar con OpenAI (fallo de DNS o red). Revisa tu conexión y vuelve a intentarlo."
+                else "No se pudo completar la conexión. Reintenta en el navegador del sistema."
+            ConsultantChatGptConnection(false, mensaje)
         }
     }
 
@@ -221,16 +271,21 @@ internal class AndroidChatGptPlan(context: Context) {
         return choices.firstOrNull { it.endsWith("-sol") } ?: choices.firstOrNull()
     }
 
-    private class HttpFailure(val status: Int) : IOException()
+    private class HttpFailure(val status: Int, val body: String = "") :
+        IOException("HTTP $status: $body")
 
-    private fun connection(url: String, bearer: String?): HttpsURLConnection =
-        (URL(url).openConnection() as HttpsURLConnection).apply {
+    private fun connection(url: String, bearer: String?): HttpsURLConnection {
+        // El DNS del dispositivo puede fallar un instante al volver del navegador: se reintenta.
+        val host = URL(url).host
+        retryIo { InetAddress.getByName(host) }
+        return (URL(url).openConnection() as HttpsURLConnection).apply {
             instanceFollowRedirects = false
             connectTimeout = 10_000
             readTimeout = 30_000
             setRequestProperty("Cache-Control", "no-store")
             if (bearer != null) setRequestProperty("Authorization", "Bearer $bearer")
         }
+    }
 
     private fun write(client: HttpsURLConnection, type: String, text: String) {
         client.requestMethod = "POST"
@@ -248,7 +303,12 @@ internal class AndroidChatGptPlan(context: Context) {
         try {
             if (form != null) write(client, "application/x-www-form-urlencoded", form)
             val status = client.responseCode
-            if (status != 200) throw HttpFailure(status)
+            if (status != 200) {
+                val detail = runCatching {
+                    client.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(500) }
+                }.getOrNull().orEmpty()
+                throw HttpFailure(status, detail)
+            }
             return client.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                 val buffer = CharArray(4096)
                 val text = StringBuilder()

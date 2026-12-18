@@ -1,5 +1,6 @@
 package org.basadrito.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -10,8 +11,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import kotlinx.coroutines.CompletableDeferred
 import org.basadrito.app.designsystem.BasadritoTheme
@@ -26,6 +30,19 @@ class MainActivity : ComponentActivity() {
         if (event.isCtrlPressed && keyCode == android.view.KeyEvent.KEYCODE_K && searchShortcut.subscriptionCount.value > 0)
             return searchShortcut.tryEmit(Unit)
         return super.onKeyShortcut(keyCode, event)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        // El deep link (basadrito://consultor o el App Link https) solo trae la app al frente
+        // después de autorizar; no transporta datos que procesar.
+    }
+
+    override fun onResume() {
+        super.onResume()
+        MessageWatchScheduler.syncWork(this)
+        if (MessageWatchStore(this).instant) MessageWatchScheduler.startInstant(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,6 +67,7 @@ class MainActivity : ComponentActivity() {
                     requestNotificationPermission.value()
                 }
             }
+            val notificationPreferences = remember { AndroidNotificationPreferences(applicationContext) }
             val consultantVoice = remember { AndroidConsultantVoice(this) }
             val consultantHistory = remember { AndroidConsultantHistory(applicationContext) }
             val consultantModes = remember { AndroidConsultantModes(applicationContext) }
@@ -61,6 +79,7 @@ class MainActivity : ComponentActivity() {
                 org.basadrito.app.feature.tools.LocalConsultantVoice provides consultantVoice,
                 org.basadrito.app.feature.tools.LocalConsultantHistory provides consultantHistory,
                 org.basadrito.app.feature.tools.LocalConsultantModePlatform provides consultantModes,
+                org.basadrito.app.feature.settings.LocalNotificationPreferences provides notificationPreferences
             ) {
                 AndroidUpdates(dependencies.container.appearance) {
                     App(

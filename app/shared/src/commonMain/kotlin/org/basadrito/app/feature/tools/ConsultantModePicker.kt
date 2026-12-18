@@ -64,21 +64,29 @@ internal fun ConsultantModePicker(modes: ConsultantModes, onDismiss: () -> Unit,
                                 }
                             },
                         ) { Text(if (modes.routerConnected) "Usar OpenRouter" else "Continuar con OpenRouter") }
-                        Text("Modelos gratuitos con límite de uso. La clave de tu cuenta se guarda cifrada en este dispositivo.")
-                        OutlinedTextField(
-                            value = model,
-                            onValueChange = { model = it.trim(); paid = false },
-                            label = { Text("Modelo de OpenRouter") },
-                            singleLine = true,
-                            enabled = !connecting,
-                            isError = !validRouterModel(model, true),
-                            modifier = Modifier.fillMaxWidth(),
+                        Text(
+                            if (modes.routerConnected)
+                                "Elige el modelo de OpenRouter para tus consultas."
+                            else
+                                "Modelos gratuitos con límite de uso. Se abrirá el navegador para autorizar; la clave se guarda cifrada en este dispositivo."
                         )
-                        if (model != FREE_ROUTER) {
-                            TextButton(enabled = !connecting, onClick = { model = FREE_ROUTER; paid = false }) { Text("Volver a selección gratuita") }
-                            if (!model.endsWith(":free")) Row {
-                                Checkbox(checked = paid, enabled = !connecting, onCheckedChange = { paid = it })
-                                Text("Permitir que este modelo use mis créditos en esta sesión")
+                        // El modelo solo se muestra cuando OpenRouter ya está conectado.
+                        if (modes.routerConnected) {
+                            OutlinedTextField(
+                                value = model,
+                                onValueChange = { model = it.trim(); paid = false },
+                                label = { Text("Modelo de OpenRouter") },
+                                singleLine = true,
+                                enabled = !connecting,
+                                isError = !validRouterModel(model, true),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            if (model != FREE_ROUTER) {
+                                TextButton(enabled = !connecting, onClick = { model = FREE_ROUTER; paid = false }) { Text("Volver a selección gratuita") }
+                                if (!model.endsWith(":free")) Row {
+                                    Checkbox(checked = paid, enabled = !connecting, onCheckedChange = { paid = it })
+                                    Text("Permitir que este modelo use mis créditos en esta sesión")
+                                }
                             }
                         }
                         TextButton(onClick = { uri.openUri("https://openrouter.ai/models") }) { Text("Consultar modelos y precios") }
@@ -111,13 +119,29 @@ internal fun ConsultantModePicker(modes: ConsultantModes, onDismiss: () -> Unit,
                         },
                         enabled = modes.supportsChatGpt && !connecting,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (connecting) "Esperando autorización…" else "Continuar con ChatGPT") }
+                    ) {
+                        Text(
+                            when {
+                                connecting -> "Esperando autorización…"
+                                modes.chatGptConnected -> "Usar ChatGPT"
+                                else -> "Continuar con ChatGPT"
+                            }
+                        )
+                    }
                     Text(
-                        if (modes.supportsChatGpt) "Autoriza en el navegador y vuelve a Basadrito. ChatGPT comprobará tu acceso. La sesión se guarda cifrada hasta desvincularla. No se importan tus chats."
-                        else "La conexión con ChatGPT todavía no está disponible en esta plataforma."
+                        when {
+                            connecting ->
+                                "Si es tu primer registro, OpenAI puede pedirte autorizar una segunda vez en el navegador; vuelve a Basadrito al terminar."
+                            !modes.supportsChatGpt ->
+                                "La conexión con ChatGPT todavía no está disponible en esta plataforma."
+                            modes.chatGptConnected ->
+                                "ChatGPT está conectado. La sesión se guarda cifrada hasta que la desvincules. No se importan tus chats."
+                            else ->
+                                "Autoriza en el navegador y vuelve a Basadrito. ChatGPT comprobará tu acceso. La sesión se guarda cifrada hasta desvincularla. No se importan tus chats."
+                        }
                     )
                     connectionMessage?.let { Text(it) }
-                    if (modes.supportsChatGpt) {
+                    if (modes.supportsChatGpt && modes.chatGptConnected) {
                         TextButton(onClick = { uri.openUri("https://chatgpt.com/settings/usage") }) { Text("Administrar uso de ChatGPT") }
                         TextButton(enabled = !connecting, onClick = {
                             scope.launch {

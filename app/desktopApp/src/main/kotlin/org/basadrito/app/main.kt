@@ -48,6 +48,8 @@ fun main() = application {
     val stayInTray by desktopPreferences.stayInTray.collectAsState()
     val piperVoice = remember { DesktopPiperVoice() }
     val whisperStt = remember { DesktopWhisperStt() }
+    val consultantModes = remember { DesktopConsultantModes() }
+    val notificationPreferences = remember { WindowsNotificationPreferences() }
     var windowVisible by remember { mutableStateOf(true) }
     var activationRequest by remember { mutableStateOf(0) }
     val showWindow: () -> Unit = {
@@ -290,6 +292,8 @@ fun main() = application {
             org.basadrito.app.designsystem.LocalWindowControls provides windowControls,
             org.basadrito.app.feature.tools.LocalConsultantVoice provides piperVoice,
             org.basadrito.app.feature.tools.LocalConsultantStt provides whisperStt,
+            org.basadrito.app.feature.tools.LocalConsultantModePlatform provides consultantModes,
+            org.basadrito.app.feature.settings.LocalNotificationPreferences provides notificationPreferences,
         ) {
             App(
                 dependencies.container,

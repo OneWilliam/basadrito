@@ -2,8 +2,18 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="course-downloads/" />
+        <exclude domain="sharedpref" path="consultant_mode.xml" />
+        <exclude domain="sharedpref" path="message-watch.xml" />
+        <exclude domain="sharedpref" path="academic-reminders.xml" />
+        <exclude domain="sharedpref" path="notification-settings.xml" />
+        <exclude domain="file" path="consultant-history" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="course-downloads/" />
+        <exclude domain="sharedpref" path="consultant_mode.xml" />
+        <exclude domain="sharedpref" path="message-watch.xml" />
+        <exclude domain="sharedpref" path="academic-reminders.xml" />
+        <exclude domain="sharedpref" path="notification-settings.xml" />
+        <exclude domain="file" path="consultant-history" />
     </device-transfer>
 </data-extraction-rules>

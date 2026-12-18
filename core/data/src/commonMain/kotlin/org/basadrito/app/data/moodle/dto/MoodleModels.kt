@@ -284,6 +284,16 @@ data class ModuleContent(
 
 @Serializable internal data class MoodleThreads(val conversations: List<MoodleThread> = emptyList())
 
+/** Respuesta de core_message_get_unread_conversation_counts (Moodle 3.11+). */
+@Serializable
+internal data class MoodleUnreadCounts(
+    val favourites: Int = 0,
+    val types: Map<String, Int> = emptyMap(),
+) {
+    val total: Int
+        get() = types.values.sum()
+}
+
 @Serializable
 internal data class MoodleThread(
     val members: List<MoodleMember> = emptyList(),

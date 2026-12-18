@@ -41,7 +41,7 @@ class BasadritoApplication : Application() {
     private val storageDiagnostics = diagnostics
     private val academicDiagnostics = diagnostics
     private val database by lazy { openAcademicDatabase(this) }
-    private val session by lazy {
+    internal val session by lazy {
         AcademicSession(
             AndroidSessionStore(this),
             diagnostics = storageDiagnostics,
@@ -81,6 +81,8 @@ class BasadritoApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         DebugInspector.initialize(this)
+        // Comprobación de mensajes sin leer cada 15 min (WorkManager); solo consulta si hay red y batería.
+        MessageWatchScheduler.syncWork(this)
     }
 
     val container by lazy {

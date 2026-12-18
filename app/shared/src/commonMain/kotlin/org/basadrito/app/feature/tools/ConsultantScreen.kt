@@ -258,7 +258,13 @@ internal fun ConsultantScreen(
                             put("Últimos resultados locales", it.previousResults.take(3).joinToString("\n").take(1100))
                         }
                     }
-                    modes.confirm(question, options)
+                    if (modes.consentAccepted) {
+                        // Sin diálogos repetidos: el contexto se elige solo según la pregunta.
+                        val authorized = modes.prepare(question, options)
+                        if (authorized != null) queue(question, authorized) else modePickerOpen = true
+                    } else {
+                        modes.confirm(question, options)
+                    }
                 } else modePickerOpen = true
             }
             else -> queue(question)
@@ -306,6 +312,21 @@ internal fun ConsultantScreen(
         }
     }
 
+    if (!modes.consentAccepted) {
+        AlertDialog(
+            onDismissRequest = { modes.acceptConsent() },
+            title = { Text("Privacidad del Consultor") },
+            text = {
+                Text(
+                    "El modo Básico responde en tu dispositivo. Si eliges OpenRouter, Gemini o ChatGPT, " +
+                        "tu pregunta y solo los datos académicos relacionados con ella se envían a ese proveedor. " +
+                        "No se envían tus credenciales ni tu Intranet.\n\n" +
+                        "Este aviso se muestra una sola vez en esta cuenta."
+                )
+            },
+            confirmButton = { TextButton(onClick = { modes.acceptConsent() }) { Text("Entendido") } },
+        )
+    }
     if (modes.mode == null || modePickerOpen) {
         ConsultantModePicker(
             modes = modes,
@@ -1024,18 +1045,28 @@ private fun MessageBubble(
             mood = if (hablandoId == message.id) MascotMood.Happy else MascotMood.Idle,
         )
         Column(
-            Modifier.weight(1f, fill = false).widthIn(max = 560.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(palette.card)
-                .border(BorderStroke(1.dp, palette.cardBorder), RoundedCornerShape(16.dp))
-                .padding(13.dp),
+            Modifier.weight(1f, fill = false).widthIn(max = 560.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            if (message.text.isEmpty()) {
-                ThinkingDots()
-            } else {
-                SelectionContainer {
-                    Text(message.text, color = palette.strong, fontSize = 15.sp, lineHeight = 22.sp)
+            // Burbuja solo con el texto; las tarjetas académicas van como widgets aparte.
+            Column(
+                Modifier.clip(RoundedCornerShape(16.dp))
+                    .background(palette.card)
+                    .border(BorderStroke(1.dp, palette.cardBorder), RoundedCornerShape(16.dp))
+                    .padding(13.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                if (message.text.isEmpty()) {
+                    ThinkingDots()
+                } else {
+                    SelectionContainer {
+                        Text(
+                            consultantMarkdown(message.text, palette.strong, palette.panel),
+                            color = palette.strong,
+                            fontSize = 15.sp,
+                            lineHeight = 22.sp,
+                        )
+                    }
                 }
             }
             if (message.cards.isNotEmpty()) {

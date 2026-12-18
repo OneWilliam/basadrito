@@ -31,6 +31,11 @@ static std::string readText(const fs::path& file) {
     return {std::istreambuf_iterator<char>(input), {}};
 }
 
+static std::string trimmed(std::string value) {
+    while (!value.empty() && (value.back() == '\r' || value.back() == '\n' || value.back() == ' ')) value.pop_back();
+    return value;
+}
+
 static std::wstring quote(const std::wstring_view value) {
     std::wstring result(1, L'"');
     size_t backslashes = 0;
@@ -153,7 +158,9 @@ static void serveUpdates(Velopack::UpdateManager& manager, const fs::path& direc
             "Publish update status");
     }
     if (const auto pending = manager.UpdatePendingRestart()) {
-        manager.WaitExitThenApplyUpdates(*pending, true, readText(directory / L"restart") == pending->Version);
+        const auto requested = trimmed(readText(directory / L"restart"));
+        const bool restart = !requested.empty() && requested == trimmed(pending->Version);
+        manager.WaitExitThenApplyUpdates(*pending, true, restart);
     }
 }
 
@@ -200,7 +207,12 @@ static int run() {
     const Handle instance(CreateMutexW(nullptr, FALSE, (id + L".Instance").c_str()), CloseHandle);
     checkWin32(static_cast<bool>(instance), "Open instance mutex");
     switch (WaitForSingleObject(instance.get(), 0)) {
-        case WAIT_TIMEOUT: return SetEvent(activation.get()) ? 0 : 1;
+        case WAIT_TIMEOUT: {
+            // Una actualización relanza el lanzador mientras el proceso anterior termina de salir.
+            // Se espera unos segundos a que libere la instancia antes de avisarle y salir.
+            if (WaitForSingleObject(instance.get(), 4000) == WAIT_OBJECT_0) break;
+            return SetEvent(activation.get()) ? 0 : 1;
+        }
         case WAIT_OBJECT_0:
         case WAIT_ABANDONED: break;
         default: checkWin32(false, "Check existing instance");

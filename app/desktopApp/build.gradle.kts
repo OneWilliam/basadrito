@@ -23,6 +23,8 @@ dependencies {
     implementation("org.jetbrains.runtime:jbr-api:1.9.0")
     implementation(libs.kotlinx.coroutinesSwing)
     implementation(libs.kotlinx.serialization.json)
+    implementation("org.json:json:20240303")
+    implementation(libs.okhttp)
     implementation(libs.log4k)
 
     implementation(libs.compose.uiToolingPreview)

@@ -213,6 +213,14 @@ class MoodleClient(
             .build()
     }
 
+    /** Conteo de conversaciones con mensajes sin leer; respuesta mínima (~44 bytes). */
+    internal suspend fun unreadConversationCounts(session: MoodleSession): MoodleUnreadCounts =
+        request(
+            session.token,
+            "core_message_get_unread_conversation_counts",
+            Parameters.build { append("userid", session.userId.toString()) },
+        )
+
     internal suspend fun conversations(session: MoodleSession, offset: Int): MoodleThreads =
         request(
             session.token,

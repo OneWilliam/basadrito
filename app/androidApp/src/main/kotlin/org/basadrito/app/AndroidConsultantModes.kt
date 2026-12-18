@@ -7,6 +7,7 @@ import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.basadrito.app.feature.tools.ConsultantModePlatform
+import org.basadrito.app.feature.tools.ConsultantToolSpec
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -17,6 +18,10 @@ internal class AndroidConsultantModes(context: Context) : ConsultantModePlatform
     override suspend fun connectRouter(scope: String) = router.connect(scope)
     override suspend fun disconnectRouter(scope: String) = router.disconnect(scope)
     override suspend fun askRouter(scope: String, question: String, model: String) = router.ask(scope, question, model)
+    override suspend fun askRouterTools(
+        scope: String, question: String, model: String,
+        tools: List<ConsultantToolSpec>, resolve: suspend (String) -> String?,
+    ) = router.askWithTools(scope, question, model, tools, resolve)
     private val chatGpt = AndroidChatGptPlan(context)
     override suspend fun restoreChatGpt(scope: String) = chatGpt.restore(scope)
     override val supportsChatGpt = true
@@ -26,7 +31,26 @@ internal class AndroidConsultantModes(context: Context) : ConsultantModePlatform
     override fun endChatGptSession(scope: String) = chatGpt.endSession(scope)
     override suspend fun askChatGpt(scope: String, question: String) = chatGpt.ask(scope, question)
 
-    private val prefs = context.getSharedPreferences("consultant_mode", Context.MODE_PRIVATE)
+    private val prefs =
+        runCatching {
+            val masterKey =
+                androidx.security.crypto.MasterKey.Builder(context.applicationContext)
+                    .setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM)
+                    .build()
+            androidx.security.crypto.EncryptedSharedPreferences.create(
+                context.applicationContext,
+                "consultant_mode",
+                masterKey,
+                androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+            )
+        }.getOrElse { context.getSharedPreferences("consultant_mode", Context.MODE_PRIVATE) }
+
+    override fun consentAccepted(scope: String): Boolean =
+        prefs.getBoolean("consent-" + consultantAccountKey(scope), false)
+    override fun acceptConsent(scope: String) {
+        prefs.edit().putBoolean("consent-" + consultantAccountKey(scope), true).apply()
+    }
 
     override fun readMode(scope: String): String? = prefs.getString(consultantAccountKey(scope), null)
     override fun writeMode(scope: String, mode: String) {

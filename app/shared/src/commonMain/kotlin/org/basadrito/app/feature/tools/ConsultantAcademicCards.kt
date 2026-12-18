@@ -1,6 +1,8 @@
 package org.basadrito.app.feature.tools
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +41,7 @@ internal fun ConsultantAcademicCards(
     for (card in cards) {
         var linkFailed by remember(card.documentUrl) { mutableStateOf(false) }
         Column(
-            Modifier.fillMaxWidth().background(palette.panel, RoundedCornerShape(12.dp)).padding(10.dp),
+            Modifier.fillMaxWidth().background(palette.panel, RoundedCornerShape(12.dp)).border(BorderStroke(1.dp, palette.panelBorder), RoundedCornerShape(12.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(card.title, color = palette.strong, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)

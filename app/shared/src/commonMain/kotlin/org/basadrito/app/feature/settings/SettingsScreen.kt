@@ -848,10 +848,23 @@ private fun IconChoice(preferences: DesktopPreferences) {
 @Composable
 private fun NotificationsCard() {
     val palette = LocalGlassPalette.current
-    var pushAlerts by rememberSaveable { mutableStateOf(true) }
-    val silentHours by rememberSaveable { mutableStateOf("22:00 – 07:00") }
-    var attendanceReminder by rememberSaveable { mutableStateOf(true) }
-    var schedulePending by rememberSaveable { mutableStateOf(false) }
+    val prefs = LocalNotificationPreferences.current
+    val settings = prefs.settings.collectAsState().value
+    @Composable
+    fun chip(label: String, onClick: () -> Unit) {
+        val shape = RoundedCornerShape(50)
+        Row(
+            Modifier.height(34.dp).clip(shape).background(palette.card)
+                .border(BorderStroke(1.dp, palette.cardBorder), shape)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(label, color = palette.muted, fontSize = 12.sp, lineHeight = 16.sp)
+            DeskIcon(DeskIconKind.CHEVRON_RIGHT, Modifier.size(12.dp), palette.faint)
+        }
+    }
     DesktopCard(
         Modifier.fillMaxWidth(),
         radius = 24.dp,
@@ -859,44 +872,72 @@ private fun NotificationsCard() {
         color = palette.panel,
         borderColor = palette.panelBorder,
     ) {
-        SettingsCardHeader("Notificaciones", "Alertas push programables") { tint ->
+        SettingsCardHeader("Notificaciones", "Elige qué avisos recibir y cuándo") { tint ->
             DeskIcon(DeskIconKind.BELL, Modifier.size(19.dp), tint)
         }
         Spacer(Modifier.height(14.dp))
         DesktopDivider()
-        SettingsRowLayout("Alertas push", "Tareas, asistencia y calendario") {
-            SettingsSwitch(pushAlerts, onCheckedChange = { pushAlerts = it })
+        SettingsRowLayout("Mensajes nuevos", "Avisa cuando tengas mensajes sin leer en el aula") {
+            SettingsSwitch(settings.messages, onCheckedChange = { v -> prefs.update { it.copy(messages = v) } })
         }
-        DesktopDivider()
-        SettingsRowLayout("Horario silencioso", "Cuándo no recibir alertas") {
-            val shape = RoundedCornerShape(50)
-            Row(
-                Modifier.height(34.dp)
-                    .clip(shape)
-                    .background(palette.card)
-                    .border(BorderStroke(1.dp, palette.cardBorder), shape)
-                    .clickable(role = Role.Button, onClick = { schedulePending = true })
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                ClockIcon(Modifier.size(15.dp), palette.muted)
-                Text(silentHours, color = palette.muted, fontSize = 12.sp, lineHeight = 16.sp)
-                DeskIcon(DeskIconKind.CHEVRON_RIGHT, Modifier.size(12.dp), palette.faint)
+        if (settings.messages) {
+            DesktopDivider()
+            SettingsRowLayout("Frecuencia de mensajes", "Con la app cerrada; Android puede retrasarla") {
+                chip("${settings.messagesIntervalMinutes} min") {
+                    val list = messageIntervalChoices
+                    val index = list.indexOf(settings.messagesIntervalMinutes).takeIf { it >= 0 } ?: 0
+                    prefs.update { it.copy(messagesIntervalMinutes = list[(index + 1) % list.size]) }
+                }
+            }
+            DesktopDivider()
+            SettingsRowLayout("Modo instantáneo", "Servicio en primer plano: consulta cada 30 s con notificación fija") {
+                SettingsSwitch(settings.instantMessages, onCheckedChange = { v -> prefs.update { it.copy(instantMessages = v) } })
             }
         }
-        SettingsNote(SilentHoursPending, muted = !schedulePending)
         DesktopDivider()
-        SettingsRowLayout(
-            "Recordatorio de asistencia",
-            "Pregunta «¿Asististe hoy?» al terminar tu clase",
-        ) {
-            SettingsSwitch(attendanceReminder, onCheckedChange = { attendanceReminder = it })
+        SettingsRowLayout("Tareas nuevas", "Cuando un docente publica una tarea") {
+            SettingsSwitch(settings.newTasks, onCheckedChange = { v -> prefs.update { it.copy(newTasks = v) } })
+        }
+        DesktopDivider()
+        SettingsRowLayout("Tareas por vencer", "Aviso antes de la fecha de entrega") {
+            SettingsSwitch(settings.dueTasks, onCheckedChange = { v -> prefs.update { it.copy(dueTasks = v) } })
+        }
+        DesktopDivider()
+        SettingsRowLayout("Avisarme antes", "Antelación para tareas y exámenes") {
+            chip(dueLeadLabel(settings.dueLeadMinutes)) {
+                val list = dueLeadChoices
+                val index = list.indexOf(settings.dueLeadMinutes).takeIf { it >= 0 } ?: 0
+                prefs.update { it.copy(dueLeadMinutes = list[(index + 1) % list.size]) }
+            }
+        }
+        DesktopDivider()
+        SettingsRowLayout("Exámenes", "Semanas de exámenes del calendario académico") {
+            SettingsSwitch(settings.exams, onCheckedChange = { v -> prefs.update { it.copy(exams = v) } })
+        }
+        DesktopDivider()
+        SettingsRowLayout("Avisos de curso", "Cambios y fechas de tus cursos") {
+            SettingsSwitch(settings.courseNotices, onCheckedChange = { v -> prefs.update { it.copy(courseNotices = v) } })
+        }
+        DesktopDivider()
+        SettingsRowLayout("Otros", "Recordatorios de asistencia y clases") {
+            SettingsSwitch(settings.others, onCheckedChange = { v -> prefs.update { it.copy(others = v) } })
+        }
+        DesktopDivider()
+        SettingsRowLayout("Horario silencioso", "No interrumpir en este rango de horas") {
+            SettingsSwitch(settings.quietEnabled, onCheckedChange = { v -> prefs.update { it.copy(quietEnabled = v) } })
+        }
+        if (settings.quietEnabled) {
+            SettingsRowLayout("Desde / hasta", "Toca para cambiar la hora") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    chip(settings.quietStart.toString().padStart(2, '0') + ":00") { prefs.update { it.copy(quietStart = (it.quietStart + 1) % 24) } }
+                    chip(settings.quietEnd.toString().padStart(2, '0') + ":00") { prefs.update { it.copy(quietEnd = (it.quietEnd + 1) % 24) } }
+                }
+            }
         }
         Spacer(Modifier.height(10.dp))
         SettingsNote(
-            "Las alertas solo se envían mientras la sesión está activa en este dispositivo. " +
-                "Estas preferencias aún no se guardan entre sesiones.",
+            "Moodle no envía push en la UNJBG: los avisos salen de revisar la app o de consultas periódicas. " +
+                "El modo instantáneo gasta más batería. Las preferencias se guardan en este dispositivo.",
             muted = true,
         )
     }

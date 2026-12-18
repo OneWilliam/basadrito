@@ -48,3 +48,14 @@ La landing prioriza la ficha de App Store configurada con `VITE_IOS_APP_STORE_UR
 El Worker sirve las fuentes `/ios/stable.json` y `/ios/beta.json` desde las publicaciones de GitHub. Los usuarios de SideStore o AltStore Classic pueden añadir la URL completa de una de ellas. Elige un solo canal porque el IPA tiene el mismo identificador en ambos. Cambiar de canal puede requerir esperar una versión más reciente. Renovar una firma no descarga una nueva versión.
 
 El IPA requiere firma personal. También puedes instalarlo con Sideloadly desde un ordenador. Conserva la cuenta y el identificador al actualizar. Para probar desde el código en una Mac, abre `app/iosApp/iosApp.xcodeproj`, elige tu equipo de desarrollo en Xcode y un identificador disponible para tu equipo. Usa el mismo equipo e identificador en las pruebas posteriores. El proyecto requiere JDK 25 y un iPhone con iOS 18.2 o posterior.
+
+
+## App Links del Consultor
+
+`public/.well-known/assetlinks.json` declara `org.basadrito.app` y `org.basadrito.app.beta`. Las huellas incluidas son las del keystore de depuración; para la app publicada, agrega la huella SHA-256 del keystore de release:
+
+```sh
+keytool -list -v -keystore basadrito-release.p12 -alias <alias> | grep SHA256
+```
+
+Cada huella va en el arreglo `sha256_cert_fingerprints` de su paquete dentro del mismo archivo.

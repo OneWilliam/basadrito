@@ -44,10 +44,18 @@ private fun <T> callbackRequest(client: Socket, port: Int, parse: (String) -> T?
     }
     val result = if (ended && host == "127.0.0.1:$port") parse(line[1]) else null
     val status = if (result == null) "400 Bad Request" else "200 OK"
-    val text = if (result == null) "Solicitud no válida." else "Puedes cerrar esta pestaña y volver a Basadrito para ver el resultado."
+    // La página vuelve a abrir Basadrito automáticamente con un deep link del canal actual.
+    val scheme = BuildConfig.APPLICATION_ID
+    val text =
+        if (result == null) "<!doctype html><html><body><p>Solicitud no válida.</p></body></html>"
+        else "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'>" +
+            "<title>Basadrito</title></head><body style='font-family:sans-serif;padding:24px'>" +
+            "<p>Autorización recibida. Volviendo a Basadrito…</p>" +
+            "<p><a href='$scheme://consultor'>Abrir Basadrito</a></p>" +
+            "<script>window.location.href='$scheme://consultor';</script></body></html>"
     val body = text.toByteArray(Charsets.UTF_8)
     client.getOutputStream().use { out ->
-        out.write(("HTTP/1.1 $status\r\nContent-Type: text/plain; charset=utf-8\r\n" +
+        out.write(("HTTP/1.1 $status\r\nContent-Type: text/html; charset=utf-8\r\n" +
             "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\n" +
             "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
         out.write(body)

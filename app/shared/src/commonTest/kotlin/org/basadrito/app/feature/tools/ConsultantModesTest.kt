@@ -100,6 +100,13 @@ class ConsultantModesTest {
                 platform.sent += question
                 return model
             }
+            override suspend fun askRouterTools(
+                scope: String, question: String, model: String,
+                tools: List<ConsultantToolSpec>, resolve: suspend (String) -> String?,
+            ): String {
+                platform.sent += question
+                return model
+            }
         }
         val modes = ConsultantModes(router, "a")
         assertFalse(modes.chooseRouter("provider/paid", false).ready)
