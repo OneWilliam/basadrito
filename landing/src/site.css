@@ -92,8 +92,9 @@ h1 em { display: block; color: var(--accent); font: italic 400 1.04em/.92 Georgi
   transition: transform 160ms ease, background 160ms ease;
 }
 .platform.android { background: #ffcfca; }
-.platform:hover { transform: translateY(-2px); background: #fff9f7; }
-.platform:active { transform: translateY(1px); }
+.platform-unavailable { grid-template-columns: auto 1fr; background: #ead8d6; }
+.platform:is(a):hover { transform: translateY(-2px); background: #fff9f7; }
+.platform:is(a):active { transform: translateY(1px); }
 .platform strong, .platform small { display: block; }
 .platform strong { font-size: 1rem; }
 .platform small { margin-top: 2px; color: #5b363d; font-size: .74rem; }
