@@ -85,11 +85,14 @@
           <a class="button platform {platform.icon}" href={url || releasesUrl} aria-label={url ? downloadLabel(platform.name) : 'Ver publicaciones de ' + platform.name}>
             <span class="platform-icon" aria-hidden="true">
               {#if platform.icon === 'android'}
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                  <path d="M5 11a7 7 0 0 1 14 0v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" />
-                  <path d="m8 4.4 1.5 2.4M16 4.4l-1.5 2.4" />
-                  <circle cx="9.2" cy="13.6" r="1" fill="currentColor" stroke="none" />
-                  <circle cx="14.8" cy="13.6" r="1" fill="currentColor" stroke="none" />
+                <svg viewBox="0 0 24 24" fill="#678e16" focusable="false">
+                  <path d="M7.7 5.6 6 2.6m10.3 3L18 2.6" fill="none" stroke="#678e16" stroke-linecap="round" stroke-width="1.25" />
+                  <path fill-rule="evenodd" d="M6 9a6 6 0 0 1 12 0H6Zm3.1-2.1a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6Zm5.8 0a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6Z" />
+                  <path d="M6 10h12v7a2.2 2.2 0 0 1-2.2 2.2H8.2A2.2 2.2 0 0 1 6 17v-7Z" />
+                  <rect x="2.3" y="9.8" width="2.8" height="8" rx="1.4" />
+                  <rect x="18.9" y="9.8" width="2.8" height="8" rx="1.4" />
+                  <rect x="8.5" y="17.1" width="2.8" height="5.8" rx="1.4" />
+                  <rect x="12.7" y="17.1" width="2.8" height="5.8" rx="1.4" />
                 </svg>
               {:else}
                 <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
@@ -234,3 +237,8 @@
     </svg>
   </a>
 </footer>
+
+<p class="wrap brand-credit" lang="en">
+  The Android robot is reproduced or modified from work created and shared by Google and used according
+  to terms described in the <a href="https://creativecommons.org/licenses/by/3.0/">Creative Commons 3.0 Attribution License</a>.
+</p>
