@@ -118,6 +118,9 @@ private fun CompactShell(
     // En escritorio compacto los botones nativos de la ventana se dibujan sobre el
     // contenido: se reserva su franja superior. caption = 0 en Android, así que no afecta.
     val caption = LocalWindowCaptionHeight.current
+    val imeVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+    // Reserve the floating bar (64 dp) plus its two 12 dp margins only in Consultant.
+    val consultantBottomSpace = if (selected == AppDestination.Consultant && !imeVisible) 88.dp else 0.dp
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier.fillMaxSize()
@@ -128,14 +131,14 @@ private fun CompactShell(
                             WindowInsetsSides.Bottom
                     )
                 )
-                .padding(top = caption)
+                .padding(top = caption, bottom = consultantBottomSpace)
         ) {
             content()
         }
         // El panel se dibuja sobre la página actual (que sigue montada y atenuada) y bajo la
         // barra: así el contenido de debajo no cambia de destino al abrirlo.
         if (toolsOpen && toolsSheet != null) toolsSheet()
-        if (WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0)
+        if (!imeVisible)
             MainBottomBar(
                 selected,
                 onSelect = { section ->

@@ -51,12 +51,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val consultantVoice = remember { AndroidConsultantVoice(this) }
+            val consultantHistory = remember { AndroidConsultantHistory(applicationContext) }
+            val consultantModes = remember { AndroidConsultantModes(applicationContext) }
             androidx.compose.runtime.DisposableEffect(consultantVoice) {
                 onDispose { consultantVoice.liberar() }
             }
             androidx.compose.runtime.CompositionLocalProvider(
                 org.basadrito.app.navigation.LocalSearchShortcut provides searchShortcut,
-                org.basadrito.app.feature.tools.LocalConsultantVoice provides consultantVoice
+                org.basadrito.app.feature.tools.LocalConsultantVoice provides consultantVoice,
+                org.basadrito.app.feature.tools.LocalConsultantHistory provides consultantHistory,
+                org.basadrito.app.feature.tools.LocalConsultantModePlatform provides consultantModes,
             ) {
                 AndroidUpdates(dependencies.container.appearance) {
                     App(

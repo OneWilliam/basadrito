@@ -205,6 +205,35 @@ class AcademicNavigationTest {
     }
 
     @Test
+    fun welcomeTourFromSettingsReceivesTouchesAndReturnsToSettings() {
+        render()
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+        val open = compose.onNodeWithText("Ver recorrido de bienvenida")
+        open.performScrollTo().performClick()
+        compose.onNode(isDialog()).assertExists()
+
+        // Real taps (not just semantic clicks) detect overlap with the app navigation.
+        compose.onNodeWithText("Comenzar").assertIsDisplayed().performTouchInput { click() }
+        compose.onNodeWithContentDescription("Paso 2 de 4").assertExists()
+        compose.onNodeWithText("Atrás").assertIsDisplayed().performTouchInput { click() }
+        compose.onNodeWithContentDescription("Paso 1 de 4").assertExists()
+        compose.onNodeWithText("Comenzar").performTouchInput { click() }
+        repeat(2) {
+            compose.onNodeWithText("Siguiente").assertIsDisplayed().performTouchInput { click() }
+        }
+        compose.onNodeWithContentDescription("Paso 4 de 4").assertExists()
+        compose.onNodeWithText("Atrás").assertIsDisplayed()
+        compose.onNodeWithText("Terminar").assertIsDisplayed().performTouchInput { click() }
+        compose.onNode(isDialog()).assertDoesNotExist()
+        open.assertExists()
+
+        open.performScrollTo().performClick()
+        pressBack()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Ajustes").assertIsSelected()
+    }
+
+    @Test
     fun changingAppearanceKeepsDestinationAndCourseState() {
         render()
         compose.onNodeWithContentDescription("Cursos").performClick()

@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "packageManager": "bun@1.4.5",
-  "engines": { "node": ">=22.12.0" },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -16,5 +18,9 @@
     "svelte": "5.60.2",
     "vite": "8.4.2",
     "wrangler": "4.173.1"
+  },
+  "dependencies": {
+    "dompurify": "3.5.1",
+    "marked": "18.4.2"
   }
 }

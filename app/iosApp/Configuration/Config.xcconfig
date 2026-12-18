@@ -1,4 +1,5 @@
 TEAM_ID=
+FRAMEWORK_SEARCH_PATHS = $(inherited) "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
 
 PRODUCT_NAME=Basadrito
 PRODUCT_BUNDLE_IDENTIFIER=org.basadrito.app.Basadrito$(TEAM_ID)

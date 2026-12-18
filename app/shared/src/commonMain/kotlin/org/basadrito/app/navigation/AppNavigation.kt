@@ -46,6 +46,7 @@ import org.basadrito.app.feature.dashboard.homeNotices
 import org.basadrito.app.feature.dashboard.isExamNotice
 import org.basadrito.app.feature.settings.SettingsScreen
 import org.basadrito.app.feature.tools.CampusMapScreen
+import org.basadrito.app.feature.tools.rememberConsultantFileOpener
 import org.basadrito.app.feature.tools.ConsultantScreen
 import org.basadrito.app.feature.tools.ToolsScreen
 import org.basadrito.app.notifications.ReminderDelivery
@@ -430,6 +431,16 @@ private fun AcademicNavigation(
                                 grades,
                                 now,
                                 navigator::back,
+                                accountId = access.accountId.value,
+                                loadCourseContents = notificationModel::courseContents,
+                                onNavigate = navigator::open,
+                                onOpenFile = rememberConsultantFileOpener(
+                                    account = access.accountId.value,
+                                    model = notificationModel,
+                                    save = saveCourseFile,
+                                    open = openCourseFile,
+                                    discard = discardCourseFile,
+                                ),
                             )
                         }
                         entry<AppDestination.Settings> {
