@@ -36,11 +36,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import org.basadrito.app.designsystem.*
 import org.basadrito.app.domain.auth.AccessMode
 import org.basadrito.app.domain.auth.AccountIdentity
 import org.basadrito.app.domain.auth.PortalAccess
+import org.basadrito.app.feature.onboarding.OnboardingScreen
+import org.basadrito.app.feature.onboarding.OnboardingViewModel
 
 /** Secciones del menú de ajustes; las no disponibles solo anuncian su estado. */
 private enum class SettingsSection(val label: String, val available: Boolean) {
@@ -76,12 +80,30 @@ fun SettingsScreen(
 ) {
     var tour by rememberSaveable(access.accountId.value) { mutableIntStateOf(-1) }
     if (tour >= 0) {
-        org.basadrito.app.feature.onboarding.OnboardingScreen(
-            tour,
-            { tour = if (tour == 3) -1 else tour + 1 },
-            { tour-- },
-            onClose = { tour = -1 },
-        )
+        val closeTour = { tour = -1 }
+        val nextTour = {
+            if (tour == OnboardingViewModel.COMPLETE - 1) closeTour() else tour += 1
+        }
+        val previousTour = { if (tour > 0) tour -= 1 }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            if (maxWidth < 840.dp) {
+                // The compact shell draws its floating navigation over route content. The tour
+                // must have its own modal layer so all controls are visible and receive taps.
+                Dialog(
+                    onDismissRequest = closeTour,
+                    properties = DialogProperties(
+                        dismissOnClickOutside = false,
+                        usePlatformDefaultWidth = false,
+                    ),
+                ) {
+                    Box(Modifier.fillMaxSize().background(LocalGlassPalette.current.base)) {
+                        OnboardingScreen(tour, nextTour, previousTour, onClose = closeTour)
+                    }
+                }
+            } else {
+                OnboardingScreen(tour, nextTour, previousTour, onClose = closeTour)
+            }
+        }
         return
     }
     val colors = MaterialTheme.colorScheme
