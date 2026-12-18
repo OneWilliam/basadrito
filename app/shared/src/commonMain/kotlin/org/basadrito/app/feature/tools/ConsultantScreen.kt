@@ -623,6 +623,7 @@ private fun HomeView(
 private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
     val palette = LocalGlassPalette.current
     val stt = LocalConsultantStt.current
+    DisposableEffect(stt) { onDispose { stt.cancelar() } }
     val faseStt = stt.fase.collectAsState().value
     val escuchando = stt.escuchando.collectAsState().value
     val procesando = stt.procesando.collectAsState().value
@@ -638,7 +639,7 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
     }
 
     // Cuando llega una transcripción, se vuelve al chat y se pregunta tal cual.
-    var vista by remember { mutableStateOf(0L) }
+    var vista by remember(stt) { mutableStateOf(ultima?.id ?: 0L) }
     LaunchedEffect(ultima) {
         val t = ultima
         if (t != null && t.id != vista && t.texto.isNotBlank()) {
