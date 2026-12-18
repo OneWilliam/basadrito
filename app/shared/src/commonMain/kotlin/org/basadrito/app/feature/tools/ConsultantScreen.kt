@@ -15,9 +15,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -28,6 +32,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,12 +46,17 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -138,11 +148,13 @@ internal fun ConsultantScreen(
     var messages by remember { mutableStateOf(listOf(greetingMessage())) }
     val historyStore = LocalConsultantHistory.current
     val modes = rememberConsultantModes(accountId)
+    DisposableEffect(modes) { onDispose { modes.endScreenSession() } }
     var modePickerOpen by remember { mutableStateOf(false) }
     var threads by remember { mutableStateOf(emptyList<ConsultantThread>()) }
     var activeThread by remember { mutableStateOf<Long?>(null) }
     var nextThread by remember { mutableStateOf(1L) }
     var historyOpen by remember { mutableStateOf(false) }
+    var pendingHistoryDelete by remember { mutableStateOf<Long?>(null) }
     var historyReady by remember { mutableStateOf(false) }
     var historyError by remember { mutableStateOf(false) }
     var revision by remember { mutableStateOf(0) }
@@ -224,7 +236,7 @@ internal fun ConsultantScreen(
         val local = consultantQuestionStaysLocal(question) || isConsultantDocumentQuestion(question)
         when {
             modes.mode == null -> modePickerOpen = true
-            modes.mode == ConsultantMode.BYOK && !local -> {
+            modes.mode != ConsultantMode.BASIC && !local -> {
                 if (modes.ready) modes.confirm(question) else modePickerOpen = true
             }
             else -> queue(question)
@@ -237,7 +249,10 @@ internal fun ConsultantScreen(
                 if (external != null) {
                     ConsultantReply(
                         modes.askExternal(external).take(4000),
-                        ConsultantSource("Google Gemini", "Respuesta externa, no oficial"),
+                        ConsultantSource(
+                            if (external.mode == ConsultantMode.CHATGPT) "ChatGPT" else "Google Gemini",
+                            "Respuesta externa, no oficial",
+                        ),
                     )
                 } else {
                     val result = resolveConsultantAcademicCards(question, currentCourses, currentGrades, currentCourseContents)
@@ -274,62 +289,68 @@ internal fun ConsultantScreen(
     }
     ConsultantExternalConfirmation(modes) { approved -> queue(approved.question, approved) }
 
-    if (historyOpen) {
+    if (historyOpen && pendingHistoryDelete == null) {
+        ConsultantHistoryDialog(
+            threads = threads,
+            activeThread = activeThread,
+            loading = !historyReady,
+            error = historyError,
+            onDismiss = { historyOpen = false },
+            onOpen = { thread ->
+                detenerVoz()
+                draft = ""
+                activeThread = thread.id
+                messages = thread.messages
+                view = ConsultantView.Chat
+                historyOpen = false
+            },
+            onDelete = { pendingHistoryDelete = it.id },
+            onNew = {
+                historyOpen = false
+                irAHome()
+            },
+        )
+    }
+    pendingHistoryDelete?.let { id ->
         AlertDialog(
-            onDismissRequest = { historyOpen = false },
-            title = { Text("Historial de chats") },
-            text = {
-                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    if (historyError) Text("El historial del dispositivo no está disponible. Puedes seguir usando el chat.")
-                    if (threads.isEmpty()) Text("Todavía no tienes conversaciones guardadas.")
-                    threads.forEach { thread ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(
-                                onClick = {
-                                    detenerVoz()
-                                    activeThread = thread.id
-                                    messages = thread.messages
-                                    view = ConsultantView.Chat
-                                    historyOpen = false
-                                },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(thread.messages.firstOrNull { it.fromUser }?.text?.take(80) ?: "Conversación", maxLines = 2)
-                            }
-                            TextButton(onClick = {
-                                threads = threads.filterNot { it.id == thread.id }
-                                if (activeThread == thread.id) irAHome()
-                                revision++
-                            }) { Text("Eliminar") }
-                        }
+            onDismissRequest = { pendingHistoryDelete = null },
+            title = { Text("¿Eliminar este chat?") },
+            text = { Text("Se quitará la conversación del historial de este dispositivo.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        threads = threads.filterNot { it.id == id }
+                        if (activeThread == id) irAHome()
+                        revision++
+                        pendingHistoryDelete = null
                     }
+                ) {
+                    Text("Eliminar")
                 }
             },
-            confirmButton = { TextButton(onClick = { historyOpen = false }) { Text("Cerrar") } },
+            dismissButton = {
+                TextButton(onClick = { pendingHistoryDelete = null }) { Text("Cancelar") }
+            },
         )
     }
 
-    LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
+    val activeRequest = thinkingThread != null && thinkingThread == activeThread
+    LaunchedEffect(view, activeThread, messages.lastOrNull()?.id, activeRequest) {
+        if (view == ConsultantView.Chat && messages.isNotEmpty()) {
+            val target = if (activeRequest) messages.size else messages.lastIndex
+            listState.scrollToItem(target)
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            DesktopIconCircle(description = "Historial de chats", onClick = { historyOpen = true }, size = 44.dp) {
-                DeskIcon(DeskIconKind.CLOCK, Modifier.size(20.dp), palette.strong)
-            }
-            DesktopPill(if (modes.mode == ConsultantMode.BYOK) "BYOK" else "Modo básico", height = 36.dp, onClick = { modePickerOpen = true })
-            Spacer(Modifier.weight(1f))
-            if (!LocalShellBackAvailable.current) {
-                DesktopIconCircle(description = "Cerrar Consultor", onClick = { detenerVoz(); onBack() }, size = 44.dp) {
-                    DeskIcon(DeskIconKind.CLOSE, Modifier.size(20.dp), palette.strong)
-                }
-            }
-        }
+        ConsultantHeader(
+            mode = modes.modeLabel,
+            onMode = { modePickerOpen = true },
+            onHistory = { historyOpen = true },
+            onNew = if (view != ConsultantView.Home) ::irAHome else null,
+            onClose =
+                if (!LocalShellBackAvailable.current) ({ detenerVoz(); onBack() }) else null,
+        )
         when (view) {
             ConsultantView.Home ->
                 HomeView(
@@ -346,7 +367,8 @@ internal fun ConsultantScreen(
                 ChatView(
                     messages = messages,
                     listState = listState,
-                    thinking = thinkingThread != null && thinkingThread == activeThread,
+                    thinking = activeRequest,
+                    canSend = thinkingThread == null && historyReady,
                     hablandoId = hablandoId,
                     onSpeak = { message ->
                         if (hablandoId == message.id) {
@@ -357,7 +379,6 @@ internal fun ConsultantScreen(
                             hablandoId = message.id
                         }
                     },
-                    onHome = ::irAHome,
                     draft = draft,
                     onDraft = { draft = it },
                     onSend = { send(draft) },
@@ -373,6 +394,133 @@ internal fun ConsultantScreen(
                 )
         }
     }
+}
+
+@Composable
+private fun ConsultantHeader(
+    mode: String,
+    onMode: () -> Unit,
+    onHistory: () -> Unit,
+    onNew: (() -> Unit)?,
+    onClose: (() -> Unit)?,
+) {
+    val palette = LocalGlassPalette.current
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Column(
+            Modifier.weight(1f).heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(role = Role.Button, onClickLabel = "Cambiar modo", onClick = onMode),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                "Consultor",
+                color = palette.strong,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.semantics { heading() },
+            )
+            Row(
+                Modifier.padding(end = 5.dp, top = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(mode, color = palette.muted, fontSize = 12.sp, maxLines = 1)
+                DeskIcon(DeskIconKind.CHEVRON_RIGHT, Modifier.size(10.dp), palette.muted)
+            }
+        }
+        DesktopIconCircle(description = "Historial de chats", onClick = onHistory, size = 48.dp) {
+            DeskIcon(DeskIconKind.CLOCK, Modifier.size(19.dp), palette.strong)
+        }
+        if (onNew != null) {
+            DesktopIconCircle(description = "Nuevo chat", onClick = onNew, size = 48.dp) {
+                DeskIcon(DeskIconKind.PLUS, Modifier.size(19.dp), palette.strong)
+            }
+        }
+        if (onClose != null) {
+            DesktopIconCircle(description = "Cerrar Consultor", onClick = onClose, size = 48.dp) {
+                DeskIcon(DeskIconKind.CLOSE, Modifier.size(19.dp), palette.strong)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConsultantHistoryDialog(
+    threads: List<ConsultantThread>,
+    activeThread: Long?,
+    loading: Boolean,
+    error: Boolean,
+    onDismiss: () -> Unit,
+    onOpen: (ConsultantThread) -> Unit,
+    onDelete: (ConsultantThread) -> Unit,
+    onNew: () -> Unit,
+) {
+    val palette = LocalGlassPalette.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Historial de chats") },
+        text = {
+            Column(
+                Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                when {
+                    loading -> Text("Cargando conversaciones…")
+                    error -> Text("El historial del dispositivo no está disponible.")
+                    threads.isEmpty() -> Text("Aquí aparecerán las conversaciones que inicies.")
+                }
+                threads.forEach { thread ->
+                    val title = thread.messages.firstOrNull { it.fromUser }?.text ?: "Conversación"
+                    val lastAnswer =
+                        thread.messages.lastOrNull { !it.fromUser && it.id != 0 }?.text
+                    val shape = RoundedCornerShape(14.dp)
+                    Row(
+                        Modifier.fillMaxWidth().clip(shape)
+                            .background(if (thread.id == activeThread) palette.accentSoft else palette.panel)
+                            .padding(start = 4.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(
+                            Modifier.weight(1f)
+                                .heightIn(min = 52.dp)
+                                .clickable(
+                                    role = Role.Button,
+                                    onClickLabel = "Abrir conversación",
+                                    onClick = { onOpen(thread) },
+                                )
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                title,
+                                color = palette.strong,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (!lastAnswer.isNullOrBlank()) {
+                                Text(
+                                    lastAnswer,
+                                    color = palette.muted,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        TextButton(onClick = { onDelete(thread) }) { Text("Eliminar") }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onNew) { Text("Nuevo chat") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
+    )
 }
 
 /* --------------------------------------------------------------- vista inicio */
@@ -743,9 +891,9 @@ private fun ChatView(
     messages: List<ChatMessage>,
     listState: androidx.compose.foundation.lazy.LazyListState,
     thinking: Boolean,
+    canSend: Boolean,
     hablandoId: Int?,
     onSpeak: (ChatMessage) -> Unit,
-    onHome: () -> Unit,
     draft: String,
     onDraft: (String) -> Unit,
     onSend: () -> Unit,
@@ -754,51 +902,8 @@ private fun ChatView(
     onNavigate: (AppDestination) -> Unit,
     onOpenFile: ((Int, CourseFile) -> Unit)?,
 ) {
-    val palette = LocalGlassPalette.current
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            DesktopIconCircle(description = "Volver al inicio", onClick = onHome, size = 40.dp) {
-                DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(17.dp), palette.muted)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    "Consultor",
-                    color = palette.strong,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF2FB98B)))
-                    Text(
-                        "En línea · información de tu cuenta",
-                        color = palette.faint,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            val voz = LocalConsultantVoice.current
-            val faseVoz = voz.fase.collectAsState().value
-            if (faseVoz != FaseVoz.Lista) {
-                ModelStatusChip(
-                    model = "Modelo de voz",
-                    fase = faseVoz,
-                    progreso = voz.progreso.collectAsState().value,
-                )
-                Spacer(Modifier.width(10.dp))
-            }
-            DesktopOutlinePill(
-                label = "Nueva consulta",
-                onClick = onHome,
-                leading = { DeskIcon(DeskIconKind.PLUS, Modifier.size(14.dp), palette.muted) },
-            )
-        }
-        Spacer(Modifier.height(10.dp))
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    Column(Modifier.fillMaxHeight().widthIn(max = 780.dp).fillMaxWidth().padding(horizontal = 14.dp)) {
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
             state = listState,
@@ -810,38 +915,26 @@ private fun ChatView(
             }
             if (thinking) item(key = "thinking") { ThinkingBubble() }
         }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            listOf(
-                    "¿Dónde veo mi horario?",
-                    "¿Cuál es mi promedio?",
-                    "¿Cuántas tareas tengo pendientes?",
-                    "¿Dónde me matriculo?",
-                    "¿Cómo solicito una constancia de estudios?",
-                    "¿Cómo justifico una falta?",
-                )
-                .forEach { suggestion ->
-                    DesktopPill(suggestion, height = 32.dp, onClick = { onAsk(suggestion) })
-                }
-        }
-        Spacer(Modifier.height(10.dp))
-        // Puerta de entrada de la voz local: si falta descargar, un toque la trae.
-        // Puerta de entrada de la voz local: si falta descargar, un toque la trae.
-        val voz = LocalConsultantVoice.current
-        val faseVoz = voz.fase.collectAsState().value
-        if (faseVoz == FaseVoz.NoDescargado) {
-            DesktopPill("Activar voz local", height = 32.dp, onClick = { voz.preparar() })
-            Spacer(Modifier.height(4.dp))
+        if (!imeVisible && messages.none { it.fromUser }) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                listOf("¿Dónde veo mi horario?", "¿Cuáles son mis notas?", "¿Qué tareas tengo pendientes?")
+                    .forEach { suggestion ->
+                        DesktopPill(suggestion, height = 36.dp, onClick = { onAsk(suggestion) })
+                    }
+            }
+            Spacer(Modifier.height(8.dp))
         }
         ConsultantComposer(
             draft = draft,
             onDraft = onDraft,
             onSend = onSend,
             onListen = onListen,
+            sendEnabled = canSend,
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (imeVisible) 6.dp else 10.dp))
     }
 }
 
@@ -887,7 +980,9 @@ private fun MessageBubble(
                     .background(palette.accent)
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                Text(message.text, color = palette.onAccent, fontSize = 12.sp, lineHeight = 17.sp)
+                SelectionContainer {
+                    Text(message.text, color = palette.onAccent, fontSize = 15.sp, lineHeight = 21.sp)
+                }
             }
         }
         return
@@ -898,22 +993,25 @@ private fun MessageBubble(
             mood = if (hablandoId == message.id) MascotMood.Happy else MascotMood.Idle,
         )
         Column(
-            Modifier.widthIn(max = 560.dp)
+            Modifier.weight(1f, fill = false).widthIn(max = 560.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(palette.card)
-                .padding(14.dp),
+                .border(BorderStroke(1.dp, palette.cardBorder), RoundedCornerShape(16.dp))
+                .padding(13.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             if (message.text.isEmpty()) {
                 ThinkingDots()
             } else {
-                Text(message.text, color = palette.strong, fontSize = 12.sp, lineHeight = 18.sp)
+                SelectionContainer {
+                    Text(message.text, color = palette.strong, fontSize = 15.sp, lineHeight = 22.sp)
+                }
             }
             if (message.cards.isNotEmpty()) {
                 ConsultantAcademicCards(message.cards, onNavigate, onOpenFile)
             } else if (message.previousResults.isNotEmpty()) {
-                Text("Resultados guardados · vuelve a preguntar para actualizarlos", color = palette.muted, fontSize = 10.sp)
-                message.previousResults.forEach { Text(it, color = palette.strong, fontSize = 11.sp) }
+                Text("Resultados guardados · vuelve a preguntar para actualizarlos", color = palette.muted, fontSize = 12.sp)
+                message.previousResults.forEach { Text(it, color = palette.strong, fontSize = 13.sp, lineHeight = 19.sp) }
             }
             message.source?.let { source ->
                 val uriHandler = LocalUriHandler.current
@@ -933,40 +1031,44 @@ private fun MessageBubble(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    DeskIcon(DeskIconKind.CHECK_CIRCLE, Modifier.size(15.dp), palette.info)
+                    DeskIcon(
+                        if (source.url == null) DeskIconKind.FILE_TEXT else DeskIconKind.ARROW_UP_RIGHT,
+                        Modifier.size(16.dp),
+                        palette.info,
+                    )
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
                             source.title,
                             color = palette.strong,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             source.detail,
-                            color = palette.faint,
-                            fontSize = 9.sp,
+                            color = palette.muted,
+                            fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
             }
-        }
-        if (vozLista && onSpeak != null && message.text.isNotEmpty()) {
-            val hablando = hablandoId == message.id
-            DesktopIconCircle(
-                description = if (hablando) "Detener voz" else "Escuchar respuesta",
-                onClick = { onSpeak(message) },
-                size = 32.dp,
-                background = if (hablando) palette.accent else palette.card,
-            ) {
-                DeskIcon(
-                    DeskIconKind.VOICE,
-                    Modifier.size(15.dp),
-                    if (hablando) palette.onAccent else palette.muted,
-                )
+            if (vozLista && onSpeak != null && message.text.isNotEmpty()) {
+                val hablando = hablandoId == message.id
+                DesktopIconCircle(
+                    description = if (hablando) "Detener voz" else "Escuchar respuesta",
+                    onClick = { onSpeak(message) },
+                    size = 48.dp,
+                    background = if (hablando) palette.accent else palette.panel,
+                ) {
+                    DeskIcon(
+                        DeskIconKind.VOICE,
+                        Modifier.size(17.dp),
+                        if (hablando) palette.onAccent else palette.muted,
+                    )
+                }
             }
         }
     }
@@ -978,61 +1080,73 @@ private fun ConsultantComposer(
     onDraft: (String) -> Unit,
     onSend: () -> Unit,
     onListen: () -> Unit,
+    sendEnabled: Boolean = true,
 ) {
     val palette = LocalGlassPalette.current
-    val shape = RoundedCornerShape(28.dp)
-    val ready = draft.isNotBlank()
+    val focus = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(23.dp)
+    val ready = sendEnabled && draft.isNotBlank()
+    val submit: () -> Unit = {
+        if (ready) {
+            focus.clearFocus()
+            onSend()
+        }
+    }
     Row(
         Modifier.fillMaxWidth()
-            .height(56.dp)
+            .heightIn(min = 58.dp)
             .clip(shape)
             .background(palette.card)
-            .border(BorderStroke(1.dp, palette.cardBorder), shape)
-            .padding(start = 18.dp, end = 8.dp),
+            .border(BorderStroke(1.dp, if (focused) palette.accent else palette.cardBorder), shape)
+            .padding(start = 14.dp, top = 4.dp, end = 5.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(Modifier.weight(1f)) {
-            if (draft.isEmpty()) {
-                Text(
-                    "Pregúntame algo…",
-                    color = palette.faint,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            BasicTextField(
-                value = draft,
-                onValueChange = onDraft,
-                singleLine = true,
-                textStyle = TextStyle(color = palette.strong, fontSize = 12.sp),
-                cursorBrush = SolidColor(palette.accent),
-                modifier =
-                    Modifier.fillMaxWidth().semantics {
-                        contentDescription = "Mensaje para el consultor"
-                    },
-            )
-        }
+        BasicTextField(
+            value = draft,
+            onValueChange = { onDraft(it.take(1200)) },
+            singleLine = true,
+            textStyle = TextStyle(color = palette.strong, fontSize = 15.sp, lineHeight = 21.sp),
+            cursorBrush = SolidColor(palette.accent),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { submit() }),
+            modifier = Modifier.weight(1f)
+                .onFocusChanged { focused = it.isFocused }
+                .semantics { contentDescription = "Mensaje para el consultor" },
+            decorationBox = { textField ->
+                Box(
+                    Modifier.heightIn(min = 48.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (draft.isEmpty()) {
+                        Text(
+                            "Escribe un mensaje",
+                            color = palette.muted,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    textField()
+                }
+            },
+        )
         DesktopIconCircle(
             description = "Hablar con el consultor",
-            onClick = onListen,
-            size = 40.dp,
+            onClick = { focus.clearFocus(); onListen() },
+            size = 48.dp,
         ) {
-            DeskIcon(DeskIconKind.MIC, Modifier.size(17.dp), palette.muted)
+            DeskIcon(DeskIconKind.MIC, Modifier.size(19.dp), palette.strong)
         }
         DesktopIconCircle(
             description = "Enviar consulta",
-            onClick = if (ready) onSend else null,
-            size = 40.dp,
+            onClick = submit,
+            size = 48.dp,
             background = if (ready) palette.accent else palette.track,
             enabled = ready,
         ) {
-            DeskIcon(
-                DeskIconKind.SEND,
-                Modifier.size(17.dp),
-                if (ready) palette.onAccent else palette.faint,
-            )
+            DeskIcon(DeskIconKind.SEND, Modifier.size(19.dp), if (ready) palette.onAccent else palette.muted)
         }
     }
 }

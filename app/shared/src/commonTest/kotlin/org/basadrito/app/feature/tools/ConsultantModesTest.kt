@@ -7,6 +7,20 @@ class ConsultantModesTest {
     private class Platform : ConsultantModePlatform {
         val preferences = mutableMapOf<String, String>()
         val sent = mutableListOf<String>()
+        val sentToChatGpt = mutableListOf<String>()
+        var eligible = false
+        private var session = false
+        override val supportsChatGpt = true
+        override fun hasChatGptSession(scope: String) = session
+        override suspend fun connectChatGpt(scope: String): ConsultantChatGptConnection {
+            session = eligible
+            return ConsultantChatGptConnection(session, "Fixture")
+        }
+        override fun endChatGptSession(scope: String) { session = false }
+        override suspend fun askChatGpt(scope: String, question: String): String {
+            sentToChatGpt += question
+            return "Respuesta de ChatGPT de prueba"
+        }
         override fun readMode(scope: String) = preferences[scope]
         override fun writeMode(scope: String, mode: String) { preferences[scope] = mode }
         override suspend fun askGemini(apiKey: String, question: String): String {
@@ -56,5 +70,24 @@ class ConsultantModesTest {
         assertTrue(consultantQuestionStaysLocal("PDF de la semana 3"))
         assertTrue(consultantQuestionStaysLocal("¿Dónde me matriculo?"))
         assertFalse(consultantQuestionStaysLocal("¿Qué es un índice?"))
+    }
+
+    @Test fun chatGptNeedsPlanConsentAndDoesNotFallBackToAnotherProvider() = runTest {
+        val platform = Platform()
+        val state = ConsultantModes(platform, "account-a")
+        state.chooseBasic()
+        assertFalse(state.connectChatGpt().ready)
+        assertEquals(ConsultantMode.BASIC, state.mode)
+        platform.eligible = true
+        assertTrue(state.connectChatGpt().ready)
+        assertEquals(ConsultantMode.CHATGPT, state.mode)
+        state.confirm("¿Cómo funciona un árbol AVL?")
+        assertTrue(platform.sentToChatGpt.isEmpty())
+        val approved = assertNotNull(state.authorize())
+        assertEquals("Respuesta de ChatGPT de prueba", state.askExternal(approved))
+        assertTrue(platform.sent.isEmpty())
+        state.endScreenSession()
+        assertFalse(state.ready)
+        assertEquals(1, platform.sentToChatGpt.size)
     }
 }

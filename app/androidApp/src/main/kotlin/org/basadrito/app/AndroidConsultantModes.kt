@@ -11,13 +11,22 @@ import org.json.JSONException
 import org.json.JSONObject
 
 internal class AndroidConsultantModes(context: Context) : ConsultantModePlatform {
+    private val chatGpt = AndroidChatGptPlan(context)
+    override val supportsChatGpt = true
+    override fun hasChatGptSession(scope: String) = chatGpt.connected(scope)
+    override suspend fun connectChatGpt(scope: String) = chatGpt.connect(scope)
+    override suspend fun disconnectChatGpt(scope: String) = chatGpt.disconnect(scope)
+    override fun endChatGptSession(scope: String) = chatGpt.endSession(scope)
+    override suspend fun askChatGpt(scope: String, question: String) = chatGpt.ask(scope, question)
+
     private val prefs = context.getSharedPreferences("consultant_mode", Context.MODE_PRIVATE)
 
     override fun readMode(scope: String): String? = prefs.getString(consultantAccountKey(scope), null)
     override fun writeMode(scope: String, mode: String) {
         prefs.edit().putString(consultantAccountKey(scope), mode).apply()
     }
-    fun delete(scope: String) {
+    suspend fun delete(scope: String) {
+        chatGpt.disconnect(scope)
         check(prefs.edit().remove(consultantAccountKey(scope)).commit())
     }
 
