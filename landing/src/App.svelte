@@ -12,7 +12,7 @@
     { name: 'Android', format: 'APK · Android 7 o posterior', file: 'Basadrito-Android.apk', icon: 'android' },
     { name: 'Windows', format: 'Instalador EXE · 64 bits', file: 'Basadrito-Windows-x64-Setup.exe', icon: 'windows' },
   ]
-  const ios = iosDistribution(import.meta.env.VITE_IOS_APP_STORE_URL, import.meta.env.VITE_IOS_TESTFLIGHT_URL)
+  const ios = $derived(iosDistribution(import.meta.env.VITE_IOS_APP_STORE_URL, import.meta.env.VITE_IOS_TESTFLIGHT_URL, asset(primary, 'Basadrito-iOS-unsigned.ipa')))
   let stable = $state(null)
   let beta = $state(null)
   let status = $state('loading')
@@ -137,6 +137,12 @@
           </div>
         {/if}
       </div>
+      {#if asset(primary, 'Basadrito-iOS-unsigned.ipa')}
+        <p class="ios-source">El IPA requiere firma personal con Sideloadly desde el ordenador o con SideStore o AltStore Classic. Para recibir actualizaciones, añade la fuente a SideStore o AltStore Classic.
+          {#if asset(stable, 'Basadrito-iOS-unsigned.ipa')}<a href="/ios/stable.json">Fuente estable</a>{/if}
+          {#if asset(beta, 'Basadrito-iOS-unsigned.ipa')}<a href="/ios/beta.json">Fuente beta</a>{/if}
+        </p>
+      {/if}
       <div class="release-line">
         <p aria-live="polite">
           {#if status === 'ready'}
@@ -163,8 +169,11 @@
       {#if extraBeta}
         <details class="beta">
           <summary>Probar la beta <span>{extraBeta.tag_name}</span></summary>
-          <p>La beta se instala junto a la versión normal y recibe sus propias actualizaciones.</p>
+          <p>En iOS, la beta y la estable comparten identificador. Elige solo una fuente.</p>
           <div class="beta-links">
+            {#if asset(extraBeta, 'Basadrito-iOS-unsigned.ipa')}
+              <a href={asset(extraBeta, 'Basadrito-iOS-unsigned.ipa')}>Descargar beta para iOS · IPA sin firmar</a>
+            {/if}
             {#each platforms as platform (platform.file)}
               {@const url = asset(extraBeta, platform.file)}
               {#if url}

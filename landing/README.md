@@ -41,18 +41,8 @@ Una vez desplegado, abre **Settings → Domains & Routes → Add → Custom Doma
 
 ## Descarga para iPhone
 
-La tarjeta de iOS no depende de los archivos de GitHub Releases. Configura en el
-entorno de compilación de Vite **el enlace oficial de Basadrito** cuando esté publicado:
+La landing prioriza la ficha de App Store configurada con `VITE_IOS_APP_STORE_URL` y después la invitación pública de TestFlight en `VITE_IOS_TESTFLIGHT_URL`. Sin esos enlaces busca el archivo `Basadrito-iOS-unsigned.ipa` en la versión publicada. Si falta, desactiva la tarjeta. Los enlaces oficiales requieren recompilar la landing al cambiar la configuración.
 
-- `VITE_IOS_APP_STORE_URL`: enlace HTTPS a la ficha de la app en `apps.apple.com`.
-- `VITE_IOS_TESTFLIGHT_URL`: invitación pública HTTPS `https://testflight.apple.com/join/…`.
+El Worker sirve las fuentes `/ios/stable.json` y `/ios/beta.json` desde las publicaciones de GitHub. Los usuarios de SideStore o AltStore Classic pueden añadir la URL completa de una de ellas. Elige un solo canal porque el IPA tiene el mismo identificador en ambos. Cambiar de canal puede requerir esperar una versión más reciente. Renovar una firma no descarga una nueva versión.
 
-Si se configuran ambos, la tarjeta prioriza App Store. Sin enlace válido muestra
-«Sin descarga pública» sin botón. Vuelve a compilar y desplegar después de
-cambiar el enlace. Antes de publicarlo, confirma que apunta a Basadrito y que la
-invitación de TestFlight está activa. La App Store/TestFlight no se sustituyen
-con un `.ipa` de GitHub.
-
-Actualmente `.github/workflows/release.yml` publica Android y Windows. El
-proyecto Xcode está en `app/iosApp`, pero esa estructura no implica que haya una
-versión distribuida. La firma y publicación con Apple son pasos separados.
+El IPA requiere firma personal. También puedes instalarlo con Sideloadly desde un ordenador. Conserva la cuenta y el identificador al actualizar. Para probar desde el código en una Mac, abre `app/iosApp/iosApp.xcodeproj`, elige tu equipo de desarrollo en Xcode y un identificador disponible para tu equipo. Usa el mismo equipo e identificador en las pruebas posteriores. El proyecto requiere JDK 25 y un iPhone con iOS 18.2 o posterior.

@@ -218,3 +218,6 @@ dd { color: var(--muted); line-height: 1.45; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.ios-source { line-height: 1.6; font-size: .9rem; }
+.ios-source a { margin-inline-start: .5em; text-decoration: underline; }
