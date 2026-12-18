@@ -59,3 +59,10 @@ internal fun consultantQuestionStaysLocal(question: String): Boolean =
     institutionalAnswer(question) != null ||
         Regex("""\b(notas?|calific[a-z]*|promedios?|creditos?|horarios?|aulas?|clases?|faltas?|asistencias?|inasistencias?|tareas?|pendientes?|pdfs?|archivos?|recursos?|silabos?|moodle|intranet|unjbg)\b""")
             .containsMatchIn(normalizeConsultantQuestion(question))
+
+
+internal fun needsAcademicReasoning(question: String): Boolean {
+    val text = normalizeConsultantQuestion(question)
+    return listOf("plan de estudio", "organiza", "prioriz", "recomiend", "deberia estudiar",
+        "ayudame a estudiar", "analiza", "explicame", "compara mis").any { it in text }
+}

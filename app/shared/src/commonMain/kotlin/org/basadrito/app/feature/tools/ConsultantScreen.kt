@@ -77,12 +77,6 @@ import org.basadrito.app.feature.dashboard.courseDisplayName
 import org.basadrito.app.feature.dashboard.globalAttendance
 import org.basadrito.app.feature.dashboard.weightedAverage
 
-/**
- * Consultor de Basadrito con la mascota como persona, en tres vistas: inicio con acciones rápidas,
- * escucha (el STT local llega con el modelo de voz) y chat con respuestas reveladas
- * progresivamente. No hay backend conversacional: el motor responde con plantillas sobre los datos
- * de la cuenta y enlaza canales oficiales para las consultas institucionales.
- */
 @Serializable
 private data class ConsultantSource(val title: String, val detail: String, val url: String? = null)
 
@@ -236,8 +230,36 @@ internal fun ConsultantScreen(
         val local = consultantQuestionStaysLocal(question) || isConsultantDocumentQuestion(question)
         when {
             modes.mode == null -> modePickerOpen = true
-            modes.mode != ConsultantMode.BASIC && !local -> {
-                if (modes.ready) modes.confirm(question) else modePickerOpen = true
+            modes.mode != ConsultantMode.BASIC && (!local || needsAcademicReasoning(question)) -> {
+                if (modes.ready) {
+                    val options = buildMap {
+                        val history = messages.filter { it.id != 0 }.takeLast(4).joinToString("\n") {
+                            (if (it.fromUser) "Estudiante · " else "Consultor · ") + it.text.take(240)
+                        }
+                        put("Conversación reciente", history)
+                        put("Cursos", courses.take(10).joinToString("\n") { courseDisplayName(it.name) })
+                        grades?.getOrNull()?.let { rows ->
+                            put("Notas · Intranet", rows.take(10).joinToString("\n") { row ->
+                                val units = row.units.joinToString { it.total.ifBlank { "—" } }
+                                "${row.courseName} · Final ${row.finalGrade ?: "sin nota"} · Unidades $units"
+                            }.take(1150))
+                        }
+                        pendingTasks(academic)?.let { tasks ->
+                            put("Pendientes · Moodle", tasks.take(8).joinToString("\n") { task ->
+                                val course = courses.firstOrNull { it.id == task.courseId }?.name.orEmpty()
+                                "$course · ${task.name} · ${taskDueLabel(task, now)}"
+                            })
+                        }
+                        if (academic.snapshot.classes != null)
+                            put("Horario · Intranet", consultantReply("horario", courses, academic, grades, now).text)
+                        if (academic.snapshot.attendance != null)
+                            put("Asistencia · Intranet", consultantReply("asistencia", courses, academic, grades, now).text)
+                        messages.lastOrNull { it.previousResults.isNotEmpty() }?.let {
+                            put("Últimos resultados locales", it.previousResults.take(3).joinToString("\n").take(1100))
+                        }
+                    }
+                    modes.confirm(question, options)
+                } else modePickerOpen = true
             }
             else -> queue(question)
         }
@@ -250,7 +272,11 @@ internal fun ConsultantScreen(
                     ConsultantReply(
                         modes.askExternal(external).take(4000),
                         ConsultantSource(
-                            if (external.mode == ConsultantMode.CHATGPT) "ChatGPT" else "Google Gemini",
+                            when (external.mode) {
+                                    ConsultantMode.CHATGPT -> "ChatGPT"
+                                    ConsultantMode.ROUTER -> "OpenRouter · ${external.model}"
+                                    else -> "Google Gemini"
+                                },
                             "Respuesta externa, no oficial",
                         ),
                     )
@@ -287,7 +313,11 @@ internal fun ConsultantScreen(
             onSelected = { modePickerOpen = false },
         )
     }
-    ConsultantExternalConfirmation(modes) { approved -> queue(approved.question, approved) }
+    ConsultantExternalConfirmation(
+        modes,
+        courses.map { it.id to courseDisplayName(it.name) },
+        loadCourseContents,
+    ) { approved -> queue(approved.question, approved) }
 
     if (historyOpen && pendingHistoryDelete == null) {
         ConsultantHistoryDialog(

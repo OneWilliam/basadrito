@@ -5,12 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import java.io.IOException
-import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
-import java.net.Socket
-import java.net.SocketTimeoutException
 import java.net.URL
 import java.security.SecureRandom
 import java.util.UUID
@@ -24,6 +21,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.basadrito.app.ChatGptOAuthProtocol.Callback
 import org.basadrito.app.feature.tools.ConsultantChatGptConnection
+import org.basadrito.app.feature.tools.CONSULTANT_INSTRUCTIONS
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -36,7 +34,7 @@ internal class AndroidChatGptPlan(context: Context) {
     private val sessions = mutableMapOf<String, Session>()
 
     private class Session(val token: String, val expires: Long, val model: String) {
-        @Volatile var paused = false
+        @Volatile var retryAt = 0L
     }
 
     private fun random() = ChatGptOAuthProtocol.encode(ByteArray(32).also(secure::nextBytes))
@@ -44,10 +42,57 @@ internal class AndroidChatGptPlan(context: Context) {
     private fun now() = System.currentTimeMillis() / 1000
 
     fun connected(account: String): Boolean =
-        synchronized(sessions) { (sessions[account]?.expires ?: 0) > now() + 30 }
+        synchronized(sessions) { sessions.containsKey(account) }
 
     fun endSession(account: String) {
         synchronized(sessions) { sessions.remove(account) }
+    }
+
+    suspend fun restore(account: String) = authLock.withLock {
+        if (account.isBlank()) return@withLock
+        val info = storage.read(scope(account))?.let(::JSONObject) ?: return@withLock
+        if (info.has("access") && (info.has("refresh") || info.getLong("expires") > now() + 30)) {
+            synchronized(sessions) {
+                sessions[account] = Session(info.getString("access"), info.getLong("expires"), info.getString("model"))
+            }
+        }
+    }
+
+    private suspend fun saveSession(account: String, info: JSONObject, tokens: JSONObject, model: String): Session {
+        require(tokens.getString("token_type").equals("Bearer", true))
+        val access = tokens.getString("access_token").also { require(it.length in 1..32768) }
+        val expiry = now() + tokens.getLong("expires_in").also { require(it in 30..86400) }
+        info.put("access", access).put("expires", expiry).put("model", model)
+        tokens.optString("refresh_token").takeIf { it.isNotBlank() }?.let { info.put("refresh", it) }
+        storage.write(scope(account), info.toString())
+        return Session(access, expiry, model).also { synchronized(sessions) { sessions[account] = it } }
+    }
+
+    private suspend fun activeSession(account: String): Session? = authLock.withLock {
+        val session = synchronized(sessions) { sessions[account] } ?: return@withLock null
+        if (session.expires > now() + 30) return@withLock session
+        val info = storage.read(scope(account))?.let(::JSONObject) ?: return@withLock null
+        if (info.has("refresh")) {
+            try {
+                val tokens = json(ChatGptOAuthProtocol.TOKEN, form = ChatGptOAuthProtocol.form(mapOf(
+                    "grant_type" to "refresh_token", "client_id" to info.getString("clientId"),
+                    "resource" to ChatGptOAuthProtocol.RESOURCE, "refresh_token" to info.getString("refresh"),
+                )))
+                if (!tokens.has("scope") || ChatGptOAuthProtocol.permitsPlanUse(tokens.getString("scope"))) {
+                    return@withLock saveSession(account, info, tokens, session.model)
+                }
+            } catch (e: HttpFailure) {
+                if (e.status !in listOf(400, 401, 403)) throw e
+            }
+        }
+        clearTokens(account, info)
+        null
+    }
+
+    private suspend fun clearTokens(account: String, info: JSONObject) {
+        endSession(account)
+        listOf("access", "refresh", "expires", "model").forEach { info.remove(it) }
+        storage.write(scope(account), info.toString())
     }
 
     suspend fun disconnect(account: String) = authLock.withLock {
@@ -81,7 +126,7 @@ internal class AndroidChatGptPlan(context: Context) {
                             putExtras(customTab)
                         })
                     }
-                    val callback = awaitCallback(socket, state, priorClient)
+                    val callback = awaitCallback(socket) { ChatGptOAuthProtocol.callback(it, state, priorClient) }
                     if (callback is Callback.Approved) callback to redirect else null
                 } ?: return@withContext ConsultantChatGptConnection(false, "No se completó la autorización de ChatGPT.")
                 val (approval, redirect) = grant
@@ -100,20 +145,19 @@ internal class AndroidChatGptPlan(context: Context) {
                 val subject = ChatGptOAuthProtocol.verifiedSubject(tokenInfo.getString("id_token"), jwks, approval.clientId, nonce, now(), priorSubject)
                 val permitted = ChatGptOAuthProtocol.permitsPlanUse(tokenInfo.optString("scope"))
                 currentCoroutineContext().ensureActive()
-                // Keep only verified registration identity; the OAuth tokens never reach disk.
-                storage.write(scope(account), JSONObject()
-                    .put("clientId", approval.clientId).put("subject", subject)
-                    .put("planDisabled", !permitted).toString())
+                val info = JSONObject().put("clientId", approval.clientId).put("subject", subject)
+                    .put("planDisabled", !permitted)
+                endSession(account)
+                storage.write(scope(account), info.toString())
                 if (!permitted) {
                     return@withContext ConsultantChatGptConnection(false, "La cuenta no autorizó el uso del plan de ChatGPT. Revisa su elegibilidad o sigue en modo básico.")
                 }
                 require(tokenInfo.getString("token_type").equals("Bearer", true))
                 val bearer = tokenInfo.getString("access_token").also { require(it.isNotBlank() && it.length <= 32768) }
-                val lifetime = tokenInfo.getLong("expires_in").also { require(it in 30..86400) }
                 val model = chooseModel(json("${ChatGptOAuthProtocol.RESOURCE}/models", bearer = bearer))
                     ?: return@withContext ConsultantChatGptConnection(false, "Tu cuenta no ofreció un modelo disponible para el Consultor.")
                 currentCoroutineContext().ensureActive()
-                synchronized(sessions) { sessions[account] = Session(bearer, now() + lifetime, model) }
+                saveSession(account, info, tokenInfo, model)
                 ConsultantChatGptConnection(true, "Conectado. Las consultas que autorices usarán tu plan de ChatGPT.")
             }
         } catch (error: CancellationException) {
@@ -129,59 +173,14 @@ internal class AndroidChatGptPlan(context: Context) {
         }
     }
 
-    private suspend fun awaitCallback(socket: ServerSocket, state: String, priorClient: String?): Callback {
-        val deadline = android.os.SystemClock.elapsedRealtime() + 180_000
-        while (android.os.SystemClock.elapsedRealtime() < deadline) {
-            currentCoroutineContext().ensureActive()
-            val accepted = try { socket.accept() } catch (_: SocketTimeoutException) { continue }
-            val result = try {
-                accepted.use { client ->
-                    client.soTimeout = 1000
-                    callbackRequest(client, socket.localPort, state, priorClient)
-                }
-            } catch (_: IOException) {
-                null
-            }
-            if (result != null) return result
-        }
-        return Callback.Denied
-    }
-
-    private fun callbackRequest(client: Socket, port: Int, state: String, priorClient: String?): Callback? {
-        val reader = InputStreamReader(client.getInputStream(), Charsets.US_ASCII).buffered()
-        val line = ChatGptOAuthProtocol.readLine(reader, 8192)?.split(' ') ?: return null
-        if (line.size != 3 || line[0] != "GET" || line[2] !in setOf("HTTP/1.0", "HTTP/1.1")) return null
-        var host: String? = null
-        var ended = false
-        repeat(32) {
-            if (!ended) {
-                val header = ChatGptOAuthProtocol.readLine(reader, 2048) ?: return null
-                if (header.isEmpty()) ended = true
-                else if (header.substringBefore(':').equals("Host", true)) {
-                    if (host != null) return null
-                    host = header.substringAfter(':').trim()
-                }
-            }
-        }
-        val result = if (ended && host == "127.0.0.1:$port") ChatGptOAuthProtocol.callback(line[1], state, priorClient) else null
-        val status = if (result == null) "400 Bad Request" else "200 OK"
-        val text = if (result == null) "Solicitud no válida." else "Puedes cerrar esta pestaña y volver a Basadrito para ver el resultado."
-        val body = text.toByteArray(Charsets.UTF_8)
-        client.getOutputStream().use { out ->
-            out.write(("HTTP/1.1 $status\r\nContent-Type: text/plain; charset=utf-8\r\n" +
-                "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\n" +
-                "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
-            out.write(body)
-        }
-        return result
-    }
-
     suspend fun ask(account: String, question: String): String = withContext(Dispatchers.IO) {
-        val session = synchronized(sessions) { sessions[account] }
-        if (session == null || session.expires <= now() + 30) return@withContext "Vuelve a conectar ChatGPT para continuar."
-        if (session.paused) return@withContext "El uso de ChatGPT está pausado. Revisa tus límites en el selector de modos antes de reconectar."
+        val session = try { activeSession(account) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { return@withContext "No se pudo renovar ChatGPT. Reintenta en unos minutos." }
+        if (session == null) return@withContext "Vuelve a conectar ChatGPT para continuar."
+        if (session.retryAt > now()) return@withContext "El uso de ChatGPT está pausado. Revisa tus límites en el selector de modos antes de reconectar."
         val input = JSONArray().put(JSONObject().put("role", "user").put("content", question))
-        val body = JSONObject().put("model", session.model).put("input", input).put("store", false).put("stream", true)
+        val body = JSONObject().put("model", session.model).put("instructions", CONSULTANT_INSTRUCTIONS).put("input", input).put("store", false).put("stream", true)
         val connection = connection("${ChatGptOAuthProtocol.RESOURCE}/responses", session.token)
         try {
             write(connection, "application/json", body.toString())
@@ -193,11 +192,15 @@ internal class AndroidChatGptPlan(context: Context) {
                     }
                 }
                 401, 403 -> {
-                    synchronized(sessions) { if (sessions[account] === session) sessions.remove(account) }
+                    authLock.withLock {
+                        if (synchronized(sessions) { sessions[account] === session }) {
+                            storage.read(scope(account))?.let { clearTokens(account, JSONObject(it)) }
+                        }
+                    }
                     "Se perdió el permiso de ChatGPT. Vuelve a conectar tu cuenta."
                 }
                 429 -> {
-                    session.paused = true
+                    session.retryAt = now() + (connection.getHeaderField("Retry-After")?.toLongOrNull() ?: 60L).coerceIn(1, 86400)
                     "Alcanzaste un límite de ChatGPT. Revisa tu uso desde el selector de modos."
                 }
                 else -> "ChatGPT no pudo responder ahora. Puedes seguir en modo básico."

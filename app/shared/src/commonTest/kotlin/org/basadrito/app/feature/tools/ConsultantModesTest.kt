@@ -90,4 +90,29 @@ class ConsultantModesTest {
         assertFalse(state.ready)
         assertEquals(1, platform.sentToChatGpt.size)
     }
+
+    @Test fun routerRequiresExplicitPaymentAndSendsOnlySelectedContext() = runTest {
+        val platform = Platform()
+        val router = object : ConsultantModePlatform by platform {
+            override val supportsRouter = true
+            override suspend fun routerConnected(scope: String) = scope == "a"
+            override suspend fun askRouter(scope: String, question: String, model: String): String {
+                platform.sent += question
+                return model
+            }
+        }
+        val modes = ConsultantModes(router, "a")
+        assertFalse(modes.chooseRouter("provider/paid", false).ready)
+        assertTrue(modes.chooseRouter(FREE_ROUTER, false).ready)
+        modes.confirm("Prioriza mis tareas", mapOf("Notas" to "Nota 12", "Tareas" to "Ensayo", "Privado" to "x@y.org"))
+        assertFalse("Privado" in modes.contextOptions)
+        val grant = assertNotNull(modes.authorize(setOf("Tareas", "Privado")))
+        assertEquals(FREE_ROUTER, modes.askExternal(grant))
+        assertTrue("Ensayo" in platform.sent.single())
+        assertFalse("Nota 12" in platform.sent.single())
+        assertFalse("x@y.org" in platform.sent.single())
+        assertTrue(modes.chooseRouter("provider/paid", true).ready)
+        assertEquals(FREE_ROUTER, ConsultantModes(router, "a").routerModel)
+        assertFalse(ConsultantModes(router, "b").ready)
+    }
 }

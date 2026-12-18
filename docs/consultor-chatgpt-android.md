@@ -1,13 +1,10 @@
-# Consultor Android: ChatGPT con una cuenta propia
+# Consultor en Android
 
-Este borrador usa [el flujo OSS oficial](https://developers.openai.com/siwc/token-sharing-open-source/sign-in), que registra al cliente y devuelve al navegador a un listener de loopback del dispositivo. No usa una clave API del usuario, cookies de ChatGPT ni el servidor de Basadrito. No usa el otro flujo de [Android App Links](https://developers.openai.com/siwc/native-mobile), que requiere un cliente público registrado y una URL HTTPS verificada.
+Las consultas directas sobre notas, tareas y materiales se resuelven en el dispositivo. Al pedir ayuda para analizar o priorizar se puede elegir un proveedor externo. La confirmación muestra la pregunta y permite añadir por separado datos de Intranet, pendientes de Moodle, cursos, resultados y los últimos mensajes del hilo. Todas las casillas comienzan desactivadas. El proveedor recibe las instrucciones del Consultor y el contenido autorizado.
 
-## Comportamiento
-
-- La cuarta opción abre el navegador del sistema para autenticar y autorizar. Usa PKCE S256, state y nonce, y verifica la firma e identidad del token contra las claves públicas de OpenAI. La opción solo queda lista si se acepta el permiso de uso del plan y hay un modelo disponible. La cuenta y el plan deben ser elegibles.
-- Para este borrador, el token de acceso queda en memoria mientras el Consultor está abierto. Si se cierra o expira, se solicita volver a conectar; no se implementa renovación automática. Se conserva únicamente la identidad de registro cifrada por perfil local para evitar registrar otro cliente al reconectar. «Desvincular ChatGPT» elimina el registro local; el acceso del cliente se puede administrar desde ChatGPT.
-- Cada consulta externa exige confirmación. El proveedor recibe ese mensaje, no el historial de Basadrito ni los registros académicos recuperados por la app. No lee conversaciones previas de ChatGPT. Sin contexto externo de las rondas anteriores, una repregunta genérica debe explicitar su contexto.
-- La app usa el catálogo del usuario y la [Responses API pública](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) con streaming y sin almacenamiento solicitado. Solo completa el mensaje al recibir el evento final de éxito. Ante un error no cambia a Gemini ni a otro mecanismo de cobro.
+- [ChatGPT para aplicaciones de código abierto](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) comprueba la identidad y los permisos del plan mediante OAuth con PKCE. La sesión se guarda cifrada por perfil con Android Keystore y se renueva al consultar. Desvincular elimina las credenciales locales. Gestiona los permisos remotos en ChatGPT.
+- [OpenRouter](https://openrouter.ai/docs/use-cases/oauth-pkce) abre el navegador y devuelve una clave personal mediante PKCE. Se almacena cifrada por perfil. El modelo predeterminado es `openrouter/free`. Para un identificador sin sufijo `:free` se requiere autorización de pago por sesión. Elimina la clave local con Desvincular y revócala desde el panel de OpenRouter.
+- Gemini admite una clave manual durante la sesión del Consultor. Ningún error provoca un cambio automático de proveedor.
 
 ## Validación en teléfono antes de fusionar
 
@@ -16,3 +13,5 @@ Este borrador usa [el flujo OSS oficial](https://developers.openai.com/siwc/toke
 3. En una cuenta de prueba elegible, elegir ChatGPT. Autorizar en el navegador, volver a Basadrito y confirmar el estado. Enviar una pregunta de prueba que no contenga datos personales. Debe pedir confirmación y producir una respuesta dentro del Consultor.
 4. Probar una denegación, cancelación o cuenta sin permiso: no debe haber inferencia. Cancelar una confirmación no debe generar una llamada; preguntar por notas debe seguir usando la vía local. Desvincular y confirmar que no se puede enviar sin conectar otra vez.
 5. Capturar el chat real con teclado abierto y cerrado usando datos de prueba. No adjuntar un historial con información personal.
+6. Conectar OpenRouter, cancelar y repetir. Verificar que al reabrir se conserva la conexión pero se restablece el modelo gratuito. Desvincular y comprobar que el perfil de otro usuario no cambia.
+7. Probar «prioriza mis tareas» y marcar únicamente pendientes. Verificar que los datos de notas, mensajes anteriores y asistencia quedan fuera del envío.

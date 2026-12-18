@@ -11,7 +11,14 @@ import org.json.JSONException
 import org.json.JSONObject
 
 internal class AndroidConsultantModes(context: Context) : ConsultantModePlatform {
+    private val router = AndroidOpenRouter(context.applicationContext)
+    override val supportsRouter = true
+    override suspend fun routerConnected(scope: String) = router.connected(scope)
+    override suspend fun connectRouter(scope: String) = router.connect(scope)
+    override suspend fun disconnectRouter(scope: String) = router.disconnect(scope)
+    override suspend fun askRouter(scope: String, question: String, model: String) = router.ask(scope, question, model)
     private val chatGpt = AndroidChatGptPlan(context)
+    override suspend fun restoreChatGpt(scope: String) = chatGpt.restore(scope)
     override val supportsChatGpt = true
     override fun hasChatGptSession(scope: String) = chatGpt.connected(scope)
     override suspend fun connectChatGpt(scope: String) = chatGpt.connect(scope)
@@ -26,6 +33,7 @@ internal class AndroidConsultantModes(context: Context) : ConsultantModePlatform
         prefs.edit().putString(consultantAccountKey(scope), mode).apply()
     }
     suspend fun delete(scope: String) {
+        router.disconnect(scope)
         chatGpt.disconnect(scope)
         check(prefs.edit().remove(consultantAccountKey(scope)).commit())
     }
@@ -42,7 +50,7 @@ internal class AndroidConsultantModes(context: Context) : ConsultantModePlatform
             client.doOutput = true
             client.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             client.setRequestProperty("x-goog-api-key", apiKey)
-            val body = """{"contents":[{"role":"user","parts":[{"text":${JSONObject.quote(question)}}]}],"generationConfig":{"maxOutputTokens":512}}"""
+            val body = """{"systemInstruction":{"parts":[{"text":${JSONObject.quote(org.basadrito.app.feature.tools.CONSULTANT_INSTRUCTIONS)}}]},"contents":[{"role":"user","parts":[{"text":${JSONObject.quote(question)}}]}],"generationConfig":{"maxOutputTokens":512}}"""
             val payload = body.toByteArray(Charsets.UTF_8)
             client.setFixedLengthStreamingMode(payload.size)
             client.outputStream.use { it.write(payload) }

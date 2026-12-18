@@ -12,12 +12,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import org.basadrito.app.domain.academic.CourseContentSection
 
 @Composable
 internal fun ConsultantModePicker(modes: ConsultantModes, onDismiss: () -> Unit, onSelected: () -> Unit) {
     var configuring by remember { mutableStateOf(false) }
     var key by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
+    var model by remember { mutableStateOf(modes.routerModel) }
+    var paid by remember { mutableStateOf(false) }
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var connecting by remember { mutableStateOf(false) }
@@ -42,11 +46,58 @@ internal fun ConsultantModePicker(modes: ConsultantModes, onDismiss: () -> Unit,
                     if (invalid) Text("Revisa el formato de tu clave Gemini.")
                     TextButton(onClick = { uri.openUri("https://aistudio.google.com/apikey") }) { Text("Abrir Google AI Studio") }
                 } else {
-                    OutlinedButton(onClick = { modes.chooseBasic(); onSelected() }, modifier = Modifier.fillMaxWidth()) { Text("1. Básico") }
+                    OutlinedButton(onClick = { modes.chooseBasic(); onSelected() }, modifier = Modifier.fillMaxWidth()) { Text("Básico") }
                     Text("Consulta tus datos disponibles sin enviarlos a otro servicio.")
-                    OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("2. Modelo local · Bloqueado") }
-                    OutlinedButton(onClick = { configuring = true }, enabled = modes.supportsByok, modifier = Modifier.fillMaxWidth()) { Text("3. BYOK · Tu clave Gemini") }
-                    Text(if (modes.supportsByok) "Solo se envía la pregunta que apruebes, no tus datos académicos ni tu historial." else "La clave propia no está disponible en esta plataforma.")
+                    if (modes.supportsRouter) {
+                        Button(
+                            enabled = !connecting && validRouterModel(model, paid),
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                connecting = true
+                                scope.launch {
+                                    try {
+                                        val result = modes.chooseRouter(model, paid)
+                                        if (result.ready) onSelected() else connectionMessage = result.message
+                                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                    catch (_: Exception) { connectionMessage = "No se pudo acceder a la conexión." }
+                                    finally { connecting = false }
+                                }
+                            },
+                        ) { Text(if (modes.routerConnected) "Usar OpenRouter" else "Continuar con OpenRouter") }
+                        Text("Modelos gratuitos con límite de uso. La clave de tu cuenta se guarda cifrada en este dispositivo.")
+                        OutlinedTextField(
+                            value = model,
+                            onValueChange = { model = it.trim(); paid = false },
+                            label = { Text("Modelo de OpenRouter") },
+                            singleLine = true,
+                            enabled = !connecting,
+                            isError = !validRouterModel(model, true),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (model != FREE_ROUTER) {
+                            TextButton(enabled = !connecting, onClick = { model = FREE_ROUTER; paid = false }) { Text("Volver a selección gratuita") }
+                            if (!model.endsWith(":free")) Row {
+                                Checkbox(checked = paid, enabled = !connecting, onCheckedChange = { paid = it })
+                                Text("Permitir que este modelo use mis créditos en esta sesión")
+                            }
+                        }
+                        TextButton(onClick = { uri.openUri("https://openrouter.ai/models") }) { Text("Consultar modelos y precios") }
+                        if (modes.routerConnected) {
+                            TextButton(onClick = { uri.openUri("https://openrouter.ai/activity") }) { Text("Ver consumo en OpenRouter") }
+                            TextButton(enabled = !connecting, onClick = {
+                                scope.launch {
+                                    try {
+                                        modes.disconnectRouter()
+                                        connectionMessage = "Clave local eliminada. Puedes revocarla en OpenRouter."
+                                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                    catch (_: Exception) { connectionMessage = "No se pudo eliminar la clave." }
+                                }
+                            }) { Text("Desvincular OpenRouter") }
+                            TextButton(onClick = { uri.openUri("https://openrouter.ai/keys") }) { Text("Administrar claves") }
+                        }
+                    }
+                    OutlinedButton(onClick = { configuring = true }, enabled = modes.supportsByok, modifier = Modifier.fillMaxWidth()) { Text("Usar mi clave de Gemini") }
+                    Text(if (modes.supportsByok) "Elige qué contexto compartir antes de enviar." else "La clave propia no está disponible en esta plataforma.")
                     OutlinedButton(
                         onClick = {
                             connecting = true
@@ -60,9 +111,9 @@ internal fun ConsultantModePicker(modes: ConsultantModes, onDismiss: () -> Unit,
                         },
                         enabled = modes.supportsChatGpt && !connecting,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (connecting) "Esperando autorización…" else "4. Continuar con ChatGPT") }
+                    ) { Text(if (connecting) "Esperando autorización…" else "Continuar con ChatGPT") }
                     Text(
-                        if (modes.supportsChatGpt) "Autoriza en el navegador y vuelve a Basadrito. Se necesita un plan elegible; no se importan tus chats."
+                        if (modes.supportsChatGpt) "Autoriza en el navegador y vuelve a Basadrito. ChatGPT comprobará tu acceso. La sesión se guarda cifrada hasta desvincularla. No se importan tus chats."
                         else "La conexión con ChatGPT todavía no está disponible en esta plataforma."
                     )
                     connectionMessage?.let { Text(it) }
@@ -70,7 +121,7 @@ internal fun ConsultantModePicker(modes: ConsultantModes, onDismiss: () -> Unit,
                         TextButton(onClick = { uri.openUri("https://chatgpt.com/settings/usage") }) { Text("Administrar uso de ChatGPT") }
                         TextButton(enabled = !connecting, onClick = {
                             scope.launch {
-                                try { modes.disconnectChatGpt(); connectionMessage = "Cuenta desvinculada de este dispositivo." }
+                                try { modes.disconnectChatGpt(); connectionMessage = "Conexión local eliminada. Revoca también el acceso desde ChatGPT." }
                                 catch (error: kotlinx.coroutines.CancellationException) { throw error }
                                 catch (_: Exception) { connectionMessage = "No se pudo quitar la conexión local. Reintenta." }
                             }
@@ -93,21 +144,67 @@ internal fun ConsultantModePicker(modes: ConsultantModes, onDismiss: () -> Unit,
 }
 
 @Composable
-internal fun ConsultantExternalConfirmation(modes: ConsultantModes, onConfirmed: (AuthorizedConsultantQuestion) -> Unit) {
+internal fun ConsultantExternalConfirmation(
+    modes: ConsultantModes,
+    courses: List<Pair<Int, String>>,
+    loadContents: suspend (Int) -> Result<List<CourseContentSection>>,
+    onConfirmed: (AuthorizedConsultantQuestion) -> Unit,
+) {
     val pending = modes.pending ?: return
     val warning = consultantQuestionWarning(pending)
+    var selected by remember(pending) { mutableStateOf(emptySet<String>()) }
     val provider = modes.providerLabel
+    val scope = rememberCoroutineScope()
+    var picking by remember(pending) { mutableStateOf(false) }
+    var loading by remember(pending) { mutableStateOf(false) }
+    var status by remember(pending) { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = modes::dismissConfirmation,
         title = { Text(if (warning == null) "¿Enviar a $provider?" else "Revisa tu pregunta") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(warning ?: "Se enviará solo este mensaje a $provider. No incluyas notas, credenciales ni datos personales.")
-                Text(pending, Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()))
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(warning ?: "Se enviará tu pregunta y solo los datos que marques. Evita compartir credenciales.")
+                if (modes.mode == ConsultantMode.ROUTER) Text("Modelo · ${modes.routerModel}")
+                Text(pending)
+                if (warning == null) modes.contextOptions.forEach { (name, data) ->
+                    Row {
+                        Checkbox(checked = name in selected, onCheckedChange = {
+                            selected = if (it) selected + name else selected - name
+                        })
+                        Text(name)
+                    }
+                    if (name in selected) Text(data, style = MaterialTheme.typography.bodySmall)
+                }
+                if (warning == null && courses.isNotEmpty()) {
+                    TextButton(enabled = !loading, onClick = { picking = !picking }) {
+                        Text(if (picking) "Cerrar cursos" else "Consultar materiales de Moodle")
+                    }
+                    if (picking) courses.forEach { (id, name) ->
+                        TextButton(enabled = !loading, onClick = {
+                            loading = true
+                            status = "Consultando $name…"
+                            scope.launch {
+                                try {
+                                    val sections = withTimeoutOrNull(12000) { loadContents(id).getOrNull() }
+                                    val titles = sections.orEmpty().flatMap { section ->
+                                        section.modules.map { module -> "${section.name} · ${module.name}" }
+                                    }.take(15).joinToString("\n").take(1100)
+                                    status = if (modes.addCourseContext(pending, "Moodle · $name", titles)) {
+                                        picking = false
+                                        "Marca los títulos del curso para incluirlos. Los archivos se quedan en tu dispositivo."
+                                    } else "No se encontraron títulos que se puedan compartir."
+                                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                catch (_: Exception) { status = "No se pudo consultar Moodle." }
+                                finally { loading = false }
+                            }
+                        }) { Text(name) }
+                    }
+                    if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall)
+                }
             }
         },
         confirmButton = {
-            if (warning == null) TextButton(onClick = { modes.authorize()?.let(onConfirmed) }) { Text("Enviar a $provider") }
+            if (warning == null) TextButton(enabled = !loading, onClick = { modes.authorize(selected)?.let(onConfirmed) }) { Text("Enviar a $provider") }
         },
         dismissButton = { TextButton(onClick = modes::dismissConfirmation) { Text("Cancelar") } },
     )
