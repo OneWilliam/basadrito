@@ -12,6 +12,7 @@
 
   // Los títulos de portada coinciden con los de Novedades en la app.
   const coverTitles = new Map([
+    ['v0.1.0-beta.7', 'Consultor académico'],
     ['v0.1.0-beta.6', 'Búsqueda global'],
     ['v0.1.0-beta.5', 'Personas y mensajes'],
     ['v0.1.0-beta.4', 'Tu aula virtual'],
