@@ -1,8 +1,14 @@
 name: Probar Basadrito en iOS
 
 on:
-  push:
-    branches: [test/ios-ipa]
+  workflow_call:
+    inputs:
+      base:
+        type: string
+        required: true
+      code:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       device:
@@ -21,7 +27,11 @@ concurrency:
 
 jobs:
   device:
-    if: github.event_name == 'push' || inputs.device == 'IPA'
+    if: inputs.base || inputs.device == 'IPA'
+    env:
+      CONFIGURATION: ${{ inputs.base && 'Release' || 'Debug' }}
+      BUILD_NUMBER: ${{ inputs.code || github.run_number }}
+      VERSION: ${{ inputs.base || '1.0' }}
     runs-on: macos-26
     timeout-minutes: 75
     steps:
@@ -36,7 +46,7 @@ jobs:
       - name: Reservar memoria para Kotlin/Native en el runner
         run: |
           mkdir -p "$HOME/.gradle"
-          echo 'org.gradle.jvmargs=-Xmx4096m -XX:+UseCompactObjectHeaders -Dfile.encoding=UTF-8' >> "$HOME/.gradle/gradle.properties"
+          echo 'org.gradle.jvmargs=-Xmx5120m -XX:+UseCompactObjectHeaders -Dfile.encoding=UTF-8' >> "$HOME/.gradle/gradle.properties"
           echo 'org.gradle.workers.max=1' >> "$HOME/.gradle/gradle.properties"
       - name: Compilar para un iPhone físico
         shell: bash
@@ -44,10 +54,10 @@ jobs:
           set -euo pipefail
           xcodebuild -version
           xcodebuild -project app/iosApp/iosApp.xcodeproj -scheme iosApp \
-            -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' \
+            -configuration "$CONFIGURATION" -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/Basadrito" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" MARKETING_VERSION="$VERSION" \
             'FRAMEWORK_SEARCH_PATHS=$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)' \
             build
       - name: Verificar y empaquetar IPA para firma local
@@ -57,21 +67,25 @@ jobs:
           mkdir -p package/Payload
           cd package
           app=Payload/Basadrito.app
-          ditto "$RUNNER_TEMP/Basadrito/Build/Products/Debug-iphoneos/Basadrito.app" "$app"
+          ditto "$RUNNER_TEMP/Basadrito/Build/Products/$CONFIGURATION-iphoneos/Basadrito.app" "$app"
           xcrun lipo "$app/Basadrito" -verify_arch arm64
           test "$(plutil -extract DTPlatformName raw "$app/Info.plist")" = iphoneos
-          zip -qry Basadrito-unsigned.ipa Payload
-          unzip -tq Basadrito-unsigned.ipa
-          shasum -a 256 Basadrito-unsigned.ipa > Basadrito-unsigned.ipa.sha256
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = "$VERSION"
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$BUILD_NUMBER"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = org.basadrito.app.Basadrito
+          test -d "$app/compose-resources"
+          zip -qry Basadrito-iOS-unsigned.ipa Payload
+          unzip -tq Basadrito-iOS-unsigned.ipa
+          shasum -a 256 Basadrito-iOS-unsigned.ipa > Basadrito-iOS-unsigned.ipa.sha256
       - uses: actions/upload-artifact@v7
         with:
           name: Basadrito-iOS-IPA-${{ github.run_number }}
-          path: package/Basadrito-unsigned.ipa*
+          path: package/Basadrito-iOS-unsigned.ipa*
           if-no-files-found: error
           retention-days: 7
 
   simulator:
-    if: github.event_name == 'workflow_dispatch' && inputs.device != 'IPA'
+    if: inputs.device == 'iPhone' || inputs.device == 'iPad'
     runs-on: macos-26
     timeout-minutes: 55
     env:
