@@ -221,3 +221,4 @@ dd { color: var(--muted); line-height: 1.45; }
 
 .ios-source { line-height: 1.6; font-size: .9rem; }
 .ios-source a { margin-inline-start: .5em; text-decoration: underline; }
+.topbar a[aria-current="page"] { color: var(--accent); text-decoration: underline; }
