@@ -8,10 +8,8 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
-import java.net.URL
 import java.security.SecureRandom
 import java.util.UUID
-import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -21,6 +19,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.basadrito.app.ChatGptOAuthProtocol.Callback
 import org.basadrito.app.feature.tools.ConsultantChatGptConnection
+import org.basadrito.app.feature.tools.ConsultantToolSpec
 import org.basadrito.app.feature.tools.CONSULTANT_INSTRUCTIONS
 import org.json.JSONArray
 import org.json.JSONObject
@@ -32,23 +31,10 @@ internal class AndroidChatGptPlan(context: Context) {
     private val authLock = Mutex()
     private val secure = SecureRandom()
     private val sessions = mutableMapOf<String, Session>()
-
     private class Session(val token: String, val expires: Long, val model: String) {
         @Volatile var retryAt = 0L
     }
 
-    private fun <T> retryIo(times: Int = 6, block: () -> T): T {
-        var last: java.io.IOException? = null
-        for (attempt in 0 until times) {
-            try {
-                return block()
-            } catch (error: java.net.UnknownHostException) {
-                last = error
-                if (attempt < times - 1) Thread.sleep(1_000L * (attempt + 1))
-            }
-        }
-        throw last!!
-    }
 
     private fun random() = ChatGptOAuthProtocol.encode(ByteArray(32).also(secure::nextBytes))
     private fun scope(account: String) = "chatgpt-registration:$account"
@@ -231,35 +217,157 @@ internal class AndroidChatGptPlan(context: Context) {
         if (session.retryAt > now()) return@withContext "El uso de ChatGPT está pausado. Revisa tus límites en el selector de modos antes de reconectar."
         val input = JSONArray().put(JSONObject().put("role", "user").put("content", question))
         val body = JSONObject().put("model", session.model).put("instructions", CONSULTANT_INSTRUCTIONS).put("input", input).put("store", false).put("stream", true)
-        val connection = connection("${ChatGptOAuthProtocol.RESOURCE}/responses", session.token)
+        val request = jsonRequest(
+            "${ChatGptOAuthProtocol.RESOURCE}/responses",
+            body.toString(),
+            "application/json; charset=utf-8",
+            session.token,
+        )
         try {
-            write(connection, "application/json", body.toString())
-            when (connection.responseCode) {
-                200 -> {
-                    val coroutine = currentCoroutineContext()
-                    connection.inputStream.bufferedReader(Charsets.UTF_8).use {
-                        ChatGptOAuthProtocol.completedText(it) { coroutine.ensureActive() }
-                    }
-                }
-                401, 403 -> {
-                    authLock.withLock {
-                        if (synchronized(sessions) { sessions[account] === session }) {
-                            storage.read(scope(account))?.let { clearTokens(account, JSONObject(it)) }
+            httpExecute(request).use { response ->
+                when (response.code) {
+                    200 -> {
+                        val coroutine = currentCoroutineContext()
+                        response.body!!.byteStream().bufferedReader(Charsets.UTF_8).use {
+                            ChatGptOAuthProtocol.completedText(it) { coroutine.ensureActive() }
                         }
                     }
-                    "Se perdió el permiso de ChatGPT. Vuelve a conectar tu cuenta."
+                    401, 403 -> {
+                        authLock.withLock {
+                            if (synchronized(sessions) { sessions[account] === session }) {
+                                storage.read(scope(account))?.let { clearTokens(account, JSONObject(it)) }
+                            }
+                        }
+                        "Se perdió el permiso de ChatGPT. Vuelve a conectar tu cuenta."
+                    }
+                    429 -> {
+                        session.retryAt = now() + (response.header("Retry-After")?.toLongOrNull() ?: 60L).coerceIn(1, 86400)
+                        "Alcanzaste un límite de ChatGPT. Revisa tu uso desde el selector de modos."
+                    }
+                    else -> "ChatGPT no pudo responder ahora. Puedes seguir en modo básico."
                 }
-                429 -> {
-                    session.retryAt = now() + (connection.getHeaderField("Retry-After")?.toLongOrNull() ?: 60L).coerceIn(1, 86400)
-                    "Alcanzaste un límite de ChatGPT. Revisa tu uso desde el selector de modos."
-                }
-                else -> "ChatGPT no pudo responder ahora. Puedes seguir en modo básico."
             }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
             "ChatGPT no completó la respuesta. Revisa tu conexión o usa el modo básico."
-        } finally { connection.disconnect() }
+        }
+    }
+
+    suspend fun askWithTools(
+        account: String,
+        question: String,
+        tools: List<ConsultantToolSpec>,
+        resolve: suspend (String) -> String?,
+    ): String = withContext(Dispatchers.IO) {
+        val session = try { activeSession(account) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { return@withContext "No se pudo renovar ChatGPT. Reintenta en unos minutos." }
+        if (session == null) return@withContext "Vuelve a conectar ChatGPT para continuar."
+        if (session.retryAt > now()) return@withContext "El uso de ChatGPT está pausado. Revisa tus límites en el selector de modos antes de reconectar."
+        try {
+            val input = JSONArray().put(JSONObject().put("role", "user").put("content", question))
+            val definitions = JSONArray()
+            tools.forEach { tool ->
+                definitions.put(
+                    JSONObject()
+                        .put("type", "function")
+                        .put("name", tool.name)
+                        .put("description", tool.description)
+                        .put(
+                            "parameters",
+                            JSONObject()
+                                .put("type", "object")
+                                .put("properties", JSONObject())
+                                .put("additionalProperties", false),
+                        )
+                )
+            }
+            var answer: String? = null
+            var round = 0
+            while (round < 4 && answer == null) {
+                round++
+                val payload = JSONObject()
+                    .put("model", session.model)
+                    .put(
+                        "instructions",
+                        CONSULTANT_INSTRUCTIONS +
+                            " Puedes pedir datos académicos con las funciones disponibles; no inventes datos.",
+                    )
+                    .put("input", input)
+                    .put("store", false)
+                    .put("stream", false)
+                if (tools.isNotEmpty()) payload.put("tools", definitions).put("tool_choice", "auto")
+                val request = jsonRequest(
+                    "${ChatGptOAuthProtocol.RESOURCE}/responses",
+                    payload.toString(),
+                    "application/json; charset=utf-8",
+                    session.token,
+                )
+                val response = httpExecute(request).use { r ->
+                    val code = r.code
+                    val text = r.body?.string().orEmpty()
+                    if (code == 401 || code == 403) {
+                        authLock.withLock {
+                            if (synchronized(sessions) { sessions[account] === session }) {
+                                storage.read(scope(account))?.let { clearTokens(account, JSONObject(it)) }
+                            }
+                        }
+                        return@withContext "Se perdió el permiso de ChatGPT. Vuelve a conectar tu cuenta."
+                    }
+                    if (code == 429) {
+                        val retry = r.header("Retry-After")?.toLongOrNull() ?: 60L
+                        session.retryAt = now() + retry.coerceIn(1, 86400)
+                        return@withContext "Alcanzaste un límite de ChatGPT. Revisa tu uso desde el selector de modos."
+                    }
+                    if (code != 200) return@withContext "ChatGPT no pudo responder ahora. Puedes seguir en modo básico."
+                    JSONObject(text)
+                }
+                val output = response.optJSONArray("output")
+                val calls = mutableListOf<JSONObject>()
+                val texts = mutableListOf<String>()
+                if (output != null) {
+                    for (i in 0 until output.length()) {
+                        val item = output.optJSONObject(i) ?: continue
+                        when (item.optString("type")) {
+                            "function_call" -> calls += item
+                            "message" -> {
+                                val content = item.optJSONArray("content") ?: continue
+                                for (j in 0 until content.length()) {
+                                    val part = content.optJSONObject(j) ?: continue
+                                    val value = part.optString("text").ifBlank { part.optString("refusal") }
+                                    if (value.isNotBlank()) texts += value
+                                }
+                            }
+                        }
+                    }
+                }
+                if (calls.isEmpty()) {
+                    answer = texts.joinToString("\n").trim().ifBlank {
+                        response.optString("output_text").trim().ifBlank { "ChatGPT no devolvió texto." }
+                    }
+                    break
+                }
+                if (output != null) {
+                    for (i in 0 until output.length()) output.optJSONObject(i)?.let { input.put(it) }
+                }
+                calls.forEach { call ->
+                    val name = call.optString("name")
+                    val data = resolve(name) ?: "No hay datos disponibles para esa función."
+                    input.put(
+                        JSONObject()
+                            .put("type", "function_call_output")
+                            .put("call_id", call.optString("call_id"))
+                            .put("output", data)
+                    )
+                }
+            }
+            answer ?: "ChatGPT no terminó la consulta. Intenta de nuevo."
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            "ChatGPT no completó la respuesta. Revisa tu conexión o usa el modo básico."
+        }
     }
 
     private fun chooseModel(catalog: JSONObject): String? {
@@ -274,52 +382,15 @@ internal class AndroidChatGptPlan(context: Context) {
     private class HttpFailure(val status: Int, val body: String = "") :
         IOException("HTTP $status: $body")
 
-    private fun connection(url: String, bearer: String?): HttpsURLConnection {
-        // El DNS del dispositivo puede fallar un instante al volver del navegador: se reintenta.
-        val host = URL(url).host
-        retryIo { InetAddress.getByName(host) }
-        return (URL(url).openConnection() as HttpsURLConnection).apply {
-            instanceFollowRedirects = false
-            connectTimeout = 10_000
-            readTimeout = 30_000
-            setRequestProperty("Cache-Control", "no-store")
-            if (bearer != null) setRequestProperty("Authorization", "Bearer $bearer")
-        }
-    }
-
-    private fun write(client: HttpsURLConnection, type: String, text: String) {
-        client.requestMethod = "POST"
-        client.doOutput = true
-        client.setRequestProperty("Content-Type", "$type; charset=utf-8")
-        val body = text.toByteArray(Charsets.UTF_8)
-        try {
-            client.setFixedLengthStreamingMode(body.size)
-            client.outputStream.use { it.write(body) }
-        } finally { body.fill(0) }
-    }
-
     private fun json(url: String, form: String? = null, bearer: String? = null): JSONObject {
-        val client = connection(url, bearer)
-        try {
-            if (form != null) write(client, "application/x-www-form-urlencoded", form)
-            val status = client.responseCode
+        val request = jsonRequest(url, form, "application/x-www-form-urlencoded; charset=utf-8", bearer)
+        httpExecute(request).use { response ->
+            val status = response.code
             if (status != 200) {
-                val detail = runCatching {
-                    client.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(500) }
-                }.getOrNull().orEmpty()
+                val detail = runCatching { response.body?.string()?.take(500) }.getOrNull().orEmpty()
                 throw HttpFailure(status, detail)
             }
-            return client.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                val buffer = CharArray(4096)
-                val text = StringBuilder()
-                while (true) {
-                    val count = reader.read(buffer)
-                    if (count < 0) break
-                    require(text.length + count < 1048576)
-                    text.append(buffer, 0, count)
-                }
-                JSONObject(text.toString())
-            }
-        } finally { client.disconnect() }
+            return JSONObject(response.bodyTextLimited())
+        }
     }
 }

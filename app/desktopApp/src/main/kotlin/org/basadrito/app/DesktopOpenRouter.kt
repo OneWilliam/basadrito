@@ -4,9 +4,7 @@ import java.net.URI
 import java.net.URLDecoder
 import java.net.InetAddress
 import java.net.ServerSocket
-import java.net.URL
 import java.security.SecureRandom
-import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -17,6 +15,9 @@ import kotlinx.coroutines.withContext
 import org.basadrito.app.feature.tools.CONSULTANT_INSTRUCTIONS
 import org.basadrito.app.feature.tools.ConsultantToolSpec
 import org.basadrito.app.feature.tools.ConsultantChatGptConnection
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -199,36 +200,17 @@ internal class DesktopOpenRouter {
     private class Status(val code: Int, val body: String = "") : Exception("HTTP $code: $body")
 
     private fun post(endpoint: String, body: JSONObject, key: String? = null): JSONObject {
-        val conn = URL("https://openrouter.ai/api/v1/$endpoint").openConnection() as HttpsURLConnection
-        try {
-            conn.instanceFollowRedirects = false
-            conn.connectTimeout = 10000
-            conn.readTimeout = 45000
-            conn.requestMethod = "POST"
-            conn.doOutput = true
-            conn.setRequestProperty("Content-Type", "application/json")
-            conn.setRequestProperty("X-Title", "Basadrito")
-            if (key != null) conn.setRequestProperty("Authorization", "Bearer $key")
-            conn.outputStream.use { it.write(body.toString().encodeToByteArray()) }
-            if (conn.responseCode != 200) {
-                val detail = runCatching {
-                    conn.errorStream?.bufferedReader()?.use { it.readText().take(400) }
-                }.getOrNull().orEmpty()
-                throw Status(conn.responseCode, detail)
+        val builder = Request.Builder()
+            .url("https://openrouter.ai/api/v1/$endpoint")
+            .header("X-Title", "Basadrito")
+            .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+        if (key != null) builder.header("Authorization", "Bearer $key")
+        httpExecute(builder.build()).use { response ->
+            if (response.code != 200) {
+                val detail = runCatching { response.body?.string()?.take(400) }.getOrNull().orEmpty()
+                throw Status(response.code, detail)
             }
-            return conn.inputStream.bufferedReader().use { reader ->
-                val buffer = CharArray(4096)
-                val text = StringBuilder()
-                while (true) {
-                    val n = reader.read(buffer)
-                    if (n < 0) break
-                    require(text.length + n < 1048576)
-                    text.append(buffer, 0, n)
-                }
-                JSONObject(text.toString())
-            }
-        } finally {
-            conn.disconnect()
+            return JSONObject(response.bodyTextLimited())
         }
     }
 }
