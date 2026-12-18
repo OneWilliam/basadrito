@@ -2,9 +2,9 @@
   import { onMount } from 'svelte'
   import DitherGradient from './DitherGradient.svelte'
 
-  const repository = 'https://github.com/OneWilliam/basadrito'
-  const releasesUrl = repository + '/releases'
-  const releasesApi = 'https://api.github.com/repos/OneWilliam/basadrito/releases?per_page=100'
+  import Topbar from './Topbar.svelte'
+  import { repository, releasesUrl, fetchReleases } from './releases.js'
+
   const betaTag = /^v\d+\.\d+\.\d+-beta\.\d+$/
   const stableTag = /^v\d+\.\d+\.\d+$/
   const platforms = [
@@ -29,12 +29,7 @@
   })
 
   async function loadReleases(signal) {
-    const response = await fetch(releasesApi, {
-      signal,
-      headers: { Accept: 'application/vnd.github+json' },
-    })
-    if (!response.ok) throw new Error('No se pudo consultar GitHub')
-    const releases = await response.json()
+    const releases = await fetchReleases(signal)
     stable = releases.find((release) =>
       !release.draft && !release.prerelease && stableTag.test(release.tag_name),
     ) ?? null
@@ -54,21 +49,7 @@
 </script>
 
 <a class="skip-link" href="#contenido">Ir al contenido</a>
-<header class="wrap topbar">
-  <a class="brand" href="./">
-    <img src="/basadrito.png" width="33" height="33" alt="" />
-    <span>Basadrito</span>
-  </a>
-  <nav aria-label="Principal">
-    <a href="#funciones">Qué incluye</a>
-    <a class="nav-download" href="#descargas">Descargas</a>
-    <a class="nav-release" href={releasesUrl}>GitHub
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-        <path d="M13 5h6v6M19 5l-8 8M18 14v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />
-      </svg>
-    </a>
-  </nav>
-</header>
+<Topbar />
 
 <main id="contenido">
   <section class="hero" aria-labelledby="hero-title" data-enter>
@@ -127,11 +108,7 @@
             Consultando la versión…
           {/if}
         </p>
-        <a href={releasesUrl}>Historial de versiones
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-            <path d="M13 5h6v6M19 5l-8 8M18 14v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />
-          </svg>
-        </a>
+        <a href="/changelog">Historial de versiones</a>
       </div>
       {#if extraBeta}
         <details class="beta">
