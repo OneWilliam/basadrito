@@ -162,7 +162,7 @@
   .version-index h2, .version-picker label { margin-bottom: 8px; font-size: .9rem; font-weight: 700; color: var(--muted); }
   .version-index ol { display: grid; gap: 4px; max-height: calc(100dvh - 100px); overflow-y: auto; list-style: none; margin: 0; padding: 3px; }
   .version-index a { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 5px 10px; border-radius: 8px; overflow-wrap: anywhere; }
-  .version-index a[aria-current="true"] { color: var(--accent); background: #58202b; box-shadow: inset 3px 0 var(--accent); }
+  .version-index a[aria-current="true"] { color: var(--accent); background: #58202b; }
   .version-index a:focus-visible { outline-offset: -2px; }
   .version-index small { color: var(--muted); font-weight: 500; }
   .version-picker { display: none; }
