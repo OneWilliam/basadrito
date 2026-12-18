@@ -19,6 +19,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,6 +41,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -43,11 +53,15 @@ import androidx.compose.ui.unit.sp
 import kotlin.time.Instant
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlin.coroutines.cancellation.CancellationException
 import org.basadrito.app.designsystem.*
 import org.basadrito.app.designsystem.decimalText
 import org.basadrito.app.designsystem.wholeText
 import org.basadrito.app.domain.academic.AcademicFeed
 import org.basadrito.app.domain.academic.CourseGradeDetail
+import org.basadrito.app.domain.academic.CourseContentSection
+import org.basadrito.app.domain.academic.CourseFile
+import org.basadrito.app.navigation.AppDestination
 import org.basadrito.app.domain.courses.CourseSummary
 import org.basadrito.app.feature.dashboard.courseDisplayName
 import org.basadrito.app.feature.dashboard.globalAttendance
@@ -57,18 +71,33 @@ import org.basadrito.app.feature.dashboard.weightedAverage
  * Consultor de Basadrito con la mascota como persona, en tres vistas: inicio con acciones rápidas,
  * escucha (el STT local llega con el modelo de voz) y chat con respuestas reveladas
  * progresivamente. No hay backend conversacional: el motor responde con plantillas sobre los datos
- * reales de la cuenta y cada respuesta se marca como información local de Basadrito.
+ * de la cuenta y enlaza canales oficiales para las consultas institucionales.
  */
-private data class ConsultantSource(val title: String, val detail: String)
+@Serializable
+private data class ConsultantSource(val title: String, val detail: String, val url: String? = null)
 
+@Serializable
 private data class ChatMessage(
     val id: Int,
     val fromUser: Boolean,
     val text: String,
     val source: ConsultantSource? = null,
+    val previousResults: List<String> = emptyList(),
+    @kotlinx.serialization.Transient val cards: List<ConsultantAcademicCard> = emptyList(),
 )
 
-private data class ConsultantReply(val text: String, val source: ConsultantSource)
+@Serializable
+private data class ConsultantThread(val id: Long, val messages: List<ChatMessage>)
+
+private data class ConsultantRequest(
+    val thread: Long, val question: String, val external: AuthorizedConsultantQuestion?,
+)
+
+private data class ConsultantReply(
+    val text: String,
+    val source: ConsultantSource,
+    val cards: List<ConsultantAcademicCard> = emptyList(),
+)
 
 private enum class ConsultantView {
     Home,
@@ -86,7 +115,8 @@ private fun greetingMessage() =
         fromUser = false,
         text =
             "Hola, soy el consultor de Basadrito. Puedo responderte con la información de tu cuenta: " +
-                "horario, promedio, asistencia, créditos y tareas pendientes.",
+                "horario, promedio, asistencia, créditos y tareas pendientes. " +
+                "También puedo orientarte sobre matrícula, constancias y justificación de faltas.",
         source = localSource("Basadrito › Consultor"),
     )
 
@@ -97,16 +127,57 @@ internal fun ConsultantScreen(
     grades: Result<List<CourseGradeDetail>>?,
     now: Instant,
     onBack: () -> Unit,
-) {
+    accountId: String = "",
+    loadCourseContents: suspend (Int) -> Result<List<CourseContentSection>> = { Result.success(emptyList()) },
+    onNavigate: (AppDestination) -> Unit = {},
+    onOpenFile: ((Int, CourseFile) -> Unit)? = null,
+) = key(accountId) {
     val palette = LocalGlassPalette.current
     var view by rememberSaveable { mutableStateOf(ConsultantView.Home) }
     var draft by rememberSaveable { mutableStateOf("") }
     var messages by remember { mutableStateOf(listOf(greetingMessage())) }
-    var history by remember { mutableStateOf(emptyList<String>()) }
-    var thinking by remember { mutableStateOf(false) }
+    val historyStore = LocalConsultantHistory.current
+    val modes = rememberConsultantModes(accountId)
+    var modePickerOpen by remember { mutableStateOf(false) }
+    var threads by remember { mutableStateOf(emptyList<ConsultantThread>()) }
+    var activeThread by remember { mutableStateOf<Long?>(null) }
+    var nextThread by remember { mutableStateOf(1L) }
+    var historyOpen by remember { mutableStateOf(false) }
+    var historyReady by remember { mutableStateOf(false) }
+    var historyError by remember { mutableStateOf(false) }
+    var revision by remember { mutableStateOf(0) }
+    var thinkingThread by remember { mutableStateOf<Long?>(null) }
     val listState = rememberLazyListState()
-    // Cola de preguntas: cada respuesta se revela completa antes de atender la siguiente.
-    val inbox = remember { Channel<String>(Channel.UNLIMITED) }
+    val inbox = remember { Channel<ConsultantRequest>(capacity = 8) }
+    val currentCourses by rememberUpdatedState(courses)
+    val currentAcademic by rememberUpdatedState(academic)
+    val currentGrades by rememberUpdatedState(grades)
+    val currentTime by rememberUpdatedState(now)
+    val currentCourseContents by rememberUpdatedState(loadCourseContents)
+    LaunchedEffect(historyStore, accountId) {
+        if (historyStore != null && accountId.isNotBlank()) {
+            try {
+                threads = historyStore.read(accountId)?.let { Json.decodeFromString<List<ConsultantThread>>(it) }.orEmpty()
+                nextThread = (threads.maxOfOrNull { it.id } ?: 0L) + 1L
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                historyError = true
+            }
+        }
+        historyReady = true
+    }
+    LaunchedEffect(revision, historyStore, accountId) {
+        if (revision > 0 && historyReady && historyStore != null && accountId.isNotBlank() && !historyError) {
+            try {
+                historyStore.write(accountId, Json.encodeToString(threads))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                historyError = true
+            }
+        }
+    }
     val voice = LocalConsultantVoice.current
     var hablandoId by remember { mutableStateOf<Int?>(null) }
 
@@ -117,42 +188,125 @@ internal fun ConsultantScreen(
 
     fun irAHome() {
         detenerVoz()
+        modes.dismissConfirmation()
+        draft = ""
+        activeThread = null
         view = ConsultantView.Home
         messages = listOf(greetingMessage())
     }
 
-    fun nextMessageId() = (messages.maxOfOrNull { it.id } ?: 0) + 1
+    fun putThread(id: Long, content: List<ChatMessage>) {
+        val limited = content.takeLast(30)
+        threads = (listOf(ConsultantThread(id, limited)) + threads.filterNot { it.id == id }).take(12)
+        if (activeThread == id) messages = limited
+        revision++
+    }
 
-    fun send(raw: String) {
-        val question = raw.trim()
-        if (question.isEmpty()) return
-        messages = messages + ChatMessage(nextMessageId(), true, question)
-        inbox.trySend(question)
-        history = (listOf(question) + history).take(12)
+    fun queue(raw: String, external: AuthorizedConsultantQuestion? = null) {
+        val question = raw.trim().take(1200)
+        if (question.isEmpty() || !historyReady || thinkingThread != null) return
+        val thread = activeThread ?: nextThread
+        if (!inbox.trySend(ConsultantRequest(thread, question, external)).isSuccess) return
+        if (activeThread == null) {
+            activeThread = thread
+            nextThread++
+        }
+        val id = (messages.maxOfOrNull { it.id } ?: 0) + 1
+        putThread(thread, messages + ChatMessage(id, true, question))
+        thinkingThread = thread
         draft = ""
         view = ConsultantView.Chat
     }
 
-    // Pensamiento breve y revelación progresiva: el motor es sincrónico, la
-    // sensación de streaming la da la UI. Cuando haya modelo local esto se
-    // reemplaza por los tokens reales sin tocar la presentación.
-    LaunchedEffect(inbox) {
-        for (question in inbox) {
-            thinking = true
-            delay(650)
-            val reply = consultantReply(question, courses, academic, grades, now)
-            thinking = false
-            val streamingId = nextMessageId()
-            messages = messages + ChatMessage(streamingId, false, "", reply.source)
-            val words = reply.text.split(" ")
-            words.forEachIndexed { index, word ->
-                delay(26L)
-                val revealed = if (index == words.lastIndex) word else "$word "
-                messages = messages.map {
-                    if (it.id == streamingId) it.copy(text = it.text + revealed) else it
-                }
+    fun send(raw: String) {
+        val question = raw.trim()
+        if (question.isEmpty() || thinkingThread != null) return
+        val local = consultantQuestionStaysLocal(question) || isConsultantDocumentQuestion(question)
+        when {
+            modes.mode == null -> modePickerOpen = true
+            modes.mode == ConsultantMode.BYOK && !local -> {
+                if (modes.ready) modes.confirm(question) else modePickerOpen = true
             }
+            else -> queue(question)
         }
+    }
+
+    LaunchedEffect(inbox) {
+        for ((thread, question, external) in inbox) {
+            val reply = try {
+                if (external != null) {
+                    ConsultantReply(
+                        modes.askExternal(external).take(4000),
+                        ConsultantSource("Google Gemini", "Respuesta externa, no oficial"),
+                    )
+                } else {
+                    val result = resolveConsultantAcademicCards(question, currentCourses, currentGrades, currentCourseContents)
+                    if (result == null) {
+                        consultantReply(question, currentCourses, currentAcademic, currentGrades, currentTime)
+                    } else {
+                        ConsultantReply(result.text, localSource("Consulta académica"), result.cards)
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                ConsultantReply("No pude completar la consulta. Puedes volver a intentarlo.", localSource("Consultor"))
+            }
+            threads.firstOrNull { it.id == thread }?.let { previous ->
+                val messageId = (previous.messages.maxOfOrNull { it.id } ?: 0) + 1
+                val previousResults = reply.cards.map { card ->
+                    (listOf(card.title, card.source) + card.rows).joinToString("\n").take(420)
+                }
+                putThread(thread, previous.messages + ChatMessage(
+                    messageId, false, reply.text, reply.source, previousResults, reply.cards,
+                ))
+            }
+            thinkingThread = null
+        }
+    }
+
+    if (modes.mode == null || modePickerOpen) {
+        ConsultantModePicker(
+            modes = modes,
+            onDismiss = { if (modes.mode == null) onBack() else modePickerOpen = false },
+            onSelected = { modePickerOpen = false },
+        )
+    }
+    ConsultantExternalConfirmation(modes) { approved -> queue(approved.question, approved) }
+
+    if (historyOpen) {
+        AlertDialog(
+            onDismissRequest = { historyOpen = false },
+            title = { Text("Historial de chats") },
+            text = {
+                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                    if (historyError) Text("El historial del dispositivo no está disponible. Puedes seguir usando el chat.")
+                    if (threads.isEmpty()) Text("Todavía no tienes conversaciones guardadas.")
+                    threads.forEach { thread ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = {
+                                    detenerVoz()
+                                    activeThread = thread.id
+                                    messages = thread.messages
+                                    view = ConsultantView.Chat
+                                    historyOpen = false
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(thread.messages.firstOrNull { it.fromUser }?.text?.take(80) ?: "Conversación", maxLines = 2)
+                            }
+                            TextButton(onClick = {
+                                threads = threads.filterNot { it.id == thread.id }
+                                if (activeThread == thread.id) irAHome()
+                                revision++
+                            }) { Text("Eliminar") }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { historyOpen = false }) { Text("Cerrar") } },
+        )
     }
 
     LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length) {
@@ -160,15 +314,21 @@ internal fun ConsultantScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        if (!LocalShellBackAvailable.current) {
-            DesktopOutlinePill(
-                label = "Más herramientas",
-                onClick = onBack,
-                leading = {
-                    DeskIcon(DeskIconKind.ARROW_LEFT, Modifier.size(13.dp), palette.muted)
-                },
-            )
-            Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            DesktopIconCircle(description = "Historial de chats", onClick = { historyOpen = true }, size = 44.dp) {
+                DeskIcon(DeskIconKind.CLOCK, Modifier.size(20.dp), palette.strong)
+            }
+            DesktopPill(if (modes.mode == ConsultantMode.BYOK) "BYOK" else "Modo básico", height = 36.dp, onClick = { modePickerOpen = true })
+            Spacer(Modifier.weight(1f))
+            if (!LocalShellBackAvailable.current) {
+                DesktopIconCircle(description = "Cerrar Consultor", onClick = { detenerVoz(); onBack() }, size = 44.dp) {
+                    DeskIcon(DeskIconKind.CLOSE, Modifier.size(20.dp), palette.strong)
+                }
+            }
         }
         when (view) {
             ConsultantView.Home ->
@@ -186,7 +346,7 @@ internal fun ConsultantScreen(
                 ChatView(
                     messages = messages,
                     listState = listState,
-                    thinking = thinking,
+                    thinking = thinkingThread != null && thinkingThread == activeThread,
                     hablandoId = hablandoId,
                     onSpeak = { message ->
                         if (hablandoId == message.id) {
@@ -203,6 +363,8 @@ internal fun ConsultantScreen(
                     onSend = { send(draft) },
                     onAsk = ::send,
                     onListen = { view = ConsultantView.Listen },
+                    onNavigate = onNavigate,
+                    onOpenFile = onOpenFile,
                 )
             ConsultantView.Listen ->
                 ListenView(
@@ -288,6 +450,9 @@ private fun HomeView(
                     "Tareas pendientes",
                     "¿Cómo va mi asistencia?",
                     "¿Cuántos créditos me faltan?",
+                    "¿Dónde me matriculo?",
+                    "¿Cómo solicito una constancia de estudios?",
+                    "¿Cómo justifico una falta?",
                 )
                 .forEach { chip ->
                     DesktopPill(chip, height = 38.dp, onClick = { onAsk(chip) })
@@ -586,6 +751,8 @@ private fun ChatView(
     onSend: () -> Unit,
     onAsk: (String) -> Unit,
     onListen: () -> Unit,
+    onNavigate: (AppDestination) -> Unit,
+    onOpenFile: ((Int, CourseFile) -> Unit)?,
 ) {
     val palette = LocalGlassPalette.current
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -639,7 +806,7 @@ private fun ChatView(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(messages, key = { it.id }) { message ->
-                MessageBubble(message, hablandoId, onSpeak)
+                MessageBubble(message, hablandoId, onSpeak, onNavigate, onOpenFile)
             }
             if (thinking) item(key = "thinking") { ThinkingBubble() }
         }
@@ -651,6 +818,9 @@ private fun ChatView(
                     "¿Dónde veo mi horario?",
                     "¿Cuál es mi promedio?",
                     "¿Cuántas tareas tengo pendientes?",
+                    "¿Dónde me matriculo?",
+                    "¿Cómo solicito una constancia de estudios?",
+                    "¿Cómo justifico una falta?",
                 )
                 .forEach { suggestion ->
                     DesktopPill(suggestion, height = 32.dp, onClick = { onAsk(suggestion) })
@@ -704,6 +874,8 @@ private fun MessageBubble(
     message: ChatMessage,
     hablandoId: Int? = null,
     onSpeak: ((ChatMessage) -> Unit)? = null,
+    onNavigate: (AppDestination) -> Unit,
+    onOpenFile: ((Int, CourseFile) -> Unit)?,
 ) {
     val palette = LocalGlassPalette.current
     val vozLista = LocalConsultantVoice.current.fase.collectAsState().value == FaseVoz.Lista
@@ -737,11 +909,26 @@ private fun MessageBubble(
             } else {
                 Text(message.text, color = palette.strong, fontSize = 12.sp, lineHeight = 18.sp)
             }
+            if (message.cards.isNotEmpty()) {
+                ConsultantAcademicCards(message.cards, onNavigate, onOpenFile)
+            } else if (message.previousResults.isNotEmpty()) {
+                Text("Resultados guardados · vuelve a preguntar para actualizarlos", color = palette.muted, fontSize = 10.sp)
+                message.previousResults.forEach { Text(it, color = palette.strong, fontSize = 11.sp) }
+            }
             message.source?.let { source ->
+                val uriHandler = LocalUriHandler.current
+                val sourceLink =
+                    source.url?.let { url ->
+                        Modifier.clickable(
+                            role = Role.Button,
+                            onClickLabel = "Abrir fuente oficial",
+                        ) { uriHandler.openUri(url) }
+                    } ?: Modifier
                 Row(
                     Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(palette.panel)
+                        .then(sourceLink)
                         .padding(horizontal = 11.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -852,17 +1039,6 @@ private fun ConsultantComposer(
 
 /* --------------------------------------------------------- asistente local */
 
-private fun normalize(text: String): String =
-    text
-        .lowercase()
-        .trim()
-        .replace('á', 'a')
-        .replace('é', 'e')
-        .replace('í', 'i')
-        .replace('ó', 'o')
-        .replace('ú', 'u')
-        .replace('ü', 'u')
-
 private fun consultantReply(
     question: String,
     courses: List<CourseSummary>,
@@ -870,27 +1046,17 @@ private fun consultantReply(
     grades: Result<List<CourseGradeDetail>>?,
     now: Instant,
 ): ConsultantReply {
-    val q = normalize(question)
+    institutionalAnswer(question)?.let { official ->
+        return ConsultantReply(
+            official.text,
+            ConsultantSource(official.sourceTitle, "Abrir fuente oficial", official.url),
+        )
+    }
+    val q = normalizeConsultantQuestion(question)
     fun answer(body: String, source: String) = ConsultantReply(body, localSource(source))
     fun asks(vararg needles: String) = needles.any { it in q }
 
     return when {
-        asks("justific", "constancia", "matricul") ->
-            answer(
-                when {
-                    "justific" in q ->
-                        "No tengo ese dato. La justificación de inasistencias depende del " +
-                            "reglamento académico de la UNJBG y ese documento todavía no está vinculado a Basadrito."
-                    "constancia" in q ->
-                        "No tengo ese dato. La constancia de estudios se gestiona en los " +
-                            "canales oficiales de la universidad; la app aún no se conecta a mesa de partes."
-                    else ->
-                        "No tengo ese dato. Las fechas de matrícula pertenecen al calendario académico " +
-                            "oficial y todavía no están integradas en Basadrito."
-                },
-                "Basadrito › Trámites",
-            )
-
         asks("horario", "aula", "clase", "laboratorio") &&
             !asks("asistencia", "falta", "credito", "promedio", "tarea") -> {
             val rows = academic.snapshot.classes
@@ -1036,8 +1202,8 @@ private fun consultantReply(
         else ->
             answer(
                 "No tengo ese dato. Puedo ayudarte con tu horario, promedio, asistencia, créditos y tareas " +
-                    "pendientes desde la información local de Basadrito. Para trámites oficiales consulta los " +
-                    "canales de la UNJBG cuando estén vinculados.",
+                    "pendientes. Para trámites, prueba con matrícula, constancia de estudios o " +
+                    "justificación de faltas.",
                 "Basadrito › Límites de información",
             )
     }

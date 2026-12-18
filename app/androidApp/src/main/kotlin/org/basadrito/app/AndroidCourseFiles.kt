@@ -124,6 +124,8 @@ internal class AndroidCourseFiles(private val context: Context) : AccountFileCle
     override suspend fun delete(accountId: AccountId) = fileLock.withLock {
         require(accountId.value.matches(Regex("[A-Za-z0-9-]{1,100}")))
         withContext(Dispatchers.IO) {
+            AndroidConsultantHistory(context).delete(accountId.value)
+            AndroidConsultantModes(context).delete(accountId.value)
             val root = File(context.filesDir, "course-downloads").canonicalFile
             val directory = File(root, accountId.value).canonicalFile
             require(directory.parentFile == root) { "Ruta de cuenta inválida." }
