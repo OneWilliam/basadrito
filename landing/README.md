@@ -38,3 +38,21 @@ En **Workers & Pages**, elige **Create application → From Git repository → C
 Desactiva **non-production branch builds** si quieres desplegar únicamente desde `main`. Si la pantalla de creación no muestra el filtro, configúralo después en **Settings → Build → Build watch paths**. Los cambios del APK o del escritorio quedan fuera del filtro. La publicación de una nueva versión cambia las descargas en el landing sin desplegarlo de nuevo.
 
 Una vez desplegado, abre **Settings → Domains & Routes → Add → Custom Domain** y asigna el host de una zona activa de tu cuenta, por ejemplo `basadrito.glook.pro`.
+
+## Descarga para iPhone
+
+La tarjeta de iOS no depende de los archivos de GitHub Releases. Configura en el
+entorno de compilación de Vite **el enlace oficial de Basadrito** cuando esté publicado:
+
+- `VITE_IOS_APP_STORE_URL`: enlace HTTPS a la ficha de la app en `apps.apple.com`.
+- `VITE_IOS_TESTFLIGHT_URL`: invitación pública HTTPS `https://testflight.apple.com/join/…`.
+
+Si se configuran ambos, la tarjeta prioriza App Store. Sin enlace válido muestra
+«Sin descarga pública» sin botón. Vuelve a compilar y desplegar después de
+cambiar el enlace. Antes de publicarlo, confirma que apunta a Basadrito y que la
+invitación de TestFlight está activa. La App Store/TestFlight no se sustituyen
+con un `.ipa` de GitHub.
+
+Actualmente `.github/workflows/release.yml` publica Android y Windows. El
+proyecto Xcode está en `app/iosApp`, pero esa estructura no implica que haya una
+versión distribuida. La firma y publicación con Apple son pasos separados.

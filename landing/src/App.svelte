@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte'
   import DitherGradient from './DitherGradient.svelte'
+  import { iosDistribution } from './ios-distribution.js'
 
   const repository = 'https://github.com/OneWilliam/basadrito'
   const releasesUrl = repository + '/releases'
@@ -11,6 +12,7 @@
     { name: 'Android', format: 'APK · Android 7 o posterior', file: 'Basadrito-Android.apk', icon: 'android' },
     { name: 'Windows', format: 'Instalador EXE · 64 bits', file: 'Basadrito-Windows-x64-Setup.exe', icon: 'windows' },
   ]
+  const ios = iosDistribution(import.meta.env.VITE_IOS_APP_STORE_URL, import.meta.env.VITE_IOS_TESTFLIGHT_URL)
   let stable = $state(null)
   let beta = $state(null)
   let status = $state('loading')
@@ -109,6 +111,31 @@
             </span>
           </a>
         {/each}
+        {#snippet iosCard()}
+          <span class="platform-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <rect x="7" y="2.7" width="10" height="18.6" rx="2.3" />
+              <path d="M10 5.5h4m-3.5 13h3" />
+            </svg>
+          </span>
+          <span><strong>iOS</strong><small>{ios.detail}</small></span>
+          {#if ios.url}
+            <span class="arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                <path d="M13 5h6v6M19 5l-8 8M18 14v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />
+              </svg>
+            </span>
+          {/if}
+        {/snippet}
+        {#if ios.url}
+          <a class="button platform ios" href={ios.url} aria-label={ios.label}>
+            {@render iosCard()}
+          </a>
+        {:else}
+          <div class="platform ios platform-unavailable">
+            {@render iosCard()}
+          </div>
+        {/if}
       </div>
       <div class="release-line">
         <p aria-live="polite">
@@ -181,7 +208,7 @@
     <div class="wrap feature-layout">
       <div class="feature-heading">
         <h2 id="features-title">Lo que necesitas para la semana</h2>
-        <p>El aula virtual y la Intranet de la Universidad Nacional Jorge Basadre Grohmann, en Android y Windows.</p>
+        <p>El aula virtual y la Intranet de la Universidad Nacional Jorge Basadre Grohmann. Consulta qué plataformas están disponibles en Descargas.</p>
         <a class="button back-downloads" href="#descargas">Ir a descargas
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
             <path d="M12 19V6m0 0 5 5m-5-5-5 5" />
