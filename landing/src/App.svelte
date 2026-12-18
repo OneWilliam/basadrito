@@ -66,11 +66,14 @@
           <a class="button platform {platform.icon}" href={url || releasesUrl} aria-label={url ? downloadLabel(platform.name) : 'Ver publicaciones de ' + platform.name}>
             <span class="platform-icon" aria-hidden="true">
               {#if platform.icon === 'android'}
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                  <path d="M5 11a7 7 0 0 1 14 0v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" />
-                  <path d="m8 4.4 1.5 2.4M16 4.4l-1.5 2.4" />
-                  <circle cx="9.2" cy="13.6" r="1" fill="currentColor" stroke="none" />
-                  <circle cx="14.8" cy="13.6" r="1" fill="currentColor" stroke="none" />
+                <svg viewBox="0 0 24 24" fill="#000000" focusable="false">
+                  <path d="M7.7 5.6 6 2.6m10.3 3L18 2.6" fill="none" stroke="#000000" stroke-linecap="round" stroke-width="1.25" />
+                  <path fill-rule="evenodd" d="M6 9a6 6 0 0 1 12 0H6Zm3.1-2.1a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6Zm5.8 0a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6Z" />
+                  <path d="M6 10h12v7a2.2 2.2 0 0 1-2.2 2.2H8.2A2.2 2.2 0 0 1 6 17v-7Z" />
+                  <rect x="2.3" y="9.8" width="2.8" height="8" rx="1.4" />
+                  <rect x="18.9" y="9.8" width="2.8" height="8" rx="1.4" />
+                  <rect x="8.5" y="17.1" width="2.8" height="5.8" rx="1.4" />
+                  <rect x="12.7" y="17.1" width="2.8" height="5.8" rx="1.4" />
                 </svg>
               {:else}
                 <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
@@ -94,9 +97,8 @@
         {/each}
         {#snippet iosCard()}
           <span class="platform-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-              <rect x="7" y="2.7" width="10" height="18.6" rx="2.3" />
-              <path d="M10 5.5h4m-3.5 13h3" />
+            <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
+              <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
             </svg>
           </span>
           <span><strong>iOS</strong><small>{ios.detail}</small></span>
@@ -221,3 +223,8 @@
     </svg>
   </a>
 </footer>
+
+<p class="wrap brand-credit" lang="en">
+  The Android robot is reproduced or modified from work created and shared by Google and used according
+  to terms described in the <a href="https://creativecommons.org/licenses/by/3.0/">Creative Commons 3.0 Attribution License</a>.
+</p>

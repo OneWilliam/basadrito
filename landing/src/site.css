@@ -219,6 +219,8 @@ dd { color: var(--muted); line-height: 1.45; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
+.brand-credit { margin-block: 0 20px; color: var(--muted); font-size: .73rem; line-height: 1.5; }
+.brand-credit a { text-decoration: underline; }
 .ios-source { line-height: 1.6; font-size: .9rem; }
 .ios-source a { margin-inline-start: .5em; text-decoration: underline; }
 .topbar a[aria-current="page"] { color: var(--accent); text-decoration: underline; }
