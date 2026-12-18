@@ -10,10 +10,41 @@
     day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Lima',
   })
 
+  // Los títulos de portada coinciden con los de Novedades en la app.
+  const coverTitles = new Map([
+    ['v0.1.0-beta.6', 'Búsqueda global'],
+    ['v0.1.0-beta.5', 'Personas y mensajes'],
+    ['v0.1.0-beta.4', 'Tu aula virtual'],
+  ])
+
+  let requested = $state('')
   let versions = $state([])
+  const version = $derived(versions.find((entry) => entry.tag === requested) ?? versions[0])
+
+  function syncVersion() {
+    requested = new URLSearchParams(location.search).get('version') ?? ''
+  }
+
+  function versionHref(tag) {
+    return '/changelog?' + new URLSearchParams({ version: tag })
+  }
+
+  function chooseVersion(tag) {
+    if (!versions.some((entry) => entry.tag === tag) || version?.tag === tag) return
+    history.pushState(null, '', versionHref(tag))
+    syncVersion()
+  }
+
+  function followVersion(event, tag) {
+    if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    chooseVersion(tag)
+  }
+
   let status = $state('loading')
 
   onMount(() => {
+    syncVersion()
     const controller = new AbortController()
     fetchReleases(controller.signal).then((data) => {
       versions = data
@@ -43,6 +74,8 @@
   })
 </script>
 
+<svelte:window onpopstate={syncVersion} />
+
 <a class="skip-link" href="#contenido">Ir al contenido</a>
 <Topbar changelog />
 
@@ -51,7 +84,7 @@
     <DitherGradient preset="hero" />
     <div class="wrap hero-content">
       <p class="university"><span aria-hidden="true"></span> Historial de versiones</p>
-      <h1 id="changes-title"><em>Novedades</em></h1>
+      <h1 id="changes-title">Novedades</h1>
       <p class="lead">Lo nuevo, lo que mejoró y lo que corregimos en cada versión de Basadrito.</p>
     </div>
   </section>
@@ -61,31 +94,55 @@
       <p role="status">Cargando el historial de versiones…</p>
     {:else if status === 'unavailable'}
       <p role="status">No pudimos cargar el historial. <a href={releasesUrl}>Consultar versiones en GitHub</a>.</p>
-    {:else if !versions.length}
+    {:else if !version}
       <p role="status">Todavía no hay versiones públicas.</p>
     {:else}
-      <ol class="version-list" aria-label="Versiones publicadas">
-        {#each versions as version, index (version.tag)}
-          <li>
-            <article class="version-card">
+      <div class="versions-layout">
+        <nav class="version-index" aria-labelledby="version-index-title">
+          <h2 id="version-index-title">Versiones</h2>
+          <ol>
+            {#each versions as entry, index (entry.tag)}
+              <li>
+                <a href={versionHref(entry.tag)} aria-current={entry.tag === version.tag ? 'true' : undefined} onclick={(event) => followVersion(event, entry.tag)}>
+                  <span>{entry.tag}</span>
+                  {#if index === 0}<small>Más reciente</small>{/if}
+                </a>
+              </li>
+            {/each}
+          </ol>
+        </nav>
+        <div class="version-picker">
+          <label for="release-version">Versión</label>
+          <select id="release-version" value={version.tag} onchange={(event) => chooseVersion(event.currentTarget.value)}>
+            {#each versions as entry, index (entry.tag)}
+              <option value={entry.tag}>{entry.tag}{index === 0 ? ' · Más reciente' : ''}</option>
+            {/each}
+          </select>
+        </div>
+        <article class="version-card" aria-labelledby="version-title">
+          <header class="version-banner">
+            <DitherGradient preset="signal" />
+            <div class="banner-content">
               <div class="version-meta">
+                <span class="version-tag">{version.tag}</span>
                 <span class="badge-beta">{version.preview ? 'Prelanzamiento' : 'Estable'}</span>
-                {#if index === 0}<span class="version-latest">Más reciente</span>{/if}
                 {#if version.date}<time datetime={version.date}>{dates.format(new Date(version.date))}</time>{/if}
               </div>
-              <h2>{version.title}</h2>
-              {#if version.notes.trim()}
-                <div class="version-notes">{@html version.notes}</div>
-              {:else}
-                <p class="version-notes">Esta versión no tiene notas publicadas.</p>
-              {/if}
-              <a class="version-source" href={version.url} aria-label={'Ver ' + version.tag + ' en GitHub'}>Ver publicación en GitHub <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M13 5h6v6M19 5l-8 8M18 14v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />
-              </svg></a>
-            </article>
-          </li>
-        {/each}
-      </ol>
+              <h2 id="version-title" aria-live="polite">{coverTitles.get(version.tag) ?? version.title}</h2>
+            </div>
+          </header>
+          <div class="version-body">
+            {#if version.notes.trim()}
+              <div class="version-notes">{@html version.notes}</div>
+            {:else}
+              <p class="version-notes">Esta versión no tiene notas publicadas.</p>
+            {/if}
+            <a class="version-source" href={version.url} aria-label={'Ver ' + version.tag + ' en GitHub'}>Ver publicación en GitHub <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M13 5h6v6M19 5l-8 8M18 14v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />
+            </svg></a>
+          </div>
+        </article>
+      </div>
     {/if}
   </div>
 </main>
@@ -96,18 +153,35 @@
 </footer>
 
 <style>
-  .changes-hero { padding-block: clamp(116px, 12vw, 162px) clamp(50px, 7vw, 86px); }
-  .changes-hero h1 { font-size: clamp(3.1rem, 8vw, 6.2rem); }
-  .changes-hero .lead { margin-top: 16px; }
-  .changes-list { max-width: 760px; padding-bottom: 46px; }
-  .version-list { display: grid; gap: 20px; margin: 0; padding: 0; list-style: none; }
-  .version-card { padding: clamp(18px, 4vw, 32px); border: 1px solid var(--line); border-radius: 16px; background: #1b1016; overflow-wrap: anywhere; }
-  .version-meta { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; color: var(--muted); font-size: .8rem; }
-  .version-meta time { margin-left: auto; }
-  .version-latest { color: var(--accent); font-weight: 650; }
-  .version-card h2 { margin-top: 12px; color: #fff4ed; font-size: clamp(1.35rem, 4vw, 1.9rem); letter-spacing: -.03em; }
-  .version-notes { margin-top: 16px; color: #f0dfe0; line-height: 1.55; font-size: .94rem; }
-  .version-notes :global(:is(h2, h3, h4, h5, h6)) { margin: 16px 0 4px; color: #fff4ed; font-size: 1rem; }
+  .changes-hero { padding-block: clamp(104px, 10vw, 126px) 36px; }
+  .changes-hero h1 { color: var(--accent); font: italic 400 clamp(3rem, 7vw, 5.2rem)/1 Georgia, serif; letter-spacing: -.06em; }
+  .changes-hero .lead { margin-top: 10px; }
+  .changes-list { width: min(1000px, calc(100% - 36px)); padding-bottom: 46px; }
+  .versions-layout { display: grid; grid-template-columns: 204px minmax(0, 1fr); align-items: start; gap: 22px; }
+  .version-index { position: sticky; top: 16px; display: block; padding: 15px; border: 1px solid var(--line); border-radius: 16px; background: #1b1016; }
+  .version-index h2, .version-picker label { margin-bottom: 8px; font-size: .9rem; font-weight: 700; color: var(--muted); }
+  .version-index ol { display: grid; gap: 4px; max-height: calc(100dvh - 100px); overflow-y: auto; list-style: none; margin: 0; padding: 3px; }
+  .version-index a { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 5px 10px; border-radius: 8px; overflow-wrap: anywhere; }
+  .version-index a[aria-current="true"] { color: var(--accent); background: #58202b; box-shadow: inset 3px 0 var(--accent); }
+  .version-index a:focus-visible { outline-offset: -2px; }
+  .version-index small { color: var(--muted); font-weight: 500; }
+  .version-picker { display: none; }
+  .version-picker select { display: block; min-height: 44px; width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; color: #fff4ed; background: #261218; font: inherit; }
+  .version-card { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #1b1016; overflow-wrap: anywhere; }
+  .version-banner { position: relative; isolation: isolate; overflow: hidden; padding: clamp(18px, 4vw, 34px); background: radial-gradient(ellipse at right, #822336, #240e19 72%); border-bottom: 1px solid var(--line); }
+  .version-banner::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(95deg, #260e19ed 10%, #260e19aa 58%, #260e1940); pointer-events: none; }
+  .version-meta { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; color: #fff0ee; font-size: .8rem; }
+  .version-tag { padding: 4px 8px; border-radius: 7px; border: 1px solid var(--line); background: #180d13; font-weight: 680; }
+  .version-card h2 { margin-top: 15px; color: #fff4ed; font-size: clamp(1.6rem, 5vw, 2.85rem); letter-spacing: -.045em; line-height: 1.04; }
+  .version-body { padding: clamp(18px, 4vw, 30px); }
+  .version-notes { color: #f0dfe0; line-height: 1.6; font-size: .95rem; }
+  .version-notes :global(:is(h3, h4, h5, h6)) { margin: 20px 0 6px; color: #fff4ed; font-size: 1.08rem; }
+  .version-notes :global(h3) { padding-top: 10px; border-top: 1px solid var(--line); }
+  @media (max-width: 680px) {
+    .versions-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .version-index { display: none; }
+    .version-picker, .version-picker label { display: block; }
+  }
   .version-notes :global(p + p) { margin-top: 8px; }
   .version-notes :global(:is(ul, ol)) { margin: 4px 0 8px; padding-left: 1.25em; }
   .version-notes :global(a) { color: var(--accent); }
