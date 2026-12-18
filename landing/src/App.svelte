@@ -217,6 +217,7 @@
 
 <footer class="wrap footer">
   <span>Basadrito</span>
+  <a href="/terminos">Términos de servicio</a>
   <a href={repository}>Código en GitHub
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
       <path d="M13 5h6v6M19 5l-8 8M18 14v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />

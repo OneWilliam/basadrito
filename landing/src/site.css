@@ -148,7 +148,7 @@ dl > div { display: grid; gap: 4px; padding: 21px; }
 dl > div + div { border-top: 1px solid var(--line); }
 dt { font-weight: 680; font-size: 1.12rem; }
 dd { color: var(--muted); line-height: 1.45; }
-.footer { border-top: 1px solid var(--line); min-height: 80px; font-weight: 700; }
+.footer { flex-wrap: wrap; border-top: 1px solid var(--line); min-height: 80px; font-weight: 700; }
 
 .app-preview {
   max-width: 890px;
