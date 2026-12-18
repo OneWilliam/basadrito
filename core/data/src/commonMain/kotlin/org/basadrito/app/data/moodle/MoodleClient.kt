@@ -221,6 +221,12 @@ class MoodleClient(
             Parameters.build { append("userid", session.userId.toString()) },
         )
 
+    internal suspend fun searchContacts(session: MoodleSession, name: String): List<MoodleMember> =
+        request(session.token, "core_message_search_contacts", Parameters.build {
+            append("searchtext", name)
+            append("onlymycourses", "0")
+        })
+
     internal suspend fun conversations(session: MoodleSession, offset: Int): MoodleThreads =
         request(
             session.token,

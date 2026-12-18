@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import basadrito.app.shared.generated.resources.*
+import org.basadrito.app.BasadritoLinks
 import org.basadrito.app.designsystem.*
 import org.jetbrains.compose.resources.painterResource
 
@@ -176,13 +177,7 @@ fun LoginScreen(
                                 state.loadingMessage,
                                 onLogin,
                             )
-                            Text(
-                                "Términos de uso y condiciones · Política de privacidad",
-                                Modifier.fillMaxWidth(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                            )
+                            LegalLinks { url -> runCatching { uriHandler.openUri(url) } }
                         }
                     }
                 }
@@ -281,12 +276,7 @@ private fun DesktopLogin(
                     state.errorMessage?.let {
                         Text(it, color = MaterialTheme.colorScheme.error)
                     }
-                    Text(
-                        "Términos de uso y condiciones · Política de privacidad",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
+                    LegalLinks { url -> runCatching { uriHandler.openUri(url) } }
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -326,5 +316,38 @@ private fun LoginHero() {
                 ),
             color = LocalGlassPalette.current.strong,
         )
+    }
+}
+
+@Composable
+private fun LegalLinks(open: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        listOf(
+            "Términos de uso" to BasadritoLinks.TERMS,
+            "Privacidad" to BasadritoLinks.PRIVACY,
+            "Guía" to BasadritoLinks.GUIDE,
+        ).forEachIndexed { index, (label, url) ->
+            if (index > 0)
+                Text(
+                    "·",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            TextButton(
+                onClick = { open(url) },
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                modifier = Modifier.heightIn(min = 32.dp),
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }

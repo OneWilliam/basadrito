@@ -7,6 +7,7 @@
       "namespace": "android_app",
       "package_name": "org.basadrito.app",
       "sha256_cert_fingerprints": [
+        "B4:F1:BD:57:35:96:B7:65:18:CF:59:22:E4:B9:8C:71:81:6A:F6:FC:B7:61:55:87:70:3B:80:2A:35:E5:F3:AB",
         "9F:0C:15:B3:9D:3F:FD:BC:9C:D1:A6:08:DF:26:72:59:F4:F8:6C:CA:76:ED:3D:7B:BF:02:A4:51:24:F9:29:96"
       ]
     }
@@ -19,6 +20,7 @@
       "namespace": "android_app",
       "package_name": "org.basadrito.app.beta",
       "sha256_cert_fingerprints": [
+        "B4:F1:BD:57:35:96:B7:65:18:CF:59:22:E4:B9:8C:71:81:6A:F6:FC:B7:61:55:87:70:3B:80:2A:35:E5:F3:AB",
         "9F:0C:15:B3:9D:3F:FD:BC:9C:D1:A6:08:DF:26:72:59:F4:F8:6C:CA:76:ED:3D:7B:BF:02:A4:51:24:F9:29:96"
       ]
     }

@@ -9,6 +9,7 @@
     <span>Basadrito</span>
   </a>
   <nav aria-label="Principal">
+    <a href="/guia">Guía</a>
     <a href="/changelog" aria-current={changelog ? 'page' : undefined}>Novedades</a>
     <a class="nav-download" href={changelog ? '/#descargas' : '#descargas'}>Descargas</a>
     <a class="nav-release" href={releasesUrl}>GitHub

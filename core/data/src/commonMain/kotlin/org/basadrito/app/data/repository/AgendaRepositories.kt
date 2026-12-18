@@ -162,6 +162,7 @@ class CalendarRepositoryImpl(
                                             it.startIso.take(10),
                                             it.startTime,
                                             CalendarOrigin.CLASS,
+                            endTime = it.endTime,
                                         )
                                     }
                             val tasks =

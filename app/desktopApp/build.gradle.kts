@@ -94,7 +94,15 @@ compose.desktop {
     application {
         javaHome = jdkEmpaquetado
         mainClass = "org.basadrito.app.MainKt"
-        jvmArgs += listOf("--enable-native-access=ALL-UNNAMED")
+        jvmArgs += listOf(
+            "--enable-native-access=ALL-UNNAMED",
+            // Escritorio: SerialGC evita hilos/estructuras de GC de servidor y los ratios
+            // devuelven el heap comprometido tras picos grandes (imágenes, curso, búsqueda).
+            "-XX:+UseSerialGC",
+            "-XX:MinHeapFreeRatio=10",
+            "-XX:MaxHeapFreeRatio=25",
+            "-XX:ReservedCodeCacheSize=128m",
+        )
 
         nativeDistributions {
             modules("jdk.httpserver")

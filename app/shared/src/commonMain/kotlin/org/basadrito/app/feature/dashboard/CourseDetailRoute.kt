@@ -176,7 +176,7 @@ fun CourseDetailRoute(
                 }
             },
             onFile = { file ->
-                files.download(file.name, file.mimeType) { write ->
+                files.download(file.name, file.mimeType, file.storageName()) { write ->
                     model.streamCourseFile(course.id, file, write)
                 }
             },
@@ -286,6 +286,7 @@ internal fun CourseDetailScreen(
                         tab = tab,
                         onTabChange = { tab = it },
                         scroll = desktopScroll,
+                        downloadingFile = downloadingFile,
                         attendancePeriods = attendancePeriods,
                         selectedPeriodId = activePeriod?.id.orEmpty(),
                         onSelectPeriod = { selectedPeriodId = it },
@@ -527,21 +528,10 @@ internal fun CourseDetailScreen(
                                             onContentOpenFailure,
                                             onFile,
                                             kotlin.time.Clock.System.now().epochSeconds,
+                                            savedFiles, onOpenSaved, downloadingFile,
                                         )
                                 }
-                                if (tab == 2 && savedFiles.isNotEmpty())
-                                    DetailCard {
-                                        Text(
-                                            "Archivos guardados",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        savedFiles.forEach { file ->
-                                            TextButton(onClick = { onOpenSaved(file) }) {
-                                                Text(file.name)
-                                            }
-                                        }
-                                    }
+
                             }
                         }
                     }

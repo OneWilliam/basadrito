@@ -175,6 +175,7 @@ class AcademicNavigationTest {
         render()
         compose.onNodeWithContentDescription("Ajustes").performClick()
         compose.onNodeWithText("Cerrar sesión").performScrollTo().performClick()
+        compose.onNodeWithText("Sí, cerrar sesión").performClick()
         compose.onNodeWithText("Inicia sesión").assertIsDisplayed()
         compose.onNodeWithContentDescription("Cursos").assertDoesNotExist()
         compose.runOnIdle {
@@ -253,6 +254,7 @@ class AcademicNavigationTest {
         saveScreenshot("courses-dark-test.png")
         compose.onNodeWithContentDescription("Ajustes").performClick()
         compose.onNodeWithText("Cerrar sesión").performScrollTo().performClick()
+        compose.onNodeWithText("Sí, cerrar sesión").performClick()
         compose.onNodeWithText("Inicia sesión").assertIsDisplayed()
         saveScreenshot("login-dark-test.png")
     }

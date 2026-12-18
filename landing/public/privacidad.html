@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es-PE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d090c">
+  <link rel="icon" href="/basadrito.png">
+  <link rel="stylesheet" href="/paginas.css">
+  <title>Aviso de privacidad · Basadrito</title>
+  <meta name="description" content="Aviso de privacidad de Basadrito: datos locales, proveedores del Consultor y cómo eliminarlos.">
+</head>
+<body>
+  <a class="skip" href="#contenido">Ir al contenido</a>
+  <header class="wrap">
+    <a class="brand" href="/"><img src="/basadrito.png" width="32" height="32" alt=""> Basadrito</a>
+    <nav aria-label="Páginas">
+      <a href="/guia">Guía</a>
+      <a href="/terminos">Términos</a>
+      <a href="/privacidad" aria-current="page">Privacidad</a>
+      <a class="home" href="/">Volver al inicio</a>
+    </nav>
+  </header>
+  <main class="wrap narrow" id="contenido">
+    <span class="badge">Última actualización: 18 de diciembre de 2026</span>
+    <h1>Aviso de privacidad</h1>
+    <p>Este aviso explica qué datos trata Basadrito, dónde se guardan, con quién se comparten y cómo puedes eliminarlos. Se aplica al sitio web y a la aplicación Basadrito.</p>
+    <div class="sections">
+      <section class="card">
+        <h2>1. Responsable y alcance</h2>
+        <p>Basadrito es un proyecto independiente de <strong>glook.pro</strong> que facilita la consulta de información académica de Moodle e Intranet. No es un canal oficial de la Universidad Nacional Jorge Basadre Grohmann (UNJBG) y no sustituye los portales oficiales. El responsable puede ser contactado en <strong>@glook.pro</strong> o mediante las <a href="https://github.com/OneWilliam/basadrito/issues">incidencias públicas del proyecto</a>.</p>
+      </section>
+      <section class="card">
+        <h2>2. Datos que se tratan en tu dispositivo</h2>
+        <p>La app guarda localmente lo necesario para funcionar sin pedirte acceso en cada uso:</p>
+        <ul>
+          <li><strong>Acceso e identidad:</strong> usuario, sesión de Moodle e Intranet, identificadores de cuenta y preferencias de modo. Los tokens y credenciales de sesión se guardan cifrados con las protecciones del dispositivo (Android Keystore/EncryptedSharedPreferences y Windows CNG/DPAPI).</li>
+          <li><strong>Información académica:</strong> cursos, tareas, notas, asistencia, horario, mensajes recientes, contenido de Moodle y archivos que descargues, junto con el calendario y la agenda personal.</li>
+          <li><strong>Consultor:</strong> historial de chats y preferencias por cuenta; se guarda cifrado en el dispositivo. Las claves o sesiones de OpenRouter y ChatGPT también se guardan cifradas y puedes desvincularlas.</li>
+        </ul>
+        <p>Basadrito no envía estos datos a servidores propios del proyecto ni vende información personal.</p>
+      </section>
+      <section class="card">
+        <h2>3. Conexión con Moodle e Intranet UNJBG</h2>
+        <p>Para mostrar la información y enviar tareas o mensajes, la app se conecta directamente a los servicios de la UNJBG usando tu sesión. El tratamiento que esos portales hacen de tus datos se rige por las políticas de la universidad. Basadrito no almacena en la nube copias de tus notas, tareas o archivos.</p>
+      </section>
+      <section class="card">
+        <h2>4. Proveedores externos del Consultor (opcional)</h2>
+        <p>El modo Básico responde en tu dispositivo. Si eliges un proveedor externo (Google Gemini con tu clave, OpenRouter o ChatGPT), la app enviará a ese proveedor tu pregunta, los mensajes recientes del chat y los datos académicos solicitados por el modelo para responder. No se envían tus contraseñas ni el acceso a Intranet.</p>
+        <p>El proveedor aplica su propia política de privacidad y el tratamiento ocurre bajo tu decisión al usar ese modo. Puedes volver al modo Básico o desvincular OpenRouter y ChatGPT desde el selector de modos del Consultor, y borrar el historial de chats desde la app.</p>
+      </section>
+      <section class="card">
+        <h2>5. Servidor MCP local en escritorio (opcional)</h2>
+        <p>En Windows puedes activar un servidor MCP local para que clientes compatibles consulten datos académicos locales. Escucha en tu equipo, requiere autorización de clientes y es de solo lectura; no publica tus datos en Internet. Puedes pausarlo, cambiar el puerto o revocar clientes desde Ajustes.</p>
+      </section>
+      <section class="card">
+        <h2>6. Notificaciones, actualizaciones y sitio web</h2>
+        <ul>
+          <li>Los avisos de Android se generan en el dispositivo al consultar periódicamente Moodle (o con el modo instantáneo en primer plano). No pasan por un servidor de notificaciones de Basadrito.</li>
+          <li>Las comprobaciones de actualizaciones consultan las publicaciones públicas de GitHub. La app de release no incluye herramientas de analítica, publicidad ni rastreo.</li>
+          <li>El sitio web consulta la API pública de GitHub Releases para mostrar la versión disponible y no usa cookies propias de seguimiento.</li>
+        </ul>
+      </section>
+      <section class="card">
+        <h2>7. Permisos de Android</h2>
+        <p>La app solicita acceso a Internet, notificaciones, instalación de actualizaciones y servicio en primer plano para el modo instantáneo. El acceso a archivos ocurre mediante el selector del sistema cuando decides adjuntar o abrir un documento. Puedes desactivar notificaciones o el modo instantáneo en cualquier momento.</p>
+      </section>
+      <section class="card">
+        <h2>8. Conservación y eliminación</h2>
+        <p>Los datos permanecen en tu dispositivo hasta que los borres. En <strong>Ajustes</strong> puedes cerrar sesión o usar <strong>Borrar datos de esta cuenta</strong> para eliminar cursos, agenda, historial del Consultor y archivos descargados; también puedes eliminar chats desde el propio Consultor. Desinstalar la app elimina sus datos locales. Al cerrar sesión, los archivos descargados se conservan bloqueados hasta que vuelvas a identificarte, salvo que borres los datos de la cuenta.</p>
+      </section>
+      <section class="card">
+        <h2>9. Seguridad</h2>
+        <p>Basadrito aplica cifrado local para sesiones y credenciales, usa conexiones HTTPS con los servicios configurados y evita incluir datos sensibles en respaldos de Android. Ningún sistema es completamente infalible; si detectas un problema de seguridad, repórtalo sin publicar datos personales en las incidencias del proyecto.</p>
+      </section>
+      <section class="card">
+        <h2>10. Derechos y cambios</h2>
+        <p>Puedes acceder a la información desde la app, rectificar datos oficiales en los portales de la UNJBG y eliminar los datos locales desde Ajustes. Para consultas sobre privacidad puedes escribir a <strong>@glook.pro</strong>, de acuerdo con la normativa peruana de protección de datos personales (Ley N.° 29733). Si cambiamos este aviso, actualizaremos la fecha indicada al inicio y, cuando corresponda, lo avisaremos en la landing.</p>
+        <ul class="links">
+          <li><a href="/guia">Guía de uso</a></li>
+          <li><a href="/terminos">Términos de uso y servicio</a></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+  <footer class="wrap">
+    <span>Basadrito</span>
+    <span class="spacer"></span>
+    <a href="/guia">Guía de uso</a>
+    <a href="/terminos">Términos de uso y servicio</a>
+    <a href="/privacidad">Aviso de privacidad</a>
+    <a href="/">Volver a la landing</a>
+  </footer>
+</body>
+</html>

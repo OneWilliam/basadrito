@@ -27,6 +27,7 @@ import org.basadrito.app.domain.auth.*
 import org.basadrito.app.domain.courses.CourseSummary
 import org.basadrito.app.feature.averages.*
 import org.basadrito.app.feature.calendar.*
+import org.basadrito.app.domain.calendar.*
 import org.basadrito.app.feature.settings.*
 import org.basadrito.app.feature.tools.*
 import org.basadrito.app.navigation.AppDestination
@@ -161,6 +162,7 @@ class CourseLayoutTest {
                 "mcp",
                 "chat",
                 "notes",
+                "shortcuts",
                 "search",
                 "loading",
             )) {
@@ -183,17 +185,18 @@ class CourseLayoutTest {
                                 if (page == "loading") {
                                     CourseSkeleton()
                                 } else if (page == "notes") {
-                                    ReleasePanel("0.1.0-beta.6") {}
-                                } else if (page == "search") {
+                                    ReleasePanel("0.1.0-beta.8") {}
+                                } else if (page == "search" || page == "shortcuts") {
+                                    val term = if (page == "search") "program" else ""
                                     val results =
                                         org.basadrito.app.navigation.searchHits(
-                                            "program",
+                                            term,
                                             courses,
                                             feed.snapshot,
                                             mapOf(42 to sections),
                                         )
                                     org.basadrito.app.navigation.CommandPanel(
-                                        "program",
+                                        term,
                                         {},
                                         results,
                                         true,
@@ -303,7 +306,23 @@ class CourseLayoutTest {
                                     CompositionLocalProvider(
                                         LocalViewModelStoreOwner provides owner
                                     ) {
-                                        CalendarRoute({ CalendarViewModel() }, {})
+                                        val sample = object : CalendarRepository by NoCalendarRepository {
+                                            override fun observe(month: CalendarMonth) = kotlinx.coroutines.flow.flowOf(
+                                                CalendarFeed(
+                                                    events = listOf(
+                                                        CalendarEvent("class", "19.08444 Ingeniería web (A)", "Laboratorio 04",
+                                                            institutionToday(), "08:30", CalendarOrigin.CLASS, endTime = "10:00"),
+                                                        CalendarEvent("task", "Práctica de laboratorio", "Programación",
+                                                            institutionToday(), "11:30", CalendarOrigin.MOODLE),
+                                                        CalendarEvent("math", "Matemática III", "Aula 12",
+                                                            institutionToday(), "14:00", CalendarOrigin.CLASS, endTime = "15:40"),
+                                                    ),
+                                                    hasTasks = true,
+                                                    hasSchedule = true,
+                                                )
+                                            )
+                                        }
+                                        CalendarRoute({ CalendarViewModel(sample) }, {})
                                     }
                                 else if (page == "home")
                                     CompositionLocalProvider(
@@ -500,7 +519,7 @@ private fun PreviewFrame(page: String, width: Int, content: @Composable () -> Un
             "consultant" -> AppDestination.Consultant
             else -> null
         }
-    if (page == "notes" || page == "search") {
+    if (page == "notes" || page == "search" || page == "shortcuts") {
         androidx.compose.foundation.layout.Box(
             Modifier.fillMaxSize(),
             contentAlignment = androidx.compose.ui.Alignment.Center,

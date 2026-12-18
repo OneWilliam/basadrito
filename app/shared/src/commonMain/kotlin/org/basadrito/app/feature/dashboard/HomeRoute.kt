@@ -266,7 +266,7 @@ fun HomeRoute(
                         )
                         RecentPeopleCard(
                             metrics,
-                            Modifier.fillMaxWidth().height(metrics.peopleHeight),
+                            Modifier.fillMaxWidth().heightIn(min = 260.dp, max = 380.dp),
                         )
                         if (access.mode != AccessMode.LOCAL_ONLY) {
                             TextButton(
@@ -276,7 +276,6 @@ fun HomeRoute(
                                 Text("Actualizar datos", fontSize = 12.sp)
                             }
                         }
-                        PersonalTasks(model)
                     }
                 }
             }

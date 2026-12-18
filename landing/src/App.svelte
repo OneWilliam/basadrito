@@ -169,25 +169,11 @@
       <figure class="app-preview" aria-labelledby="preview-caption">
         <figcaption id="preview-caption" class="preview-bar">
           <span class="window-controls" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span>Basadrito <span class="preview-bar-divider">/</span> Inicio</span>
-          <span class="preview-label">Vista ilustrativa</span>
+          <span>Basadrito <span class="preview-bar-divider">/</span> Calendario</span>
+          <span class="preview-label">Captura de la app</span>
         </figcaption>
-        <div class="preview-content">
-          <aside class="preview-sidebar" aria-label="Secciones de ejemplo">
-            <span class="preview-brand"><img src="/basadrito.png" width="25" height="25" alt="" /> Basadrito</span>
-            <ul><li class="preview-current">Inicio</li><li>Cursos</li><li>Calendario</li></ul>
-            <span class="preview-campus">UNJBG · Portal académico</span>
-          </aside>
-          <div class="preview-main">
-            <p class="preview-kicker">PANEL ACADÉMICO</p>
-            <h2>Tu semana, a la vista.</h2>
-            <div class="preview-cards">
-              <div><span>Moodle</span><strong>Cursos</strong><small>Material y actividades</small></div>
-              <div><span>Intranet</span><strong>Notas</strong><small>Calificaciones por curso</small></div>
-              <div><span>Agenda</span><strong>Calendario</strong><small>Entregas y fechas clave</small></div>
-            </div>
-          </div>
-        </div>
+        <img class="preview-shot preview-desktop" src="/previews/calendario-escritorio.webp" width="1024" height="800" decoding="async" alt="Calendario de Basadrito en escritorio: mes de diciembre, eventos del día y fuentes del calendario." />
+        <img class="preview-shot preview-mobile" src="/previews/calendario-movil.webp" width="360" height="800" decoding="async" alt="Calendario de Basadrito en móvil: semana, eventos de hoy y botón para agregar tareas." />
       </figure>
     </div>
   </section>
@@ -197,11 +183,18 @@
       <div class="feature-heading">
         <h2 id="features-title">Lo que necesitas para la semana</h2>
         <p>El aula virtual y la Intranet de la Universidad Nacional Jorge Basadre Grohmann. Consulta qué plataformas están disponibles en Descargas.</p>
-        <a class="button back-downloads" href="#descargas">Ir a descargas
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-            <path d="M12 19V6m0 0 5 5m-5-5-5 5" />
-          </svg>
-        </a>
+        <div class="feature-actions">
+          <a class="button back-downloads" href="/guia">Ver guía de uso
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M13 5h6v6M19 5l-8 8M18 14v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />
+            </svg>
+          </a>
+          <a class="button back-downloads" href="#descargas">Ir a descargas
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M12 19V6m0 0 5 5m-5-5-5 5" />
+            </svg>
+          </a>
+        </div>
       </div>
       <div class="feature-panel">
         <DitherGradient preset="signal" />
@@ -217,7 +210,9 @@
 
 <footer class="wrap footer">
   <span>Basadrito</span>
+  <a href="/guia">Guía de uso</a>
   <a href="/terminos">Términos de servicio</a>
+  <a href="/privacidad">Privacidad</a>
   <a href={repository}>Código en GitHub
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
       <path d="M13 5h6v6M19 5l-8 8M18 14v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />

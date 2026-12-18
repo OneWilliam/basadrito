@@ -14,6 +14,7 @@ data class CampusMessage(val id: Long, val mine: Boolean, val body: String, val 
 data class CampusThread(val person: CampusPerson, val preview: String, val unread: Int)
 
 interface CampusMessages {
+    suspend fun search(name: String): Result<List<CampusPerson>> = Result.success(emptyList())
     suspend fun people(course: Int): Result<List<CampusPerson>>
 
     suspend fun recent(offset: Int): Result<List<CampusThread>>

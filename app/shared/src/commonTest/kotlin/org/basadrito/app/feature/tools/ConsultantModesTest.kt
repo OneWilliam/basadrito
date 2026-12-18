@@ -103,7 +103,10 @@ class ConsultantModesTest {
             override suspend fun askRouterTools(
                 scope: String, question: String, model: String,
                 tools: List<ConsultantToolSpec>, resolve: suspend (String) -> String?,
+                report: (String) -> Unit,
             ): String {
+                assertTrue(tools.any { it.name == "archivos" })
+                report("prueba · 42 tokens · 0 créditos")
                 platform.sent += question
                 return model
             }
@@ -115,6 +118,7 @@ class ConsultantModesTest {
         assertFalse("Privado" in modes.contextOptions)
         val grant = assertNotNull(modes.authorize(setOf("Tareas", "Privado")))
         assertEquals(FREE_ROUTER, modes.askExternal(grant))
+        assertEquals("prueba · 42 tokens · 0 créditos", modes.lastUsage)
         assertTrue("Ensayo" in platform.sent.single())
         assertFalse("Nota 12" in platform.sent.single())
         assertFalse("x@y.org" in platform.sent.single())

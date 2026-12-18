@@ -130,6 +130,7 @@ data class CalendarEvent(
     val time: String?,
     val origin: CalendarOrigin,
     val completed: Boolean? = null,
+    val endTime: String? = null,
 )
 
 data class CalendarMonthData(val classes: List<AcademicClass>, val updatedAtMillis: Long)

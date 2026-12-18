@@ -1,21 +1,29 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Reglas de R8 para la compilación release de Basadrito.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Trazas legibles sin exponer el código fuente original.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Kotlinx Serialization: la navegación y los modelos locales resuelven serializadores por nombre.
+-keepattributes *Annotation*, InnerClasses, Signature, Exceptions
+-dontnote kotlinx.serialization.**
+-keepclassmembers class kotlinx.serialization.json.** {
+    *** Companion;
+}
+-keepclasseswithmembers class kotlinx.serialization.json.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class org.basadrito.app.**$$serializer { *; }
+-keepclassmembers class org.basadrito.app.** {
+    *** Companion;
+}
+-keepclasseswithmembers class org.basadrito.app.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# SceneView y Filament se comunican con JNI y cargan el modelo/entorno por nombre.
+-keep class io.github.sceneview.** { *; }
+-keep class com.google.android.filament.** { *; }
+
+# Tink (androidx.security:security-crypto) solo usa estas anotaciones en compilación.
+-dontwarn com.google.errorprone.annotations.**

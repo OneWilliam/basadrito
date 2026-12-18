@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import basadrito.app.shared.generated.resources.*
+import org.basadrito.app.BasadritoLinks
 import org.basadrito.app.designsystem.*
 import org.basadrito.app.domain.auth.AccountIdentity
 import org.jetbrains.compose.resources.DrawableResource
@@ -185,17 +187,21 @@ private fun DesktopShell(
     val center = LocalNotificationCenter.current
     val appearance = LocalAppearancePreferences.current
     val sidebarVisible = appearance?.sidebarVisible?.collectAsState()?.value ?: true
-    var help by remember { mutableStateOf(false) }
-    if (help)
+    val uriHandler = LocalUriHandler.current
+    var helpFailed by remember { mutableStateOf(false) }
+    fun openGuide() {
+        runCatching { uriHandler.openUri(BasadritoLinks.GUIDE) }.onFailure { helpFailed = true }
+    }
+    if (helpFailed)
         AlertDialog(
-            onDismissRequest = { help = false },
+            onDismissRequest = { helpFailed = false },
             title = { Text("Ayuda") },
             text = {
                 Text(
-                    "Basadrito reúne tus cursos, tareas y calendario académico. Puedes mostrar u ocultar la barra de navegación desde la cabecera."
+                    "No se pudo abrir el navegador. Visita ${BasadritoLinks.GUIDE} para ver la guía, los términos y el aviso de privacidad."
                 )
             },
-            confirmButton = { TextButton({ help = false }) { Text("Entendido") } },
+            confirmButton = { TextButton({ helpFailed = false }) { Text("Entendido") } },
         )
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalShellBackAvailable provides (onBack != null)) {
@@ -224,7 +230,7 @@ private fun DesktopShell(
                     horizontalArrangement = Arrangement.spacedBy(26.dp),
                 ) {
                     if (sidebarVisible) {
-                        DesktopRails(selected, onSelect, { help = true }, Modifier.fillMaxHeight())
+                        DesktopRails(selected, onSelect, { openGuide() }, Modifier.fillMaxHeight())
                     }
                     Box(Modifier.weight(1f).fillMaxHeight()) { content() }
                 }

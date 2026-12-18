@@ -94,7 +94,10 @@ private data class ChatMessage(
 private data class ConsultantThread(val id: Long, val messages: List<ChatMessage>)
 
 private data class ConsultantRequest(
-    val thread: Long, val question: String, val external: AuthorizedConsultantQuestion?,
+    val thread: Long,
+    val question: String,
+    val external: AuthorizedConsultantQuestion?,
+    val history: List<ConsultantTurn> = emptyList(),
 )
 
 private data class ConsultantReply(
@@ -185,10 +188,16 @@ internal fun ConsultantScreen(
         }
     }
     val voice = LocalConsultantVoice.current
+    DisposableEffect(voice) {
+        voice.enterChat()
+        onDispose { voice.leaveChat() }
+    }
+    var readThread by remember { mutableStateOf<Long?>(null) }
     var hablandoId by remember { mutableStateOf<Int?>(null) }
 
     fun detenerVoz() {
         voice.detener()
+        readThread = null
         hablandoId = null
     }
 
@@ -208,11 +217,15 @@ internal fun ConsultantScreen(
         revision++
     }
 
-    fun queue(raw: String, external: AuthorizedConsultantQuestion? = null) {
+    fun queue(
+        raw: String,
+        external: AuthorizedConsultantQuestion? = null,
+        history: List<ConsultantTurn> = emptyList(),
+    ) {
         val question = raw.trim().take(1200)
         if (question.isEmpty() || !historyReady || thinkingThread != null) return
         val thread = activeThread ?: nextThread
-        if (!inbox.trySend(ConsultantRequest(thread, question, external)).isSuccess) return
+        if (!inbox.trySend(ConsultantRequest(thread, question, external, history)).isSuccess) return
         if (activeThread == null) {
             activeThread = thread
             nextThread++
@@ -228,6 +241,12 @@ internal fun ConsultantScreen(
         val question = raw.trim()
         if (question.isEmpty() || thinkingThread != null) return
         val local = consultantQuestionStaysLocal(question) || isConsultantDocumentQuestion(question)
+        // Turnos recientes del hilo activo; el modelo externo los recibe como conversación
+        // real (user/assistant) además de poder pedir datos con herramientas.
+        val recent = messages.filter { it.id != 0 }.takeLast(8)
+        val conversation =
+            recent.dropWhile { !it.fromUser }
+                .map { ConsultantTurn(it.fromUser, it.text.take(600)) }
         when {
             modes.mode == null -> modePickerOpen = true
             modes.mode != ConsultantMode.BASIC && (!local || needsAcademicReasoning(question)) -> {
@@ -261,7 +280,8 @@ internal fun ConsultantScreen(
                     if (modes.consentAccepted) {
                         // Sin diálogos repetidos: el contexto se elige solo según la pregunta.
                         val authorized = modes.prepare(question, options)
-                        if (authorized != null) queue(question, authorized) else modePickerOpen = true
+                        if (authorized != null) queue(question, authorized, conversation)
+                        else modePickerOpen = true
                     } else {
                         modes.confirm(question, options)
                     }
@@ -272,11 +292,24 @@ internal fun ConsultantScreen(
     }
 
     LaunchedEffect(inbox) {
-        for ((thread, question, external) in inbox) {
+        for ((thread, question, external, history) in inbox) {
             val reply = try {
                 if (external != null) {
+                    var gradesRequested = false
+                    var attachments = emptyList<ConsultantAcademicCard>()
+                    val answer = modes.askExternal(external, history = history) { tool ->
+                        when (tool) {
+                            "notas" -> gradesRequested = true
+                            "archivos" -> if (isConsultantDocumentQuestion(question) && attachments.isEmpty()) {
+                                attachments = resolveConsultantAcademicCards(question, currentCourses,
+                                    currentGrades, currentCourseContents)?.cards.orEmpty()
+                            }
+                        }
+                        if (tool == "archivos" && attachments.isNotEmpty())
+                            "La app adjunta los archivos encontrados." else null
+                    }
                     ConsultantReply(
-                        modes.askExternal(external).take(4000),
+                        answer.take(4000),
                         ConsultantSource(
                             when (external.mode) {
                                     ConsultantMode.CHATGPT -> "ChatGPT"
@@ -285,6 +318,8 @@ internal fun ConsultantScreen(
                                 },
                             "Respuesta externa, no oficial",
                         ),
+                        if (gradesRequested) consultantGradeCards("notas " + question, currentCourses,
+                            currentGrades)?.cards.orEmpty() + attachments else attachments,
                     )
                 } else {
                     val result = resolveConsultantAcademicCards(question, currentCourses, currentGrades, currentCourseContents)
@@ -307,6 +342,13 @@ internal fun ConsultantScreen(
                 putThread(thread, previous.messages + ChatMessage(
                     messageId, false, reply.text, reply.source, previousResults, reply.cards,
                 ))
+                if (readThread == thread && activeThread == thread && view == ConsultantView.Chat) {
+                    readThread = null
+                    if (voice.fase.value == FaseVoz.Lista) {
+                        voice.hablar(reply.text)
+                        hablandoId = messageId
+                    }
+                }
             }
             thinkingThread = null
         }
@@ -319,7 +361,7 @@ internal fun ConsultantScreen(
             text = {
                 Text(
                     "El modo Básico responde en tu dispositivo. Si eliges OpenRouter, Gemini o ChatGPT, " +
-                        "tu pregunta y solo los datos académicos relacionados con ella se envían a ese proveedor. " +
+                        "tu pregunta, los mensajes recientes de este chat y solo los datos académicos relacionados se envían a ese proveedor. " +
                         "No se envían tus credenciales ni tu Intranet.\n\n" +
                         "Este aviso se muestra una sola vez en esta cuenta."
                 )
@@ -338,7 +380,13 @@ internal fun ConsultantScreen(
         modes,
         courses.map { it.id to courseDisplayName(it.name) },
         loadCourseContents,
-    ) { approved -> queue(approved.question, approved) }
+    ) { approved ->
+        val history =
+            messages.filter { it.id != 0 }.takeLast(8)
+                .dropWhile { !it.fromUser }
+                .map { ConsultantTurn(it.fromUser, it.text.take(600)) }
+        queue(approved.question, approved, history)
+    }
 
     if (historyOpen && pendingHistoryDelete == null) {
         ConsultantHistoryDialog(
@@ -412,7 +460,7 @@ internal fun ConsultantScreen(
                     onAsk = ::send,
                     onDraft = { draft = it },
                     draft = draft,
-                    onListen = { view = ConsultantView.Listen },
+                    onListen = { detenerVoz(); view = ConsultantView.Listen },
                 )
             ConsultantView.Chat ->
                 ChatView(
@@ -434,14 +482,19 @@ internal fun ConsultantScreen(
                     onDraft = { draft = it },
                     onSend = { send(draft) },
                     onAsk = ::send,
-                    onListen = { view = ConsultantView.Listen },
+                    onListen = { detenerVoz(); view = ConsultantView.Listen },
                     onNavigate = onNavigate,
                     onOpenFile = onOpenFile,
                 )
             ConsultantView.Listen ->
                 ListenView(
                     onClose = { view = ConsultantView.Chat },
-                    onAsk = ::send,
+                    onAsk = {
+                        if (thinkingThread == null) {
+                            send(it)
+                            readThread = thinkingThread
+                        }
+                    },
                 )
         }
     }
@@ -637,7 +690,6 @@ private fun HomeView(
             maxLines = 2,
         )
         Spacer(Modifier.height(12.dp))
-        ModelStatusChip(model = "Modelo local", fase = FaseVoz.NoDisponible)
         Spacer(Modifier.height(24.dp))
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -679,17 +731,6 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
     val escuchando = stt.escuchando.collectAsState().value
     val procesando = stt.procesando.collectAsState().value
     val ultima = stt.transcripcion.collectAsState().value
-    var simulada by remember { mutableStateOf(false) }
-
-    // -demo: la animación de ensayo sigue visible donde no hay motor todavía.
-    LaunchedEffect(simulada) {
-        if (simulada) {
-            delay(2600)
-            simulada = false
-        }
-    }
-
-    // Cuando llega una transcripción, se vuelve al chat y se pregunta tal cual.
     var vista by remember(stt) { mutableStateOf(ultima?.id ?: 0L) }
     LaunchedEffect(ultima) {
         val t = ultima
@@ -699,41 +740,10 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
         }
     }
 
-    val escuchandoUi = escuchando || simulada
+    val escuchandoUi = escuchando
     val nivel = stt.nivel.collectAsState().value
 
     Box(Modifier.fillMaxSize()) {
-        // Capa 0: el avatar ocupa todo el fondo. Los controles flotan encima.
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            // Anillos que respiran mientras escucha y crecen con el nivel del micrófono:
-            // feedback inmediato de "te estoy escuchando", antes de que haya palabras.
-            val rings = rememberInfiniteTransition(label = "anillos")
-            val ring by
-                rings.animateFloat(
-                    0f,
-                    1f,
-                    infiniteRepeatable(tween(2000), RepeatMode.Restart),
-                    "anillo-1",
-                )
-            val ring2 by
-                rings.animateFloat(
-                    0f,
-                    1f,
-                    infiniteRepeatable(tween(2000, delayMillis = 1000), RepeatMode.Restart),
-                    "anillo-2",
-                )
-            val impulso = 1f + 0.30f * nivel
-            listOf(ring, ring2).forEach { phase ->
-                Box(
-                    Modifier.fillMaxHeight(((0.80f + 0.08f * phase) * impulso).coerceIn(0.2f, 1f))
-                        .aspectRatio(1f)
-                        .alpha(((1f - phase) * (0.35f + 0.45f * nivel)))
-                        .clip(CircleShape)
-                        .border(BorderStroke(1.5.dp, palette.accent), CircleShape)
-                )
-            }
-            ConsultantAvatar(Modifier.fillMaxHeight(0.74f).aspectRatio(1f))
-        }
         Column(
             Modifier.fillMaxSize().padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -754,7 +764,37 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
                     DeskIcon(DeskIconKind.CLOSE, Modifier.size(17.dp), palette.muted)
                 }
             }
-            Spacer(Modifier.weight(1f))
+            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center) {
+                if (escuchandoUi) {
+                    val rings = rememberInfiniteTransition(label = "anillos")
+                    val ring by
+                        rings.animateFloat(
+                            0f,
+                            1f,
+                            infiniteRepeatable(tween(2000), RepeatMode.Restart),
+                            "anillo-1",
+                        )
+                    val ring2 by
+                        rings.animateFloat(
+                            0f,
+                            1f,
+                            infiniteRepeatable(tween(2000, delayMillis = 1000), RepeatMode.Restart),
+                            "anillo-2",
+                        )
+                    val impulso = 1f + 0.30f * nivel
+                    listOf(ring, ring2).forEach { phase ->
+                        Box(
+                            Modifier.fillMaxHeight(((0.80f + 0.08f * phase) * impulso).coerceIn(0.2f, 1f))
+                                .aspectRatio(1f)
+                                .alpha(((1f - phase) * (0.35f + 0.45f * nivel)))
+                                .clip(CircleShape)
+                                .border(BorderStroke(1.5.dp, palette.accent), CircleShape)
+                        )
+                    }
+                }
+                ConsultantAvatar(Modifier.fillMaxHeight(.85f).aspectRatio(1f))
+            }
             Text(
                 when {
                     procesando -> "Transcribiendo…"
@@ -815,12 +855,10 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
             }
             Text(
                 when {
-                    procesando -> "Whisper corre en tu dispositivo; nada sale a internet."
-                    faseStt == FaseStt.Lista && escuchandoUi ->
-                        "Las palabras aparecen al reconocerlas; toca de nuevo para terminar."
-                    faseStt == FaseStt.Lista ->
-                        "Enciende el micro; escribiré lo que escuche aquí mismo."
-                    else -> "El reconocimiento de voz correrá localmente en tu dispositivo."
+                    procesando -> "Procesando la grabación…"
+                    faseStt == FaseStt.Lista && escuchandoUi -> "Termina la grabación para enviar tu pregunta."
+                    faseStt == FaseStt.Lista -> "Usa el micrófono para enviar una pregunta por voz."
+                    else -> "Reconocimiento de voz"
                 },
                 color = palette.faint,
                 fontSize = 12.sp,
@@ -854,7 +892,7 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
                 GlassCard(Modifier.widthIn(max = 420.dp), radius = 18.dp) {
                     Column(Modifier.padding(14.dp)) {
                         Text(
-                            "El modelo de escucha local se integra en una fase posterior. Por ahora, escríbeme.",
+                        "No hay reconocimiento de voz disponible. Comprueba los servicios de voz o escribe tu pregunta.",
                             color = palette.muted,
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
@@ -876,11 +914,11 @@ private fun ListenView(onClose: () -> Unit, onAsk: (String) -> Unit) {
                         ),
                         CircleShape,
                     )
-                    .clickable {
+                    .clickable(enabled = faseStt == FaseStt.Lista || faseStt == FaseStt.NoDescargado) {
                         when {
                             faseStt == FaseStt.NoDescargado -> stt.preparar()
                             faseStt == FaseStt.Lista -> stt.alternarEscucha()
-                            else -> simulada = !simulada // sin motor: animación de ensayo
+                            else -> Unit
                         }
                     }
                     .semantics {
@@ -956,16 +994,31 @@ private fun ChatView(
 ) {
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Column(Modifier.fillMaxHeight().widthIn(max = 780.dp).fillMaxWidth().padding(horizontal = 14.dp)) {
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            state = listState,
-            contentPadding = PaddingValues(vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+        var scale by rememberSaveable { mutableStateOf(100) }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            ConsultantAvatar(Modifier.size(if (imeVisible) 36.dp else 56.dp))
+            TextButton(
+                onClick = { scale = if (scale >= 145) 100 else scale + 15 },
+                modifier = Modifier.align(Alignment.CenterEnd).semantics {
+                    contentDescription = "Tamaño del texto, $scale por ciento. Cambiar"
+                },
+            ) { Text("Aa · $scale%") }
+        }
+        val density = LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * scale / 100f)
         ) {
-            items(messages, key = { it.id }) { message ->
-                MessageBubble(message, hablandoId, onSpeak, onNavigate, onOpenFile)
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                state = listState,
+                contentPadding = PaddingValues(vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(messages, key = { it.id }) { message ->
+                    MessageBubble(message, hablandoId, onSpeak, onNavigate, onOpenFile)
+                }
+                if (thinking) item(key = "thinking") { ThinkingBubble() }
             }
-            if (thinking) item(key = "thinking") { ThinkingBubble() }
         }
         if (!imeVisible && messages.none { it.fromUser }) {
             Row(
@@ -994,7 +1047,6 @@ private fun ChatView(
 private fun ThinkingBubble() {
     val palette = LocalGlassPalette.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        BasadritoMascot(Modifier.size(30.dp), mood = MascotMood.Thinking)
         Box(
             Modifier.clip(RoundedCornerShape(16.dp))
                 .background(palette.card)
@@ -1040,10 +1092,6 @@ private fun MessageBubble(
         return
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        BasadritoMascot(
-            Modifier.size(30.dp),
-            mood = if (hablandoId == message.id) MascotMood.Happy else MascotMood.Idle,
-        )
         Column(
             Modifier.weight(1f, fill = false).widthIn(max = 560.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp),
@@ -1075,7 +1123,7 @@ private fun MessageBubble(
                 Text("Resultados guardados · vuelve a preguntar para actualizarlos", color = palette.muted, fontSize = 12.sp)
                 message.previousResults.forEach { Text(it, color = palette.strong, fontSize = 13.sp, lineHeight = 19.sp) }
             }
-            message.source?.let { source ->
+            message.source?.takeIf { it.url != null }?.let { source ->
                 val uriHandler = LocalUriHandler.current
                 val sourceLink =
                     source.url?.let { url ->

@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.basadrito.app.feature.tools.CONSULTANT_INSTRUCTIONS
 import org.basadrito.app.feature.tools.ConsultantToolSpec
+import org.basadrito.app.feature.tools.ConsultantTurn
 import org.basadrito.app.feature.tools.ConsultantChatGptConnection
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
@@ -101,12 +102,32 @@ internal class AndroidOpenRouter(private val app: Context) {
         }
     }
 
+    suspend fun models() = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url("https://openrouter.ai/api/v1/models?supported_parameters=tools").build()
+        httpExecute(request, times = 1).use { response ->
+            check(response.isSuccessful)
+            val models = JSONObject(response.bodyTextLimited(4_194_304)).getJSONArray("data")
+            buildList {
+                for (index in 0 until models.length()) {
+                    val item = models.getJSONObject(index)
+                    val params = item.optJSONArray("supported_parameters") ?: continue
+                    if ((0 until params.length()).any { params.optString(it) == "tools" }) {
+                        add(item.getString("id"))
+                    }
+                }
+            }
+        }
+    }
+
     suspend fun askWithTools(
         account: String,
         question: String,
         model: String,
         tools: List<ConsultantToolSpec>,
         resolve: suspend (String) -> String?,
+        report: (String) -> Unit,
+        history: List<ConsultantTurn> = emptyList(),
     ) = withContext(Dispatchers.IO) {
         try {
             val key = storage.read(id(account)) ?: return@withContext "Vuelve a conectar OpenRouter."
@@ -117,7 +138,14 @@ internal class AndroidOpenRouter(private val app: Context) {
                         CONSULTANT_INSTRUCTIONS + " Puedes pedir datos académicos con las funciones disponibles; no inventes datos.",
                     )
                 )
-                .put(JSONObject().put("role", "user").put("content", question))
+            history.forEach { turn ->
+                messages.put(
+                    JSONObject()
+                        .put("role", if (turn.fromUser) "user" else "assistant")
+                        .put("content", turn.text)
+                )
+            }
+            messages.put(JSONObject().put("role", "user").put("content", question))
             val definitions = JSONArray()
             tools.forEach { tool ->
                 definitions.put(
@@ -139,6 +167,10 @@ internal class AndroidOpenRouter(private val app: Context) {
                 )
             }
             var answer: String? = null
+            var tokens = 0L
+            var credits = java.math.BigDecimal.ZERO
+            var hasCost = true
+            var hasTokens = true
             var round = 0
             while (round < 4 && answer == null) {
                 round++
@@ -152,6 +184,16 @@ internal class AndroidOpenRouter(private val app: Context) {
                         .put("tool_choice", "auto"),
                     key,
                 )
+                val usage = response.optJSONObject("usage")
+                val cost = usage?.optString("cost")?.toBigDecimalOrNull()
+                val count = usage?.optLong("total_tokens", -1L) ?: -1L
+                if (count >= 0) tokens += count else hasTokens = false
+                if (cost != null) credits += cost else hasCost = false
+                report(listOfNotNull(
+                    response.optString("model", model),
+                    if (hasTokens) "$tokens tokens" else null,
+                    if (hasCost) credits.stripTrailingZeros().toPlainString() + " créditos" else null,
+                ).joinToString(" · "))
                 val message = response.getJSONArray("choices").getJSONObject(0).getJSONObject("message")
                 val calls = message.optJSONArray("tool_calls")
                 if (calls == null || calls.length() == 0) {

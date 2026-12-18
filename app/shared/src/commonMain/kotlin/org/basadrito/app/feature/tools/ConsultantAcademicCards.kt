@@ -20,6 +20,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import org.basadrito.app.feature.dashboard.findSaved
+import org.basadrito.app.feature.dashboard.storageName
 import org.basadrito.app.designsystem.DesktopPill
 import org.basadrito.app.designsystem.LocalGlassPalette
 import org.basadrito.app.designsystem.LocalNotificationCenter
@@ -90,6 +93,13 @@ internal fun rememberConsultantFileOpener(
             if (file.name.endsWith(".pdf", ignoreCase = true)) "application/pdf"
             else "application/octet-stream"
         }
-        controller.download(file.name, mime) { write -> model.streamCourseFile(courseId, file, write) }
+        scope.launch {
+            controller.refresh()
+            val existing = file.findSaved(controller.savedFiles, unique = false)
+            if (existing != null) controller.openFile(existing)
+            else controller.download(file.name, mime, file.storageName()) { write ->
+                model.streamCourseFile(courseId, file, write)
+            }
+        }
     }
 }

@@ -68,7 +68,9 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 elimina código sin uso y reduce metadatos: menos RAM y APK más pequeño.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

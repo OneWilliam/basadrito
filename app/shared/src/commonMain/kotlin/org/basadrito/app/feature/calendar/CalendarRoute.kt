@@ -37,6 +37,8 @@ import org.basadrito.app.designsystem.*
 import org.basadrito.app.domain.calendar.*
 import org.basadrito.app.feature.agenda.PersonalItemEditor
 import org.basadrito.app.feature.dashboard.institutionDateLabel
+import org.basadrito.app.feature.dashboard.courseDisplayName
+import org.basadrito.app.feature.dashboard.courseSymbol
 
 @Composable
 fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) {
@@ -99,9 +101,26 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
     LaunchedEffect(warnings, notifications) { notifications?.publish("calendar", warnings) }
     val today = institutionToday()
     var day by
-        rememberSaveable(month.key) {
+        rememberSaveable {
             mutableStateOf(today.takeIf { it.startsWith(month.key) } ?: month.firstDate)
         }
+    var selectedMode by rememberSaveable { mutableStateOf<String?>(null) }
+    fun selectDay(value: String) {
+        val target = CalendarMonth.containing(value)
+        val delta = (target.year - month.year) * 12 + target.month - month.month
+        day = value
+        if (delta != 0) model.moveMonth(delta)
+    }
+    fun move(step: Int, mode: String) {
+        val target = CalendarMonth.containing(day)
+        selectDay(when (mode) {
+            "Día" -> shiftDay(day, step)
+            "Semana" -> shiftDay(day, step * 7)
+            else -> target.shift(if (mode == "Año") step * 12 else step).let {
+                it.date(day.takeLast(2).toInt().coerceAtMost(it.days))
+            }
+        })
+    }
     var filter by rememberSaveable { mutableStateOf("Todo") }
     var sourceMoodle by rememberSaveable { mutableStateOf(true) }
     var sourceIntranet by rememberSaveable { mutableStateOf(true) }
@@ -109,11 +128,43 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
     var edit by remember { mutableStateOf<PersonalItem?>(null) }
     var detail by remember { mutableStateOf<CalendarEvent?>(null) }
     var filtersOpen by remember { mutableStateOf(false) }
+    var choosingItem by rememberSaveable { mutableStateOf(false) }
+    if (choosingItem) {
+        val undated = own.filter { it.date == null && it.kind == PersonalKind.TASK }
+        AlertDialog(
+            onDismissRequest = { choosingItem = false },
+            title = { Text("Agregar a la agenda") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    listOf(PersonalKind.TASK to "Tarea", PersonalKind.EVENT to "Evento", PersonalKind.EXAM to "Examen")
+                        .forEach { (kind, label) ->
+                            TextButton(onClick = {
+                                choosingItem = false
+                                edit = PersonalItem("", "", kind = kind, date = day)
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text(label)
+                            }
+                        }
+                    if (undated.isNotEmpty()) {
+                        HorizontalDivider()
+                        Text("Tareas sin fecha", Modifier.padding(vertical = 10.dp))
+                        undated.forEach { task ->
+                            TextButton(onClick = {
+                                choosingItem = false
+                                edit = task.copy(date = day)
+                            }) { Text(task.title) }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ choosingItem = false }) { Text("Cancelar") } },
+        )
+    }
     edit?.let { PersonalItemEditor(it, { edit = null }, model::save, model::delete) }
     detail?.let { event ->
         AlertDialog(
             onDismissRequest = { detail = null },
-            title = { Text(event.title) },
+            title = { Text(event.displayTitle()) },
             text = {
                 Text(
                     "${event.date} ${event.time.orEmpty()}\n${event.origin.label()}\n${event.detail}"
@@ -147,59 +198,28 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
             scroll.firstVisibleItemIndex > 0 || scroll.firstVisibleItemScrollOffset > 0
         }
     }
-    // Indexa una vez por actualización en lugar de recorrer el mes entero por celda.
-    val byDate = remember(state.events) { state.events.groupBy { it.date } }
-    val events =
-        remember(byDate, day, filter) {
-            byDate[day].orEmpty().filter {
-                when (filter) {
-                    "Académico" ->
-                        it.origin == CalendarOrigin.CLASS || it.origin == CalendarOrigin.MOODLE
-                    "Mis eventos" ->
-                        it.origin != CalendarOrigin.CLASS && it.origin != CalendarOrigin.MOODLE
-                    else -> true
-                }
-            }
-        }
-    val weekEvents =
-        remember(state.events, today) {
-            val current = CalendarMonth.containing(today)
-            val offset = (current.mondayOffset + today.takeLast(2).toInt() - 1) % 7
-            val start = Instant.parse("${today}T00:00:00Z").epochSeconds - offset * 86400L
-            state.events.filter {
-                Instant.parse("${it.date}T00:00:00Z").epochSeconds in start until start + 7 * 86400L
-            }
-        }
-    val deliveries = weekEvents.count {
-        it.origin == CalendarOrigin.MOODLE || it.origin == CalendarOrigin.PERSONAL_TASK
+    val byDate = remember(state.events, filter) {
+        state.events.filter { it.matchesDesktopFilter(filter, true, true, true) }
+            .groupBy { it.date }
     }
-    val exams = weekEvents.count { it.origin == CalendarOrigin.PERSONAL_EXAM }
-    val personalEvents = weekEvents.count { it.origin == CalendarOrigin.PERSONAL_EVENT }
-    val current = CalendarMonth.containing(today)
-    val monday =
-        today.takeLast(2).toInt() - (current.mondayOffset + today.takeLast(2).toInt() - 1) % 7
-    val summary =
-        if (month != current || monday < 1 || monday + 6 > current.days)
-            "${state.events.size} actividades disponibles este mes"
-        else
-            "Esta semana: ${if (state.hasTasks) "$deliveries ${if (deliveries == 1) "entrega" else "entregas"}" else "entregas sin datos"} · $exams ${if (exams == 1) "examen" else "exámenes"} · $personalEvents ${if (personalEvents == 1) "evento" else "eventos"}"
+    val events = byDate[day].orEmpty()
     val openEvent = { event: CalendarEvent ->
         if (event.id.startsWith("personal:"))
             edit = own.firstOrNull { it.id == event.id.removePrefix("personal:") }
         else detail = event
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val mode = selectedMode ?: if (maxWidth >= 840.dp) "Mes" else "Semana"
         if (maxWidth >= 840.dp) {
             CalendarDesktop(
                 month = month,
                 today = today,
                 day = day,
-                onDay = { day = it },
+                onDay = ::selectDay,
+                mode = mode,
+                onMode = { selectedMode = it },
                 allEvents = state.events,
-                summary = summary,
                 isRefreshing = state.isRefreshing,
-                hasSchedule = state.hasSchedule,
-                hasTasks = state.hasTasks,
                 filter = filter,
                 onFilter = { filter = it },
                 moodle = sourceMoodle,
@@ -208,10 +228,10 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
                 onMoodle = { sourceMoodle = it },
                 onIntranet = { sourceIntranet = it },
                 onPersonal = { sourcePersonal = it },
-                onPrevious = { model.moveMonth(-1) },
-                onNext = { model.moveMonth(1) },
+                onPrevious = { move(-1, mode) },
+                onNext = { move(1, mode) },
                 onFilters = { filtersOpen = true },
-                onAdd = { edit = PersonalItem("", "", kind = PersonalKind.EVENT, date = day) },
+                onAdd = { choosingItem = true },
                 onOpenEvent = openEvent,
             )
         } else {
@@ -223,212 +243,86 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
                         contentPadding = PaddingValues(bottom = 108.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        item(key = "month") {
-                            Box(Modifier.fillMaxWidth()) {
-                                Column(
-                                    Modifier.padding(
-                                        start = 16.dp,
-                                        end = 16.dp,
-                                        top = 76.dp,
-                                        bottom = 12.dp,
-                                    )
-                                ) {
-                                    Text(
-                                        summary,
-                                        fontSize = 12.sp,
-                                        color =
-                                            if (LocalDarkAppearance.current) Color.White
-                                            else BasadritoColors.ink,
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(18.dp),
-                                        color = MaterialTheme.colorScheme.surface,
-                                    ) {
-                                        Column(Modifier.padding(10.dp)) {
-                                            MonthHeader(
-                                                month,
-                                                { model.moveMonth(-1) },
-                                                { model.moveMonth(1) },
+                        item(key = "period") {
+                            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 68.dp)) {
+                                PeriodPanel(
+                                    month, byDate, day, today, mode, { selectedMode = it },
+                                    ::selectDay, { move(-1, mode) }, { move(1, mode) }, false,
+                                )
+                            }
+                        }
+                        item(key = "agenda") {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val weekday = institutionDateLabel(day).substringBefore(" de ")
+                                Text(
+                                    weekday.replaceFirstChar { it.uppercase() },
+                                    Modifier.weight(1f),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Box {
+                                    var expanded by remember { mutableStateOf(false) }
+                                    IconButton({ expanded = true }) {
+                                        DeskIcon(DeskIconKind.LAYERS, Modifier.size(20.dp),
+                                            if (filter == "Todo") MaterialTheme.colorScheme.onSurfaceVariant
+                                            else MaterialTheme.colorScheme.primary,
+                                            description = "Filtros del calendario · $filter")
+                                    }
+                                    DropdownMenu(expanded, { expanded = false }) {
+                                        listOf("Todo", "Académico", "Mis eventos").forEach { option ->
+                                            DropdownMenuItem(
+                                                text = { Text(option) },
+                                                modifier = Modifier.semantics { selected = filter == option },
+                                                trailingIcon = {
+                                                    if (filter == option) DeskIcon(DeskIconKind.CHECK_CIRCLE, Modifier.size(18.dp))
+                                                },
+                                                onClick = { filter = option; expanded = false },
                                             )
-                                            WeekdayRow()
-                                            MonthCells(month, byDate, day, { day = it })
+                                        }
+                                        HorizontalDivider()
+                                        DropdownMenuItem(
+                                            text = { Text("Fuentes del calendario") },
+                                            onClick = { expanded = false; filtersOpen = true },
+                                        )
+                                    }
+                                }
+                                FilledIconButton({ choosingItem = true }) {
+                                    DeskIcon(DeskIconKind.PLUS, Modifier.size(20.dp), LocalContentColor.current,
+                                        description = "Agregar tarea o evento")
+                                }
+                            }
+                            if (state.isRefreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        }
+                        items(events.sortedBy { it.time ?: "99:99" }, key = { it.id }) { event ->
+                            val tint = event.tint()
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(Modifier.widthIn(min = 52.dp).padding(top = 12.dp)) {
+                                    Text(event.time ?: "Todo el día", style = MaterialTheme.typography.labelLarge)
+                                    event.endTime?.let { Text(it, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                }
+                                Surface(onClick = { openEvent(event) }, modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
+                                    Row(Modifier.background(tint.copy(alpha = .10f)).padding(14.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        DeskIcon(event.symbol(), Modifier.size(20.dp), tint)
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(event.displayTitle(), style = MaterialTheme.typography.titleSmall)
+                                            if (event.detail.isNotBlank()) Text(event.detail, maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                                            Text(if (event.completed == true) "Completada" else event.origin.label(),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 }
                             }
                         }
-                        item(key = "filters") {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(
-                                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    listOf("Todo", "Académico", "Mis eventos").forEach { option ->
-                                        FilterChip(
-                                            selected = filter == option,
-                                            onClick = { filter = option },
-                                            shape = RoundedCornerShape(20.dp),
-                                            border = null,
-                                            colors =
-                                                FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor =
-                                                        MaterialTheme.colorScheme.onSurface,
-                                                    selectedLabelColor =
-                                                        MaterialTheme.colorScheme.surface,
-                                                    containerColor =
-                                                        MaterialTheme.colorScheme.surface,
-                                                ),
-                                            label = { Text(option, fontSize = 11.sp) },
-                                        )
-                                    }
-                                }
-                                IconButton(
-                                    { filtersOpen = true },
-                                    Modifier.size(48.dp).semantics {
-                                        contentDescription = "Filtros del calendario"
-                                    },
-                                ) {
-                                    DeskIcon(DeskIconKind.LAYERS, Modifier.size(20.dp))
-                                }
-                            }
-                        }
-                        item(key = "status") {
-                            Column(
-                                Modifier.padding(horizontal = 16.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                if (state.isRefreshing)
-                                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                                if (!state.hasSchedule || !state.hasTasks)
-                                    Text(
-                                        "${if (!state.hasSchedule) "Horario no disponible. " else ""}${if (!state.hasTasks) "Entregas no disponibles." else ""}",
-                                        fontSize = 11.sp,
-                                    )
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(
-                                        (if (day == today) "Hoy · " else "") +
-                                            institutionDateLabel(day).replaceFirstChar {
-                                                it.lowercase()
-                                            },
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Text(
-                                        "${events.size} ${if (events.size == 1) "actividad" else "actividades"}",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                if (events.isEmpty())
-                                    Text(
-                                        "No hay actividades para este día y filtro.",
-                                        fontSize = 12.sp,
-                                    )
-                            }
-                        }
-                        items(events, key = { it.id }) { event ->
-                            Surface(
-                                onClick = { openEvent(event) },
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                            ) {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Box(
-                                        Modifier.size(32.dp)
-                                            .background(
-                                                event.origin.dotColor().copy(alpha = .12f),
-                                                RoundedCornerShape(10.dp),
-                                            ),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        DeskIcon(
-                                            event.origin.deskIcon(),
-                                            Modifier.size(19.dp),
-                                            event.origin.dotColor(),
-                                        )
-                                    }
-                                    Column(
-                                        Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                                    ) {
-                                        Text(
-                                            event.title,
-                                            fontSize = 12.sp,
-                                            lineHeight = 16.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            listOf(
-                                                    event.detail,
-                                                    event.time.orEmpty(),
-                                                    if (event.completed == true) "Completada"
-                                                    else "",
-                                                )
-                                                .filter { it.isNotBlank() }
-                                                .joinToString(" · "),
-                                            fontSize = 11.sp,
-                                            lineHeight = 14.sp,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = event.origin.dotColor().copy(alpha = .12f),
-                                    ) {
-                                        Text(
-                                            if (event.origin == CalendarOrigin.CLASS) "Clase"
-                                            else if (event.origin == CalendarOrigin.MOODLE) "Moodle"
-                                            else "Agregado por ti",
-                                            Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                            fontSize = 9.sp,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        item {
-                            Button(
-                                {
-                                    edit =
-                                        PersonalItem("", "", kind = PersonalKind.EVENT, date = day)
-                                },
-                                Modifier.fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    .height(48.dp),
-                                colors =
-                                    ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.onSurface,
-                                        contentColor = MaterialTheme.colorScheme.surface,
-                                    ),
-                                shape = RoundedCornerShape(16.dp),
-                            ) {
-                                DeskIcon(
-                                    DeskIconKind.PLUS,
-                                    Modifier.size(18.dp),
-                                    LocalContentColor.current,
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text("Agregar evento", fontSize = 14.sp)
-                            }
-                        }
+
                     }
                 }
             }
@@ -443,12 +337,11 @@ private fun CalendarDesktop(
     month: CalendarMonth,
     today: String,
     day: String,
+    mode: String,
+    onMode: (String) -> Unit,
     onDay: (String) -> Unit,
     allEvents: List<CalendarEvent>,
-    summary: String,
     isRefreshing: Boolean,
-    hasSchedule: Boolean,
-    hasTasks: Boolean,
     filter: String,
     onFilter: (String) -> Unit,
     moodle: Boolean,
@@ -482,7 +375,7 @@ private fun CalendarDesktop(
     val activeFilters =
         (if (filter != "Todo") 1 else 0) + listOf(moodle, intranet, personal).count { !it }
     Column(Modifier.fillMaxSize()) {
-        DesktopPageHeader("Calendario", summary)
+        DesktopPageHeader("Calendario")
         Spacer(Modifier.height(14.dp))
         DesktopCalendarFilters(filter, onFilter, activeFilters, onFilters)
         if (isRefreshing) {
@@ -493,30 +386,30 @@ private fun CalendarDesktop(
                 trackColor = palette.track,
             )
         }
-        if (!hasSchedule || !hasTasks) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "${if (!hasSchedule) "Horario no disponible. " else ""}${if (!hasTasks) "Entregas no disponibles." else ""}",
-                color = palette.warning,
-                fontSize = 11.sp,
-            )
-        }
         Spacer(Modifier.height(14.dp))
         Row(
             Modifier.weight(1f).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             DesktopPanel(Modifier.weight(1.3f).fillMaxHeight(), padding = 20.dp) {
-                DesktopMonthPanel(
-                    month,
-                    byDate,
-                    day,
-                    today,
-                    onDay,
-                    onPrevious,
-                    onNext,
-                    Modifier.fillMaxSize(),
-                )
+                Column {
+                    PeriodPanel(month, byDate, day, today, mode, onMode, onDay, onPrevious, onNext, true)
+                    if (mode == "Semana" || mode == "Día") {
+                        val start = if (mode == "Día") day else shiftDay(day,
+                            -((CalendarMonth.containing(day).mondayOffset + day.takeLast(2).toInt() - 1) % 7))
+                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            repeat(if (mode == "Día") 1 else 7) { index ->
+                                val date = shiftDay(start, index)
+                                item {
+                                    TextButton({ onDay(date) }) { Text(institutionDateLabel(date)) }
+                                }
+                                items(byDate[date].orEmpty()) { event ->
+                                    DesktopAgendaRow(event, today, nowTime) { onOpenEvent(event) }
+                                }
+                            }
+                        }
+                    }
+                }
             }
             Column(
                 Modifier.weight(0.85f).fillMaxHeight(),
@@ -791,17 +684,19 @@ private fun DesktopDayCell(
 
 @Composable
 private fun DesktopEventChip(event: CalendarEvent) {
-    val color = event.origin.desktopColor()
-    Box(
+    val color = event.tint()
+    Row(
         Modifier.fillMaxWidth()
             .height(17.dp)
             .clip(RoundedCornerShape(5.dp))
             .background(color.copy(alpha = .14f))
             .padding(horizontal = 4.dp),
-        contentAlignment = Alignment.CenterStart,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
+        DeskIcon(event.symbol(), Modifier.size(11.dp), color)
         Text(
-            event.title,
+            event.displayTitle(),
             color = color,
             fontSize = 9.sp,
             lineHeight = 11.sp,
@@ -823,35 +718,13 @@ private fun DesktopDayCard(
 ) {
     val palette = LocalGlassPalette.current
     DesktopCard(modifier.fillMaxWidth(), padding = 20.dp) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (day == today) "Hoy" else "Día seleccionado",
-                    color = palette.strong,
-                    fontSize = 17.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
-                Text(
-                    institutionDateLabel(day).replaceFirstChar { it.uppercase() },
-                    color = palette.faint,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            DesktopBadge(
-                "${events.size} ${if (events.size == 1) "actividad" else "actividades"}",
-                color = palette.muted,
-                background = palette.card,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        if (events.isEmpty()) {
-            DesktopEmpty("No hay actividades para este día con las fuentes y el filtro activos.")
-        } else {
+        Text(
+            institutionDateLabel(day).replaceFirstChar { it.uppercase() },
+            color = palette.strong,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (events.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(events, key = { it.id }) { event ->
                     DesktopAgendaRow(event, today, nowTime) { onOpenEvent(event) }
@@ -869,7 +742,7 @@ private fun DesktopAgendaRow(
     onClick: () -> Unit,
 ) {
     val palette = LocalGlassPalette.current
-    val color = event.origin.desktopColor()
+    val color = event.tint()
     val (status, statusColor) = event.desktopStatus(today, nowTime)
     val shape = RoundedCornerShape(14.dp)
     Row(
@@ -888,11 +761,11 @@ private fun DesktopAgendaRow(
                 .background(color.copy(alpha = .16f)),
             contentAlignment = Alignment.Center,
         ) {
-            DeskIcon(event.origin.deskIcon(), Modifier.size(17.dp), color)
+            DeskIcon(event.symbol(), Modifier.size(17.dp), color)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                event.title,
+                event.displayTitle(),
                 color = palette.strong,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
@@ -901,7 +774,7 @@ private fun DesktopAgendaRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                listOf(event.detail, event.time.orEmpty())
+                listOf(listOfNotNull(event.time, event.endTime).joinToString(" – "), event.detail)
                     .filter { it.isNotBlank() }
                     .joinToString(" · ")
                     .ifBlank { event.origin.label() },
@@ -1016,7 +889,7 @@ private fun DesktopAddEventButton(onAdd: () -> Unit) {
             .height(52.dp)
             .clip(RoundedCornerShape(50))
             .background(palette.strong)
-            .clickable(onClickLabel = "Agregar evento", role = Role.Button, onClick = onAdd)
+            .clickable(onClickLabel = "Agregar tarea o evento", role = Role.Button, onClick = onAdd)
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -1024,7 +897,7 @@ private fun DesktopAddEventButton(onAdd: () -> Unit) {
         DeskIcon(DeskIconKind.PLUS, Modifier.size(17.dp), palette.base)
         Spacer(Modifier.width(8.dp))
         Text(
-            "Agregar evento",
+            "Agregar tarea o evento",
             color = palette.base,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
@@ -1105,6 +978,8 @@ private fun MonthHeader(
     onNext: () -> Unit,
     ink: Color = MaterialTheme.colorScheme.onSurface,
     muted: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    caption: String = monthNames[month.month - 1] + " " + month.year,
+    period: String = "Mes",
 ) {
     Row(
         Modifier.fillMaxWidth(),
@@ -1113,19 +988,19 @@ private fun MonthHeader(
     ) {
         IconButton(
             onPrevious,
-            Modifier.size(48.dp).semantics { contentDescription = "Mes anterior" },
+            Modifier.size(48.dp).semantics { contentDescription = "$period anterior" },
         ) {
             DeskIcon(DeskIconKind.CHEVRON_RIGHT, Modifier.size(20.dp).rotate(180f), muted)
         }
         Text(
-            "${monthNames[month.month - 1]} ${month.year}",
+            caption,
             fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,
             color = ink,
         )
         IconButton(
             onNext,
-            Modifier.size(48.dp).semantics { contentDescription = "Mes siguiente" },
+            Modifier.size(48.dp).semantics { contentDescription = "$period siguiente" },
         ) {
             DeskIcon(DeskIconKind.CHEVRON_RIGHT, Modifier.size(20.dp), muted)
         }
@@ -1179,7 +1054,7 @@ private fun MonthCells(
                             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                 byDate[date]
                                     .orEmpty()
-                                    .map { it.origin.dotColor() }
+                                    .map { it.tint() }
                                     .distinct()
                                     .take(3)
                                     .forEach { color ->
@@ -1227,3 +1102,146 @@ private fun CalendarOrigin.label(): String =
         CalendarOrigin.PERSONAL_EVENT -> "Mi evento"
         CalendarOrigin.PERSONAL_EXAM -> "Mi examen"
     }
+
+internal fun shiftDay(date: String, step: Int): String =
+    Instant.fromEpochSeconds(Instant.parse(date + "T00:00:00Z").epochSeconds + step * 86400L)
+        .toString().take(10)
+
+private fun CalendarEvent.displayTitle() =
+    if (origin == CalendarOrigin.CLASS) courseDisplayName(title) else title
+
+private fun CalendarEvent.symbol() =
+    if (origin == CalendarOrigin.CLASS) courseSymbol(displayTitle()) else origin.deskIcon()
+
+private fun CalendarEvent.tint() =
+    if (origin == CalendarOrigin.CLASS) {
+        val name = displayTitle()
+        desktopCourseAccent(when (courseSymbol(name)) {
+            DeskIconKind.CALCULATOR -> 5
+            DeskIconKind.GRID -> 3
+            DeskIconKind.VIDEO -> 4
+            DeskIconKind.IMAGE -> 1
+            DeskIconKind.SEARCH -> 2
+            else -> name.hashCode()
+        })
+    } else origin.desktopColor()
+
+@Composable
+private fun PeriodPanel(
+    month: CalendarMonth,
+    byDate: Map<String, List<CalendarEvent>>,
+    day: String,
+    today: String,
+    mode: String,
+    onMode: (String) -> Unit,
+    onDay: (String) -> Unit,
+    previous: () -> Unit,
+    next: () -> Unit,
+    desktop: Boolean,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (desktop) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Día", "Semana", "Mes", "Año").forEach { option ->
+                FilterChip(mode == option, { onMode(option) }, { Text(option) })
+            }
+            if (day != today) TextButton({ onDay(today) }) { Text("Hoy") }
+        }
+        if (!desktop) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    var menu by remember { mutableStateOf(false) }
+                    val caption = if (mode == "Año") month.year.toString()
+                        else monthNames[month.month - 1] + " " + month.year
+                    Row(
+                        Modifier.clip(MaterialTheme.shapes.medium)
+                            .clickable(onClickLabel = "Cambiar vista") { menu = true }
+                            .heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(caption, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        DeskIcon(DeskIconKind.CHEVRON_RIGHT, Modifier.size(16.dp).rotate(90f),
+                            description = "Vista de $mode")
+                    }
+                    DropdownMenu(menu, { menu = false }) {
+                        listOf("Día", "Semana", "Mes", "Año").forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option) },
+                                trailingIcon = {
+                                    if (option == mode) DeskIcon(DeskIconKind.CHECK_CIRCLE, Modifier.size(18.dp))
+                                },
+                                onClick = { menu = false; onMode(option) },
+                            )
+                        }
+                        DropdownMenuItem(text = { Text("Hoy") }, onClick = {
+                            menu = false
+                            onDay(today)
+                            if (mode == "Año") onMode("Semana")
+                        })
+                    }
+                }
+                IconButton(previous) {
+                    DeskIcon(DeskIconKind.CHEVRON_RIGHT, Modifier.size(18.dp).rotate(180f),
+                        description = "$mode anterior")
+                }
+                IconButton(next) {
+                    DeskIcon(DeskIconKind.CHEVRON_RIGHT, Modifier.size(18.dp), description = "$mode siguiente")
+                }
+            }
+        }
+        when (mode) {
+            "Mes" -> if (desktop) {
+                DesktopMonthPanel(month, byDate, day, today, onDay, previous, next, Modifier.fillMaxSize())
+            } else {
+                WeekdayRow()
+                MonthCells(month, byDate, day, onDay)
+            }
+            "Año" -> {
+                if (desktop) MonthHeader(month, previous, next, caption = month.year.toString(), period = mode)
+                for (row in 0..3) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        repeat(3) { col ->
+                            val index = row * 3 + col
+                            val target = CalendarMonth(month.year, index + 1)
+                            Surface(onClick = {
+                                onDay(target.date(day.takeLast(2).toInt().coerceAtMost(target.days)))
+                                onMode("Mes")
+                            }, modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.medium,
+                                color = if (month == target) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh) {
+                                Text(monthNames[index], Modifier.padding(10.dp), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+            }
+            "Día" -> if (desktop) MonthHeader(month, previous, next, caption = day.takeLast(2) + " de " +
+                monthNames[month.month - 1] + " " + month.year, period = mode)
+            else -> {
+                if (desktop) MonthHeader(month, previous, next, period = mode)
+                val offset = (CalendarMonth.containing(day).mondayOffset + day.takeLast(2).toInt() - 1) % 7
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    listOf("L", "M", "X", "J", "V", "S", "D").forEachIndexed { i, label ->
+                        val date = shiftDay(day, i - offset)
+                        val active = date == day
+                        Surface(onClick = { onDay(date) }, modifier = Modifier.weight(1f).semantics {
+                            selected = active
+                            contentDescription = date
+                        }, shape = MaterialTheme.shapes.medium, color = if (active) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surface) {
+                            Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(label, style = MaterialTheme.typography.labelSmall)
+                                Text(date.takeLast(2), fontWeight = FontWeight.Bold)
+                                Row(Modifier.height(5.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    byDate[date].orEmpty().map { it.tint() }.distinct().take(3).forEach {
+                                        Box(Modifier.size(4.dp).background(if (active) LocalContentColor.current else it, CircleShape))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

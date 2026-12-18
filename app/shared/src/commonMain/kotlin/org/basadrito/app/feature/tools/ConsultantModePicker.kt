@@ -25,7 +25,56 @@ internal fun ConsultantModePicker(modes: ConsultantModes, onDismiss: () -> Unit,
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var connecting by remember { mutableStateOf(false) }
+    var disconnecting by remember { mutableStateOf(false) }
+    var disconnectTarget by remember { mutableStateOf<String?>(null) }
     var connectionMessage by remember { mutableStateOf<String?>(null) }
+    fun disconnect(target: String) {
+        disconnectTarget = null
+        disconnecting = true
+        connectionMessage = null
+        scope.launch {
+            try {
+                if (target == "OpenRouter") {
+                    modes.disconnectRouter()
+                    connectionMessage = "Clave local eliminada. Puedes revocarla en OpenRouter."
+                } else {
+                    modes.disconnectChatGpt()
+                    connectionMessage = "Conexión local eliminada. Revoca también el acceso desde ChatGPT."
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) {
+                connectionMessage =
+                    if (target == "OpenRouter") "No se pudo eliminar la clave."
+                    else "No se pudo quitar la conexión local. Reintenta."
+            } finally {
+                disconnecting = false
+            }
+        }
+    }
+    if (disconnectTarget != null) {
+        val target = disconnectTarget.orEmpty()
+        AlertDialog(
+            onDismissRequest = { disconnectTarget = null },
+            title = { Text("¿Desvincular $target?") },
+            text = {
+                Text(
+                    if (target == "OpenRouter")
+                        "Se eliminará la clave de OpenRouter guardada en este dispositivo. También puedes revocarla desde OpenRouter."
+                    else
+                        "Se eliminará la sesión de ChatGPT guardada en este dispositivo. También puedes revocar el acceso desde ChatGPT."
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = !disconnecting, onClick = { disconnect(target) }) {
+                    Text("Desvincular")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { disconnectTarget = null }) { Text("Cancelar") }
+            },
+        )
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (configuring) "Tu clave Gemini" else "Elige cómo usar el Consultor") },
@@ -72,6 +121,43 @@ internal fun ConsultantModePicker(modes: ConsultantModes, onDismiss: () -> Unit,
                         )
                         // El modelo solo se muestra cuando OpenRouter ya está conectado.
                         if (modes.routerConnected) {
+                            modes.lastUsage?.let { Text("Última consulta · $it", style = MaterialTheme.typography.bodySmall) }
+                            var catalog by remember { mutableStateOf<List<String>?>(null) }
+                            var browsing by remember { mutableStateOf(false) }
+                            var loading by remember { mutableStateOf(false) }
+                            TextButton(enabled = !loading && !connecting, onClick = {
+                                if (catalog != null) browsing = !browsing
+                                else scope.launch {
+                                    loading = true
+                                    try {
+                                        catalog = modes.availableModels()
+                                        browsing = true
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        connectionMessage = "No se cargó el catálogo. Puedes escribir el modelo."
+                                    } finally {
+                                        loading = false
+                                    }
+                                }
+                            }) { Text(if (loading) "Cargando…" else if (browsing) "Cerrar catálogo" else "Elegir modelo") }
+                            if (browsing) {
+                                var filter by remember { mutableStateOf("") }
+                                OutlinedTextField(filter, { filter = it }, singleLine = true,
+                                    label = { Text("Filtrar modelos con herramientas") })
+                                val rows = catalog.orEmpty().filter { it.contains(filter, ignoreCase = true) }
+                                androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 200.dp)) {
+                                    if (rows.isEmpty()) item { Text("Sin coincidencias") }
+                                    items(rows.size) { index ->
+                                        val id = rows[index]
+                                        TextButton(enabled = !connecting, onClick = {
+                                            model = id
+                                            paid = false
+                                            browsing = false
+                                        }) { Text(id + if (id.endsWith(":free")) " · Gratis" else " · Créditos") }
+                                    }
+                                }
+                            }
                             OutlinedTextField(
                                 value = model,
                                 onValueChange = { model = it.trim(); paid = false },
@@ -92,14 +178,8 @@ internal fun ConsultantModePicker(modes: ConsultantModes, onDismiss: () -> Unit,
                         TextButton(onClick = { uri.openUri("https://openrouter.ai/models") }) { Text("Consultar modelos y precios") }
                         if (modes.routerConnected) {
                             TextButton(onClick = { uri.openUri("https://openrouter.ai/activity") }) { Text("Ver consumo en OpenRouter") }
-                            TextButton(enabled = !connecting, onClick = {
-                                scope.launch {
-                                    try {
-                                        modes.disconnectRouter()
-                                        connectionMessage = "Clave local eliminada. Puedes revocarla en OpenRouter."
-                                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                                    catch (_: Exception) { connectionMessage = "No se pudo eliminar la clave." }
-                                }
+                            TextButton(enabled = !connecting && !disconnecting, onClick = {
+                                disconnectTarget = "OpenRouter"
                             }) { Text("Desvincular OpenRouter") }
                             TextButton(onClick = { uri.openUri("https://openrouter.ai/keys") }) { Text("Administrar claves") }
                         }
@@ -143,12 +223,8 @@ internal fun ConsultantModePicker(modes: ConsultantModes, onDismiss: () -> Unit,
                     connectionMessage?.let { Text(it) }
                     if (modes.supportsChatGpt && modes.chatGptConnected) {
                         TextButton(onClick = { uri.openUri("https://chatgpt.com/settings/usage") }) { Text("Administrar uso de ChatGPT") }
-                        TextButton(enabled = !connecting, onClick = {
-                            scope.launch {
-                                try { modes.disconnectChatGpt(); connectionMessage = "Conexión local eliminada. Revoca también el acceso desde ChatGPT." }
-                                catch (error: kotlinx.coroutines.CancellationException) { throw error }
-                                catch (_: Exception) { connectionMessage = "No se pudo quitar la conexión local. Reintenta." }
-                            }
+                        TextButton(enabled = !connecting && !disconnecting, onClick = {
+                            disconnectTarget = "ChatGPT"
                         }) { Text("Desvincular ChatGPT") }
                     }
                 }

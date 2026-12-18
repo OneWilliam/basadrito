@@ -24,6 +24,14 @@ class SearchTest {
         )
 
     @Test
+    fun emptySearchShowsOnlyShortcutsAndOpensGeneralAverages() {
+        val shortcuts = searchHits("", courses, snapshot, emptyMap())
+        assertTrue(shortcuts.all { it.kind == "Ir a" })
+        assertEquals(AppDestination.Averages, shortcuts.single { it.title == "Promedios" }.target)
+        assertTrue(shortcuts.any { it.target == AppDestination.CampusMap })
+    }
+
+    @Test
     fun findsTeachersAndOpensTheMatchingTask() {
         assertEquals(
             AppDestination.CourseDetail(4),

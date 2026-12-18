@@ -21,6 +21,16 @@ internal class MoodleMessages(private val session: AcademicSession, private val 
             result
         }
 
+    override suspend fun search(name: String) = query { me ->
+        searchContacts(me, name.trim())
+            .asSequence()
+            .filter { it.id > 0 && it.id != me.userId && it.fullname.isNotBlank() }
+            .distinctBy { it.id }
+            .map { CampusPerson(it.id, it.fullname, photo = it.profileimageurlsmall ?: it.profileimageurl,
+                canMessage = it.canmessage != false) }
+            .toList()
+    }
+
     override suspend fun people(course: Int) = query { me ->
         getEnrolledUsers(me.token, course)
             .getOrThrow()

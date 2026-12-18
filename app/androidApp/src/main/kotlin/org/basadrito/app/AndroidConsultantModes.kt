@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import org.basadrito.app.feature.tools.CONSULTANT_INSTRUCTIONS
 import org.basadrito.app.feature.tools.ConsultantModePlatform
 import org.basadrito.app.feature.tools.ConsultantToolSpec
+import org.basadrito.app.feature.tools.ConsultantTurn
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -19,10 +20,17 @@ internal class AndroidConsultantModes(context: Context) : ConsultantModePlatform
     override suspend fun connectRouter(scope: String) = router.connect(scope)
     override suspend fun disconnectRouter(scope: String) = router.disconnect(scope)
     override suspend fun askRouter(scope: String, question: String, model: String) = router.ask(scope, question, model)
+    override suspend fun routerModels() = router.models()
     override suspend fun askRouterTools(
         scope: String, question: String, model: String,
         tools: List<ConsultantToolSpec>, resolve: suspend (String) -> String?,
-    ) = router.askWithTools(scope, question, model, tools, resolve)
+        report: (String) -> Unit,
+    ) = router.askWithTools(scope, question, model, tools, resolve, report)
+    override suspend fun askRouterConversation(
+        scope: String, question: String, history: List<ConsultantTurn>, model: String,
+        tools: List<ConsultantToolSpec>, resolve: suspend (String) -> String?,
+        report: (String) -> Unit,
+    ) = router.askWithTools(scope, question, model, tools, resolve, report, history)
     private val chatGpt = AndroidChatGptPlan(context)
     override suspend fun restoreChatGpt(scope: String) = chatGpt.restore(scope)
     override val supportsChatGpt = true
@@ -35,6 +43,10 @@ internal class AndroidConsultantModes(context: Context) : ConsultantModePlatform
         scope: String, question: String,
         tools: List<ConsultantToolSpec>, resolve: suspend (String) -> String?,
     ) = chatGpt.askWithTools(scope, question, tools, resolve)
+    override suspend fun askChatGptConversation(
+        scope: String, question: String, history: List<ConsultantTurn>,
+        tools: List<ConsultantToolSpec>, resolve: suspend (String) -> String?,
+    ) = chatGpt.askWithTools(scope, question, tools, resolve, history)
 
     private val prefs =
         runCatching {
@@ -68,14 +80,32 @@ internal class AndroidConsultantModes(context: Context) : ConsultantModePlatform
     }
 
     override suspend fun askGemini(apiKey: String, question: String): String =
-        askGeminiTools(apiKey, question, emptyList()) { null }
+        askGeminiInternal(apiKey, question, emptyList(), emptyList()) { null }
 
     override suspend fun askGeminiTools(
         apiKey: String, question: String,
         tools: List<ConsultantToolSpec>, resolve: suspend (String) -> String?,
+    ): String = askGeminiInternal(apiKey, question, emptyList(), tools, resolve)
+
+    override suspend fun askGeminiConversation(
+        apiKey: String, question: String, history: List<ConsultantTurn>,
+        tools: List<ConsultantToolSpec>, resolve: suspend (String) -> String?,
+    ): String = askGeminiInternal(apiKey, question, history, tools, resolve)
+
+    private suspend fun askGeminiInternal(
+        apiKey: String, question: String, history: List<ConsultantTurn>,
+        tools: List<ConsultantToolSpec>, resolve: suspend (String) -> String?,
     ): String = withContext(Dispatchers.IO) {
         try {
-            val contents = JSONArray().put(
+            val contents = JSONArray()
+            history.forEach { turn ->
+                contents.put(
+                    JSONObject()
+                        .put("role", if (turn.fromUser) "user" else "model")
+                        .put("parts", JSONArray().put(JSONObject().put("text", turn.text)))
+                )
+            }
+            contents.put(
                 JSONObject().put("role", "user")
                     .put("parts", JSONArray().put(JSONObject().put("text", question)))
             )

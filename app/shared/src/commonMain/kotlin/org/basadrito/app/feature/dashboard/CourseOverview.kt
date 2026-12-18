@@ -20,14 +20,17 @@ import androidx.compose.ui.unit.sp
 import org.basadrito.app.designsystem.*
 import org.basadrito.app.domain.courses.CourseSummary
 
-internal fun courseSymbol(course: CourseSummary): DeskIconKind {
-    val name = courseNameKey(course.name)
+internal fun courseSymbol(course: CourseSummary): DeskIconKind = courseSymbol(course.name, course.id)
+
+internal fun courseSymbol(title: String, index: Int = title.hashCode()): DeskIconKind {
+    val name = courseNameKey(title)
     return when {
         listOf("matemat", "calcul", "algebra", "fisica").any { it in name } ->
             DeskIconKind.CALCULATOR
         listOf("estad", "econom", "finanz").any { it in name } -> DeskIconKind.CHART
-        listOf("program", "software", "sistema", "informat").any { it in name } -> DeskIconKind.GRID
+        listOf("program", "web", "software", "sistema", "informat").any { it in name } -> DeskIconKind.GRID
         listOf("ingles", "comunic", "idioma").any { it in name } -> DeskIconKind.CHAT
+        "realidad virtual" in name -> DeskIconKind.VIDEO
         "investig" in name -> DeskIconKind.SEARCH
         "proyect" in name -> DeskIconKind.TARGET
         "dise" in name -> DeskIconKind.IMAGE
@@ -40,7 +43,7 @@ internal fun courseSymbol(course: CourseSummary): DeskIconKind {
                 DeskIconKind.FILE_TEXT,
                 DeskIconKind.SPARKLES,
                 DeskIconKind.TREND,
-            )[course.id.mod(6)]
+            )[index.mod(6)]
     }
 }
 

@@ -80,7 +80,7 @@ internal class CourseFilesController(
         }
     }
 
-    fun download(name: String, mime: String, request: DownloadSource) {
+    fun download(name: String, mime: String, storageName: String = name, request: DownloadSource) {
         val saver = save ?: return
         if (downloading) return
         downloadingName = name
@@ -88,7 +88,7 @@ internal class CourseFilesController(
             try {
                 val file =
                     CourseDownloadCoordinator(model, saver, discard)
-                        .download(accountId, courseId, name, mime, request)
+                        .download(accountId, courseId, name, mime, request, storageName)
                 refresh()
                 publish("download:$courseId", emptyList())
                 openFile(file)

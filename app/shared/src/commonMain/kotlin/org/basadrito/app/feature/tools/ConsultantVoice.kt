@@ -28,6 +28,8 @@ interface ConsultantVoice {
 
     fun hablar(texto: String)
 
+    fun enterChat() {}
+    fun leaveChat() { detener() }
     fun detener()
 }
 

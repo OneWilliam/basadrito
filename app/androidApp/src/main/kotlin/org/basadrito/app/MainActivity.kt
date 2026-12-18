@@ -68,14 +68,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val notificationPreferences = remember { AndroidNotificationPreferences(applicationContext) }
+            val speech = remember { AndroidConsultantStt(applicationContext) }
+            val recognition = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+                speech.finish(if (it.resultCode == RESULT_OK) it.data else null)
+            }
+            androidx.compose.runtime.DisposableEffect(speech, recognition) {
+                speech.launch = { recognition.launch(it) }
+                onDispose { speech.cancelar(); speech.launch = null }
+            }
             val consultantVoice = remember { AndroidConsultantVoice(this) }
             val consultantHistory = remember { AndroidConsultantHistory(applicationContext) }
             val consultantModes = remember { AndroidConsultantModes(applicationContext) }
-            androidx.compose.runtime.DisposableEffect(consultantVoice) {
-                onDispose { consultantVoice.liberar() }
-            }
+
             androidx.compose.runtime.CompositionLocalProvider(
                 org.basadrito.app.navigation.LocalSearchShortcut provides searchShortcut,
+                org.basadrito.app.feature.tools.LocalConsultantStt provides speech,
                 org.basadrito.app.feature.tools.LocalConsultantVoice provides consultantVoice,
                 org.basadrito.app.feature.tools.LocalConsultantHistory provides consultantHistory,
                 org.basadrito.app.feature.tools.LocalConsultantModePlatform provides consultantModes,

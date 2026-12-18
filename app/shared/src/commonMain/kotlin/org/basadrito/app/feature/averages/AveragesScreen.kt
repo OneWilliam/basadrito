@@ -92,7 +92,28 @@ fun AveragesScreen(
             detail = uniqueCourseMatch(course, courses, gradeList) { it.courseName },
         )
     }
-    val targetCourse = rows.firstOrNull { it.hasUnits }?.course ?: rows.firstOrNull()?.course
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    if (choosing) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { choosing = false },
+            title = { Text("Elige un curso") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    courses.forEach { course ->
+                        Row(Modifier.fillMaxWidth().clickable {
+                            choosing = false
+                            onCourseTarget(course.id)
+                        }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CourseGlyph(course, 32.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(courseDisplayName(course.name))
+                        }
+                    }
+                }
+            },
+            confirmButton = { androidx.compose.material3.TextButton({ choosing = false }) { Text("Cancelar") } },
+        )
+    }
     val scroll = rememberScrollState()
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -127,8 +148,8 @@ fun AveragesScreen(
                         ) {
                             MiniStatsRow(average, courses.size)
                             SemesterAverageCard(average)
-                            SemesterGoalCard(average, enabled = targetCourse != null) {
-                                targetCourse?.let { onCourseTarget(it.id) }
+                            SemesterGoalCard(average, enabled = courses.isNotEmpty()) {
+                                choosing = true
                             }
                         }
                     }
@@ -156,8 +177,8 @@ fun AveragesScreen(
                     ) {
                         MiniStatsRow(average, courses.size)
                         SemesterAverageCard(average)
-                        SemesterGoalCard(average, enabled = targetCourse != null) {
-                            targetCourse?.let { onCourseTarget(it.id) }
+                        SemesterGoalCard(average, enabled = courses.isNotEmpty()) {
+                            choosing = true
                         }
                         DesktopPanel { SimulatePanel(rows, grades, onCourseTarget) }
                         if (grades?.isFailure == true) {

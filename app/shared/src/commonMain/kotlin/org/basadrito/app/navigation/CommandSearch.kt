@@ -23,6 +23,9 @@ import org.basadrito.app.domain.calendar.institutionDate
 import org.basadrito.app.domain.calendar.institutionTime
 import org.basadrito.app.domain.courses.CourseSummary
 import org.basadrito.app.feature.dashboard.DashboardViewModel
+import org.basadrito.app.feature.dashboard.LocalMessages
+import org.basadrito.app.feature.dashboard.PeopleDialog
+import org.basadrito.app.feature.dashboard.PersonPhoto
 
 val LocalSearchShortcut = staticCompositionLocalOf<MutableSharedFlow<Unit>?> { null }
 internal val LocalSearchSection = compositionLocalOf { 0 }
@@ -33,6 +36,7 @@ internal data class SearchHit(
     val detail: String,
     val target: AppDestination,
     val keywords: String = "",
+    val person: CampusPerson? = null,
 )
 
 private fun String.normalizedSearch() =
@@ -68,6 +72,7 @@ internal fun searchHits(
             "Calendario" to AppDestination.Calendar,
             "Promedios" to AppDestination.Averages,
             "Consultor" to AppDestination.Consultant,
+            "Mapa" to AppDestination.CampusMap,
             "Ajustes" to AppDestination.Settings,
             "Inicio" to AppDestination.Home,
         )
@@ -84,6 +89,7 @@ internal fun searchHits(
                 )
             )
         }
+    if (words.isEmpty()) return hits
     val byId = courses.associateBy { it.id }
     for (course in courses) {
         val teacher = snapshot.teachers?.get(course.id)
@@ -124,7 +130,6 @@ internal fun searchHits(
                 )
             )
         }
-    if (words.isEmpty()) return hits.take(16)
     for (course in courses) {
         downloads[course.id].orEmpty().forEach { file ->
             add(
@@ -202,17 +207,41 @@ internal fun CommandSearch(
     var searching by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
     var downloads by remember { mutableStateOf<Map<Int, List<DownloadedCourseFile>>>(emptyMap()) }
-    LaunchedEffect(courses) {
+    val localQuery = query.isNotBlank() && !query.trim().startsWith("@")
+    LaunchedEffect(courses, localQuery) {
+        if (!localQuery || downloads.keys == courses.map { it.id }.toSet()) return@LaunchedEffect
         downloads = courses.associate {
             it.id to model.downloadedFiles(it.id).getOrNull().orEmpty()
         }
     }
-    val index = cache.toMap()
-    val hits =
+    val repo = LocalMessages.current
+    var peer by remember(repo) { mutableStateOf<CampusPerson?>(null) }
+    val term = query.trim().removePrefix("@").trim()
+    var people by remember(repo, term, online) { mutableStateOf(emptyList<CampusPerson>()) }
+    var finding by remember { mutableStateOf(false) }
+    var directoryFailed by remember { mutableStateOf(false) }
+    LaunchedEffect(repo, term, online, retry) {
+        directoryFailed = false
+        finding = false
+        if (!online || repo == null || term.length !in 3..80 ||
+            !term.all { it.isLetter() || it in " '-" }) return@LaunchedEffect
+        finding = true
+        delay(400)
+        people = repo.search(term).getOrElse {
+            directoryFailed = true
+            emptyList()
+        }
+        finding = false
+    }
+    val index = if (localQuery) cache.toMap() else emptyMap()
+    val local = if (query.trim().startsWith("@")) emptyList() else
         remember(query, courses, feed.snapshot, index, downloads) {
             searchHits(query.trim(), courses, feed.snapshot, index, downloads)
         }
-    val remote = online && query.trim().length >= 3
+    val hits = remember(local, people) {
+        local + people.map { SearchHit(it.name, "Persona", "Moodle", AppDestination.Home, person = it) }
+    }
+    val remote = online && query.trim().length >= 3 && !query.trim().startsWith("@")
     LaunchedEffect(remote, courses, retry) {
         failed = 0
         searching = remote
@@ -228,6 +257,10 @@ internal fun CommandSearch(
             searching = false
         }
     }
+    if (peer != null && repo != null) {
+        PeopleDialog(repo, null, peer) { peer = null }
+        return
+    }
     Dialog(close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         CommandPanel(
             query,
@@ -235,11 +268,12 @@ internal fun CommandSearch(
             hits,
             online,
             remote,
-            searching,
-            failed,
+            searching || finding,
+            failed + if (directoryFailed) 1 else 0,
             { retry++ },
             close,
             open,
+            { peer = it },
         )
     }
 }
@@ -256,10 +290,13 @@ internal fun CommandPanel(
     retrySearch: () -> Unit,
     close: () -> Unit,
     open: (AppDestination) -> Unit,
+    openPerson: (CampusPerson) -> Unit = {},
 ) {
+    fun activate(hit: SearchHit) = hit.person?.let(openPerson) ?: open(hit.target)
     val focus = remember { FocusRequester() }
     val list = remember(query) { LazyListState() }
     val scope = rememberCoroutineScope()
+    var columns by remember { mutableIntStateOf(2) }
     var active by remember(query) { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { focus.requestFocus() }
     Surface(
@@ -278,19 +315,26 @@ internal fun CommandPanel(
                             close()
                             true
                         }
+                        Key.DirectionLeft, Key.DirectionRight -> {
+                            if (query.isNotBlank() || hits.isEmpty()) false else {
+                                active = (active + if (event.key == Key.DirectionRight) 1 else -1)
+                                    .coerceIn(0, hits.lastIndex)
+                                true
+                            }
+                        }
                         Key.DirectionDown,
                         Key.DirectionUp -> {
                             if (hits.isNotEmpty()) {
                                 active =
-                                    (active + if (event.key == Key.DirectionDown) 1 else -1)
+                                    (active + (if (event.key == Key.DirectionDown) 1 else -1) * (if (query.isBlank()) columns else 1))
                                         .coerceIn(0, hits.lastIndex)
-                                scope.launch { list.animateScrollToItem(active) }
+                                scope.launch { list.animateScrollToItem(if (query.isBlank()) 0 else active) }
                             }
                             true
                         }
                         Key.Enter,
                         Key.NumPadEnter -> {
-                            hits.getOrNull(active)?.let { open(it.target) }
+                            hits.getOrNull(active)?.let(::activate)
                             true
                         }
                         else -> false
@@ -309,7 +353,7 @@ internal fun CommandPanel(
                 singleLine = true,
                 shape = MaterialTheme.shapes.large,
                 leadingIcon = { DeskIcon(DeskIconKind.SEARCH, Modifier.size(20.dp)) },
-                placeholder = { Text("Buscar en Basadrito", maxLines = 1) },
+                placeholder = { Text("Buscar o escribir @nombre", maxLines = 1) },
                 trailingIcon = {
                     IconButton(close) {
                         DeskIcon(
@@ -326,9 +370,47 @@ internal fun CommandPanel(
                 state = list,
                 contentPadding = PaddingValues(vertical = 8.dp),
             ) {
-                itemsIndexed(hits) { i, hit ->
+                if (query.isBlank()) item {
+                    BoxWithConstraints {
+                        val count = if (maxWidth >= 520.dp) 3 else 2
+                        SideEffect { columns = count }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            hits.chunked(count).forEachIndexed { row, group ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    group.forEachIndexed { column, hit ->
+                                        val selected = active == row * count + column
+                                        Surface(
+                                            onClick = { activate(hit) },
+                                            modifier = Modifier.weight(1f),
+                                            shape = MaterialTheme.shapes.large,
+                                            border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.outlineVariant),
+                                            color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                                                else MaterialTheme.colorScheme.onSurface.copy(alpha = .05f),
+                                            contentColor = MaterialTheme.colorScheme.onSurface,
+                                        ) {
+                                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                DeskIcon(when (hit.target) {
+                                                    AppDestination.Courses -> DeskIconKind.BOOK
+                                                    AppDestination.Calendar -> DeskIconKind.CALENDAR
+                                                    AppDestination.Averages -> DeskIconKind.CALCULATOR
+                                                    AppDestination.CampusMap -> DeskIconKind.MAP_PIN
+                                                    AppDestination.Consultant -> DeskIconKind.SPARKLES
+                                                    AppDestination.Settings -> DeskIconKind.SETTINGS
+                                                    else -> DeskIconKind.HOME
+                                                }, Modifier.size(22.dp), MaterialTheme.colorScheme.primary)
+                                                Text(hit.title, style = MaterialTheme.typography.titleSmall)
+                                            }
+                                        }
+                                    }
+                                    repeat(count - group.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
+                        }
+                    }
+                } else itemsIndexed(hits) { i, hit ->
                     Surface(
-                        onClick = { open(hit.target) },
+                        onClick = { activate(hit) },
                         shape = MaterialTheme.shapes.medium,
                         color =
                             if (i == active) MaterialTheme.colorScheme.primary.copy(alpha = .14f)
@@ -339,7 +421,7 @@ internal fun CommandPanel(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            DeskIcon(
+                            if (hit.person != null) PersonPhoto(hit.person, 34.dp) else DeskIcon(
                                 when (hit.kind) {
                                     "Curso" -> DeskIconKind.BOOK
                                     "Tarea" -> DeskIconKind.ASSIGNMENT
@@ -395,7 +477,7 @@ internal fun CommandPanel(
                 if (failed > 0)
                     item {
                         TextButton(retrySearch) {
-                            Text("Faltan aulas por consultar · Reintentar")
+                            Text("Búsqueda incompleta · Reintentar")
                         }
                     }
             }
@@ -411,8 +493,9 @@ internal fun CommandPanel(
                 Text(
                     when {
                         !online -> "Sin conexión · Datos guardados"
-                        searching -> "Consultando materiales de Moodle…"
-                        !remote -> "Escribe 3 caracteres para buscar también en el aula"
+                        query.isBlank() -> "Accesos rápidos"
+                        searching -> "Buscando en Moodle…"
+                        !remote && query.trim().removePrefix("@").length < 3 -> "Escribe 3 letras para buscar en Moodle"
                         else -> "${hits.size} resultados"
                     },
                     Modifier.padding(8.dp),

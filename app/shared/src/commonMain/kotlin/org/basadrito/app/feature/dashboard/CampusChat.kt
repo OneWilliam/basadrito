@@ -21,7 +21,9 @@ import org.basadrito.app.domain.academic.*
 import org.basadrito.app.domain.calendar.institutionDate
 import org.basadrito.app.domain.calendar.institutionTime
 import org.jetbrains.compose.resources.decodeToImageBitmap
+import androidx.compose.ui.semantics.*
 
+private val LocalCampusTextSize = compositionLocalOf { 16 }
 internal val LocalMessages = compositionLocalOf<CampusMessages?> { null }
 
 @Composable
@@ -148,7 +150,7 @@ internal fun RecentContacts() {
 }
 
 @Composable
-private fun PeopleDialog(
+internal fun PeopleDialog(
     repo: CampusMessages,
     course: Int?,
     initial: CampusPerson?,
@@ -179,6 +181,7 @@ private fun PeopleDialog(
         }
     }
     LaunchedEffect(repo, revision) {
+        if (chat != null) return@LaunchedEffect
         busy = true
         failed = false
         val offset = rows?.size ?: 0
@@ -211,6 +214,7 @@ private fun PeopleDialog(
             shape = RoundedCornerShape(24.dp),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                var messageSize by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(16) }
                 val current = chat
                 val person = profile
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -222,21 +226,31 @@ private fun PeopleDialog(
                                 description = "Volver",
                             )
                         }
-                    Text(
-                        current?.name
-                            ?: if (person != null) "Perfil"
-                            else if (course != null) "Participantes" else "Conversaciones",
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (current != null) PersonPhoto(current, 36.dp)
+                        Text(
+                            current?.name
+                                ?: if (person != null) "Perfil"
+                                else if (course != null) "Participantes" else "Conversaciones",
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (current != null) TextButton({ messageSize = if (messageSize >= 22) 16 else messageSize + 2 }) {
+                        Text("Aa", Modifier.semantics { contentDescription = "Tamaño del mensaje, $messageSize. Cambiar" })
+                    }
                     IconButton(close, enabled = !sending) {
                         DeskIcon(DeskIconKind.CLOSE, Modifier.size(20.dp), description = "Cerrar")
                     }
                 }
                 if (current != null) {
-                    key(current.id) { ChatPanel(repo, current, sending) { sending = it } }
+                    key(current.id) {
+                        CompositionLocalProvider(LocalCampusTextSize provides messageSize) {
+                            ChatPanel(repo, current, sending) { sending = it }
+                        }
+                    }
                 } else if (person != null) {
                     Column(
                         Modifier.fillMaxWidth()
@@ -399,6 +413,8 @@ internal fun ColumnScope.ChatPanel(
                     ) {
                         Text(
                             message.body.ifBlank { "Contenido disponible en Moodle" },
+                            fontSize = LocalCampusTextSize.current.sp,
+                            lineHeight = (LocalCampusTextSize.current + 6).sp,
                             color =
                                 if (message.mine) MaterialTheme.colorScheme.onPrimaryContainer
                                 else MaterialTheme.colorScheme.onSurface,

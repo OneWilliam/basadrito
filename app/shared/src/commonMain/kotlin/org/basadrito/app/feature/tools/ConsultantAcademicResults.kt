@@ -54,7 +54,7 @@ private val searchNoise =
     setOf("me", "mi", "mis", "en", "el", "la", "los", "las", "un", "una", "al", "y", "del",
         "de", "para", "por", "favor", "puedes", "podrias", "dame", "pasa", "pasame", "donde",
         "esta", "estan", "cual", "cuales", "quiero", "necesito", "busca", "encuentra", "abre",
-        "muestra", "muestrame", "moodle", "curso", "cursos", "ver", "descarga")
+        "enlace", "link", "adjunta", "adjuntame", "enviame", "comparte", "mandame", "explicame", "analiza", "muestra", "muestrame", "moodle", "curso", "cursos", "ver", "descarga")
 
 /** Public references from the pinned corpus inventory. These are links, not a live index or
  * a conclusion about applicability. The 2026 base calendar can have campus amendments. */

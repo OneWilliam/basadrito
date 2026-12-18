@@ -52,10 +52,22 @@ El IPA requiere firma personal. También puedes instalarlo con Sideloadly desde 
 
 ## App Links del Consultor
 
-`public/.well-known/assetlinks.json` declara `org.basadrito.app` y `org.basadrito.app.beta`. Las huellas incluidas son las del keystore de depuración; para la app publicada, agrega la huella SHA-256 del keystore de release:
+`public/.well-known/assetlinks.json` declara `org.basadrito.app` y `org.basadrito.app.beta`. Ambos paquetes usan la misma firma del flujo de publicación. El archivo incluye el certificado de release verificado en el APK de la beta 7 y el certificado de depuración.
+
+Para comprobar la huella pública de una nueva firma, usa Android SDK Build Tools sobre el APK publicado.
 
 ```sh
-keytool -list -v -keystore basadrito-release.p12 -alias <alias> | grep SHA256
+apksigner verify --print-certs Basadrito-Android.apk
 ```
 
-Cada huella va en el arreglo `sha256_cert_fingerprints` de su paquete dentro del mismo archivo.
+Compara el SHA-256 del certificado del firmante con las entradas de `sha256_cert_fingerprints` de cada paquete. El SHA-256 del archivo APK cambia con cada compilación.
+
+
+## Vistas previas de la portada
+
+Las capturas de la portada (`public/previews/`) son renders reales de la UI de Compose con datos de prueba, no maquetas HTML. Se regeneran con `gradlew :app:shared:jvmTest` en `app/shared/build/reports/layout/` (`calendar-1024.png` y `calendar-360.png`) y se convierten a WebP antes de reemplazarlas.
+
+
+## Páginas de guía y legales
+
+`public/guia.html`, `public/terminos.html` y `public/privacidad.html` son páginas estáticas con estilos compartidos en `public/paginas.css`. La landing las enlaza desde la navegación, el pie y el botón de ayuda de la app (`https://basadrito.glook.pro/guia`).

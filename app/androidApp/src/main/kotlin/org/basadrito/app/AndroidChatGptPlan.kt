@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import org.basadrito.app.ChatGptOAuthProtocol.Callback
 import org.basadrito.app.feature.tools.ConsultantChatGptConnection
 import org.basadrito.app.feature.tools.ConsultantToolSpec
+import org.basadrito.app.feature.tools.ConsultantTurn
 import org.basadrito.app.feature.tools.CONSULTANT_INSTRUCTIONS
 import org.json.JSONArray
 import org.json.JSONObject
@@ -259,6 +260,7 @@ internal class AndroidChatGptPlan(context: Context) {
         question: String,
         tools: List<ConsultantToolSpec>,
         resolve: suspend (String) -> String?,
+        history: List<ConsultantTurn> = emptyList(),
     ): String = withContext(Dispatchers.IO) {
         val session = try { activeSession(account) }
             catch (e: CancellationException) { throw e }
@@ -266,7 +268,15 @@ internal class AndroidChatGptPlan(context: Context) {
         if (session == null) return@withContext "Vuelve a conectar ChatGPT para continuar."
         if (session.retryAt > now()) return@withContext "El uso de ChatGPT está pausado. Revisa tus límites en el selector de modos antes de reconectar."
         try {
-            val input = JSONArray().put(JSONObject().put("role", "user").put("content", question))
+            val input = JSONArray()
+            history.forEach { turn ->
+                input.put(
+                    JSONObject()
+                        .put("role", if (turn.fromUser) "user" else "assistant")
+                        .put("content", turn.text)
+                )
+            }
+            input.put(JSONObject().put("role", "user").put("content", question))
             val definitions = JSONArray()
             tools.forEach { tool ->
                 definitions.put(

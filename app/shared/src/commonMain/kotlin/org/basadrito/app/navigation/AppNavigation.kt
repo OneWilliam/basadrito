@@ -11,6 +11,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -257,6 +260,7 @@ private fun AcademicNavigation(
     CompositionLocalProvider(LocalNotificationCenter provides notifications) {
         val darkAppearance = LocalDarkAppearance.current
         var toolsOpen by remember { mutableStateOf(false) }
+        var confirmSignOut by remember { mutableStateOf(false) }
         val searchCache =
             remember(access.accountId, access.mode, courseState.updatedAtMillis) {
                 mutableStateMapOf<
@@ -286,6 +290,26 @@ private fun AcademicNavigation(
                 { notifications.read = it },
                 { notifications.open = false },
             )
+        if (confirmSignOut)
+            AlertDialog(
+                onDismissRequest = { confirmSignOut = false },
+                title = { Text("¿Cerrar sesión?") },
+                text = {
+                    Text(
+                        "Se cerrará tu acceso en este dispositivo. Lo descargado se conserva bloqueado hasta que vuelvas a iniciar sesión."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmSignOut = false
+                        navigator.reset()
+                        onSignOut()
+                    }) { Text("Sí, cerrar sesión") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmSignOut = false }) { Text("Cancelar") }
+                },
+            )
         MainNavigationScaffold(
             navigator.current,
             navigator::select,
@@ -297,10 +321,7 @@ private fun AcademicNavigation(
             onThemeSelected = { dark ->
                 onThemeChange(if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
             },
-            onSignOut = {
-                navigator.reset()
-                onSignOut()
-            },
+            onSignOut = { confirmSignOut = true },
             profileName = access.student.fullName.trim(),
             profileInitials =
                 access.student.fullName
@@ -469,8 +490,7 @@ private fun AcademicNavigation(
                                 onSwitchAccount = onSwitchAccount,
                                 onDeleteAccount = onDeleteAccount,
                             ) {
-                                navigator.reset()
-                                onSignOut()
+                                confirmSignOut = true
                             }
                         }
                     },

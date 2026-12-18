@@ -19,8 +19,9 @@ internal class CourseDownloadCoordinator(
         name: String,
         mime: String,
         request: DownloadSource,
+        storageName: String = name,
     ): DownloadedCourseFile {
-        val file = save(account, course, name, mime, request)
+        val file = save(account, course, storageName, mime, request).copy(name = name.take(200))
         try {
             model.recordDownloadedFile(account, course, file).getOrThrow()
         } catch (error: Exception) {

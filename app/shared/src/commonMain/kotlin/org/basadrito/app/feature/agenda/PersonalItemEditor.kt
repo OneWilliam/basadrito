@@ -320,6 +320,7 @@ private fun EditorHeader(
 }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 private fun ColumnScope.EditorFields(
     type: String,
     onType: (String) -> Unit,
@@ -410,6 +411,30 @@ private fun ColumnScope.EditorFields(
             enabled,
             leading = DeskIconKind.CLOCK,
             modifier = Modifier.weight(1f),
+        )
+    }
+    var choosingTime by remember { mutableStateOf(false) }
+    TextButton(enabled = enabled, onClick = { choosingTime = true }) {
+        Text(if (time.isBlank()) "Elegir hora" else "Cambiar hora")
+    }
+    if (choosingTime) {
+        val clock = androidx.compose.material3.rememberTimePickerState(
+            initialHour = time.substringBefore(':').toIntOrNull()?.takeIf { it in 0..23 } ?: 9,
+            initialMinute = time.substringAfter(':', "").toIntOrNull()?.takeIf { it in 0..59 } ?: 0,
+            is24Hour = true,
+        )
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { choosingTime = false },
+            title = { Text("Elegir hora") },
+            text = { androidx.compose.material3.TimeInput(clock) },
+            confirmButton = {
+                TextButton({
+                    onTime(clock.hour.toString().padStart(2, '0') + ":" + clock.minute.toString().padStart(2, '0'))
+                    if (date.isBlank()) onDate(institutionToday())
+                    choosingTime = false
+                }) { Text("Aceptar") }
+            },
+            dismissButton = { TextButton({ choosingTime = false }) { Text("Cancelar") } },
         )
     }
     Column(

@@ -49,6 +49,22 @@ fun IntranetEvaluationPanel(
     var assisted by rememberSaveable { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var confirmSignOut by remember { mutableStateOf(false) }
+    if (confirmSignOut)
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text("¿Cerrar sesión?") },
+            text = { Text("Se cerrará tu sesión actual en este dispositivo.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSignOut = false
+                    onSignOut()
+                }) { Text("Sí, cerrar sesión") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSignOut = false }) { Text("Cancelar") }
+            },
+        )
 
     fun checkAccess() {
         if (checking) return
@@ -123,7 +139,7 @@ fun IntranetEvaluationPanel(
                 Text(if (checking) "Comprobando…" else "Ya completé la evaluación: continuar")
             }
             message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            TextButton(onClick = onSignOut, enabled = !checking) { Text("Cerrar sesión") }
+            TextButton(onClick = { confirmSignOut = true }, enabled = !checking) { Text("Cerrar sesión") }
         }
     }
 
