@@ -33,13 +33,18 @@ jobs:
           distribution: jetbrains
           java-version: "25"
       - uses: gradle/actions/setup-gradle@v6
+      - name: Reservar memoria para Kotlin/Native en el runner
+        run: |
+          mkdir -p "$HOME/.gradle"
+          echo 'org.gradle.jvmargs=-Xmx4096m -XX:+UseCompactObjectHeaders -Dfile.encoding=UTF-8' >> "$HOME/.gradle/gradle.properties"
+          echo 'org.gradle.workers.max=1' >> "$HOME/.gradle/gradle.properties"
       - name: Compilar para un iPhone físico
         shell: bash
         run: |
           set -euo pipefail
           xcodebuild -version
           xcodebuild -project app/iosApp/iosApp.xcodeproj -scheme iosApp \
-            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/Basadrito" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
@@ -52,7 +57,7 @@ jobs:
           mkdir -p package/Payload
           cd package
           app=Payload/Basadrito.app
-          ditto "$RUNNER_TEMP/Basadrito/Build/Products/Release-iphoneos/Basadrito.app" "$app"
+          ditto "$RUNNER_TEMP/Basadrito/Build/Products/Debug-iphoneos/Basadrito.app" "$app"
           xcrun lipo "$app/Basadrito" -verify_arch arm64
           test "$(plutil -extract DTPlatformName raw "$app/Info.plist")" = iphoneos
           zip -qry Basadrito-unsigned.ipa Payload
