@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <item type="mipmap" name="ic_launcher_black">@drawable/ic_launcher_black_legacy</item>
-    <item type="mipmap" name="ic_launcher_red">@drawable/ic_launcher_red_legacy</item>
-    <item type="mipmap" name="ic_launcher_blue">@drawable/ic_launcher_blue_legacy</item>
-    <item type="mipmap" name="ic_launcher_purple">@drawable/ic_launcher_purple_legacy</item>
-</resources>

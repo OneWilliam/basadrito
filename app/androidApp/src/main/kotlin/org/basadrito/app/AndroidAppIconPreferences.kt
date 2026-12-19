@@ -96,10 +96,10 @@ internal class AndroidAppIconPreferences(context: Context) : AppIconPreferences 
         @androidx.annotation.DrawableRes
         fun artwork(variant: AppIconVariant): Int = when (variant) {
             AppIconVariant.ORIGINAL -> R.mipmap.ic_launcher
-            AppIconVariant.BLACK -> R.drawable.ic_launcher_black_legacy
-            AppIconVariant.RED -> R.drawable.ic_launcher_red_legacy
-            AppIconVariant.BLUE -> R.drawable.ic_launcher_blue_legacy
-            AppIconVariant.PURPLE -> R.drawable.ic_launcher_purple_legacy
+            AppIconVariant.BLACK -> R.mipmap.ic_launcher_black
+            AppIconVariant.RED -> R.mipmap.ic_launcher_red
+            AppIconVariant.BLUE -> R.mipmap.ic_launcher_blue
+            AppIconVariant.PURPLE -> R.mipmap.ic_launcher_purple
         }
 
         private fun readSelected(

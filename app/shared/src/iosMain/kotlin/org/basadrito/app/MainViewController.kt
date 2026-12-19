@@ -18,10 +18,9 @@ import org.basadrito.app.database.RoomCourseFileCache
 import org.basadrito.app.database.openAcademicDatabase
 import org.basadrito.app.designsystem.LocalAppIconPreferences
 import org.basadrito.app.di.AppContainer
-import platform.UIKit.UIApplication
 
 /** iOS composition root. Keychain persistence and device validation are still pending. */
-fun MainViewController(): platform.UIKit.UIViewController {
+fun MainViewController(iconBridge: IosAlternateIconBridge): platform.UIKit.UIViewController {
     val database = openAcademicDatabase()
     val session = AcademicSession(identities = RoomAccountIdentityStore(database))
     val cache = RoomCourseCache(database)
@@ -45,8 +44,8 @@ fun MainViewController(): platform.UIKit.UIViewController {
             calendarRepository = CalendarRepositoryImpl(session, academic, personal, agenda),
             submissions = MoodleAssignmentSubmissionRepository(session),
         )
-    val application = UIApplication.sharedApplication
-    val iconPreferences = if (application.supportsAlternateIcons) IosAppIconPreferences(application) else null
+    val iconPreferences =
+        if (iconBridge.supportsIconChoices()) IosAppIconPreferences(iconBridge) else null
     return ComposeUIViewController {
         DisposableEffect(session) {
             onDispose {
