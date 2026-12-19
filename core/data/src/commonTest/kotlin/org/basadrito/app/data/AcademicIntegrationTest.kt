@@ -405,6 +405,72 @@ class AcademicIntegrationTest {
     }
 
     @Test
+    fun calendarClosureFiltersCachedAndRemoteClassRecurrencesWithoutDroppingOtherEvents() =
+        runTest {
+            val session = AcademicSession {
+                IntegrationClients(
+                    createHttpClient(
+                        MockEngine { request ->
+                            assertTrue(request.url.encodedPath.endsWith("horario-semana/get"))
+                            assertEquals("2026-12-01", request.url.parameters["start"])
+                            respond(
+                                """[
+                                    {"title":"Curso ficticio","description":"ESIS-Aula 99","start":"2026-12-14T08:40:00","end":"2026-12-14T10:20:00"},
+                                    {"title":"Curso ficticio","description":"ESIS-Aula 99","start":"2026-12-28T08:40:00","end":"2026-12-28T10:20:00"}
+                                ]""",
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        }
+                    )
+                )
+            }
+            val cached = AgendaStore()
+            val month = CalendarMonth(2026, 12)
+            val task = AcademicTask(
+                19, 1, "Entrega ficticia",
+                kotlin.time.Instant.parse("2026-12-28T17:00:00Z").epochSeconds,
+                null, SubmissionState.NEW, false,
+            )
+            val academic = object : AcademicRepository by NoAcademicRepository {
+                override fun observe() = flowOf(AcademicFeed(snapshot = AcademicSnapshot(tasks = listOf(task))))
+            }
+            val personal = PersonalAgendaRepositoryImpl(session, cached)
+            val calendar = CalendarRepositoryImpl(session, academic, personal, cached)
+            try {
+                session.activateFixture(session.begin(), MoodleSession("fixture", 12))
+                val owner = testOwner(12)
+                val old = AcademicClass(
+                    "Curso ficticio", "ESIS-Aula 99", "Lunes", "08:40", "10:20",
+                    "2026-12-14T08:40:00", "2026-12-14T10:20:00",
+                )
+                val repeats = old.copy(
+                    startIso = "2026-12-28T08:40:00",
+                    endIso = "2026-12-28T10:20:00",
+                )
+                cached.replaceMonth(owner, month, CalendarMonthData(listOf(old, repeats), 1L)) { true }
+                personal.save(
+                    PersonalItem("", "Examen personal", kind = PersonalKind.EXAM, date = "2026-12-28"),
+                ).getOrThrow()
+
+                fun verify(feed: CalendarFeed) {
+                    assertEquals(listOf("2026-12-14"), feed.events.filter { it.origin == CalendarOrigin.CLASS }.map { it.date })
+                    assertEquals(
+                        setOf(CalendarOrigin.MOODLE, CalendarOrigin.PERSONAL_EXAM),
+                        feed.events.filter { it.date == "2026-12-28" }.map { it.origin }.toSet(),
+                    )
+                    // Projection only: no deletion from the imported source.
+                    assertEquals(2, cached.months.value[owner to month]?.classes?.size)
+                }
+                verify(calendar.observe(month).first())
+                calendar.refresh(month)
+                assertTrue((cached.months.value[owner to month]?.updatedAtMillis ?: 0) > 1)
+                verify(calendar.observe(month).first())
+            } finally {
+                session.close()
+            }
+        }
+
+    @Test
     fun personalTasksAreEditableCompletableAndHiddenAfterLogoutOrAccountSwitch() = runTest {
         val session = AcademicSession {
             IntegrationClients(createHttpClient(MockEngine { error("No HTTP expected") }))
