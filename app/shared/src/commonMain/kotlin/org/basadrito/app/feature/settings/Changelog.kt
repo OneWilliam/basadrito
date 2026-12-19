@@ -22,7 +22,7 @@ import basadrito.app.shared.generated.resources.*
 import org.basadrito.app.feature.onboarding.OnboardingPreferences
 import org.jetbrains.compose.resources.*
 
-private val versions = listOf("0.1.0-beta.9", "0.1.0-beta.8", "0.1.0-beta.7", "0.1.0-beta.6", "0.1.0-beta.5", "0.1.0-beta.4")
+private val versions = listOf("0.1.0-beta.10", "0.1.0-beta.8", "0.1.0-beta.7", "0.1.0-beta.6", "0.1.0-beta.5", "0.1.0-beta.4")
 private val imagePattern = Regex("""!\[(.*?)\]\(([^)]+)\)""")
 
 @Composable
@@ -142,7 +142,7 @@ internal fun ReleasePanel(initial: String, close: () -> Unit) {
 internal fun ReleaseCover(version: String) {
     val label =
         when (version) {
-            "0.1.0-beta.9" -> "Iconos y avisos en móvil"
+            "0.1.0-beta.10" -> "Iconos y avisos en móvil"
             "0.1.0-beta.8" -> "Tu semana y tu aula"
             "0.1.0-beta.7" -> "Consultor académico"
             "0.1.0-beta.6" -> "Búsqueda global"

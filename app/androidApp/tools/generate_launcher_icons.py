@@ -38,6 +38,8 @@ def jewel(filename, hue):
 
 layers = res / "drawable-nodpi"
 layers.mkdir(exist_ok=True)
+legacy_icons = res / "mipmap-nodpi"
+legacy_icons.mkdir(exist_ok=True)
 for color, (filename, hue) in designs.items():
     mark = jewel(filename, hue)
     adaptive = Image.new("RGBA", (432, 432))
@@ -54,7 +56,7 @@ for color, (filename, hue) in designs.items():
     fit = ImageOps.contain(mark, (124, 124), Image.Resampling.LANCZOS)
     legacy.alpha_composite(fit, ((192 - fit.width) // 2, (192 - fit.height) // 2))
     # The legacy art is density-independent; the launcher scales it as needed.
-    legacy.save(layers / f"ic_launcher_{color}_legacy.png", optimize=True)
+    legacy.save(legacy_icons / f"ic_launcher_{color}.png", optimize=True)
 
     (res / "mipmap-anydpi-v26" / f"ic_launcher_{color}.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -65,10 +67,3 @@ for color, (filename, hue) in designs.items():
         '</adaptive-icon>\n',
         encoding="utf-8",
     )
-
-aliases = '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
-for color in designs:
-    aliases += (
-        f'    <item type="mipmap" name="ic_launcher_{color}">@drawable/ic_launcher_{color}_legacy</item>\n'
-    )
-(res / "values" / "launcher_alternates.xml").write_text(aliases + "</resources>\n", encoding="utf-8")
