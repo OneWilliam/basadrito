@@ -31,10 +31,10 @@ def jewel(name, hue_shift):
     return source
 
 
-def render(name, background, hue_shift):
+def render(name, hue_shift):
     mark = jewel(name, hue_shift)
     mark = ImageOps.contain(mark.crop(mark.getbbox()), (670, 670), Image.Resampling.LANCZOS)
-    icon = pixel_background(1024, background)
+    icon = pixel_background(1024, name.lower())
     icon.paste(mark, ((1024 - mark.width) // 2, (1008 - mark.height) // 2), mark)
     folder = CATALOG / ("AppIcon.appiconset" if name == "Red" else f"AppIcon{name}.appiconset")
     folder.mkdir(exist_ok=True)
@@ -51,9 +51,9 @@ def render(name, background, hue_shift):
 
 
 for variant in [
-    ("Black", "#B8BCC6", 0),
-    ("Red", "#4D202C", 0),
-    ("Blue", "#101E39", 0.61),
-    ("Purple", "#25143C", 0.76),
+    ("Black", 0),
+    ("Red", 0),
+    ("Blue", 0.61),
+    ("Purple", 0.76),
 ]:
     render(*variant)

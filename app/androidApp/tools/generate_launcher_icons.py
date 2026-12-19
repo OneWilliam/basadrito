@@ -13,10 +13,10 @@ from icon_dither import pixel_background
 res = app / "src/main/res"
 desktop = app.parent / "desktopApp/src/main/resources"
 designs = {
-    "black": ("basadrito.png", "#576174", None),
-    "red": ("basadrito-red.png", "#662D39", None),
-    "blue": ("basadrito-red.png", "#284764", 211),
-    "purple": ("basadrito-red.png", "#4E3C69", 269),
+    "black": ("basadrito.png", None),
+    "red": ("basadrito-red.png", None),
+    "blue": ("basadrito-red.png", 211),
+    "purple": ("basadrito-red.png", 269),
 }
 
 
@@ -38,7 +38,7 @@ def jewel(filename, hue):
 
 layers = res / "drawable-nodpi"
 layers.mkdir(exist_ok=True)
-for color, (filename, background, hue) in designs.items():
+for color, (filename, hue) in designs.items():
     mark = jewel(filename, hue)
     adaptive = Image.new("RGBA", (432, 432))
     # 208 px of 432 px stays inside Android's guaranteed 66 of 108 dp safe zone.
@@ -46,8 +46,8 @@ for color, (filename, background, hue) in designs.items():
     adaptive.alpha_composite(fit, ((432 - fit.width) // 2, (432 - fit.height) // 2))
     adaptive.save(layers / f"ic_launcher_{color}_foreground.png", optimize=True)
 
-    pixel_background(216, background).save(layers / f"ic_launcher_{color}_background.png", optimize=True)
-    legacy = pixel_background(192, background).convert("RGBA")
+    pixel_background(216, color).save(layers / f"ic_launcher_{color}_background.png", optimize=True)
+    legacy = pixel_background(192, color).convert("RGBA")
     mask = Image.new("L", (192, 192))
     ImageDraw.Draw(mask).rounded_rectangle((5, 5, 186, 186), radius=44, fill=255)
     legacy.putalpha(mask)
