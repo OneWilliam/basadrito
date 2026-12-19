@@ -50,6 +50,22 @@ def render(name, hue_shift):
     )
 
 
+def render_launch_mark(icon):
+    """Use the default red artwork for the fixed, native iOS launch screen."""
+    folder = CATALOG / "LaunchMark.imageset"
+    folder.mkdir(exist_ok=True)
+    images = []
+    for scale in (1, 2, 3):
+        filename = f"launch-mark@{scale}x.png"
+        # Keep the intrinsic size at 96 pt on every device.
+        icon.resize((96 * scale, 96 * scale), Image.Resampling.LANCZOS).save(
+            folder / filename, optimize=True
+        )
+        images.append({"filename": filename, "idiom": "universal", "scale": f"{scale}x"})
+    metadata = {"images": images, "info": {"author": "xcode", "version": 1}}
+    (folder / "Contents.json").write_text(json.dumps(metadata, indent=2) + "\n")
+
+
 for variant in [
     ("Black", 0),
     ("Red", 0),
@@ -57,3 +73,5 @@ for variant in [
     ("Purple", 0.76),
 ]:
     render(*variant)
+
+render_launch_mark(Image.open(CATALOG / "AppIcon.appiconset" / "app-icon-1024.png"))

@@ -4,7 +4,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.StateFlow
 
 enum class AppIconVariant(val label: String) {
-    ORIGINAL("Original"),
+    ORIGINAL("Clásico"),
     BLACK("Negro"),
     RED("Rojo"),
     BLUE("Azul"),
