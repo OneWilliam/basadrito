@@ -175,15 +175,9 @@ jobs:
           path: release-assets/
           if-no-files-found: error
 
-  ios:
-    needs: version
-    uses: ./.github/workflows/ios-preview.yml
-    with:
-      base: ${{ needs.version.outputs.base }}
-      code: ${{ needs.version.outputs.code }}
-
+  # iOS stays in the manual preview workflow until signed distribution is available.
   publish:
-    needs: [version, android, windows, ios]
+    needs: [version, android, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -196,10 +190,14 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
+          name: android
           path: release-assets
-          merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: release-assets
 
-      - name: Publicar APK, IPA, instalador y manifiestos
+      - name: Publicar APK, instalador y manifiestos
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -239,7 +237,7 @@ jobs:
           package=( *-full.nupkg )
           test "${#package[@]}" -eq 1
           jq -e --arg package "${package[0]}" '.Assets[] | select(.FileName == $package)' "$feed" > /dev/null
-          files=(Basadrito-Android.apk Basadrito-iOS-unsigned.ipa Basadrito-Windows-x64-Setup.exe android-update.json "$feed" "${package[0]}")
+          files=(Basadrito-Android.apk Basadrito-Windows-x64-Setup.exe android-update.json "$feed" "${package[0]}")
           sha256sum "${files[@]}" > SHA256SUMS.txt
           if [[ -z "$existing" ]]; then
             gh release create "$tag" --verify-tag --draft "${notes[@]}" --title "Basadrito $VERSION" "${flags[@]}"

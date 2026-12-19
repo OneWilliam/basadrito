@@ -43,6 +43,8 @@ Una vez desplegado, abre **Settings → Domains & Routes → Add → Custom Doma
 
 ## Descarga para iPhone
 
+Las nuevas publicaciones de GitHub incluyen Android y Windows. La publicación de iOS está pausada hasta que haya una vía de distribución firmada. La [compilación manual de prueba](https://github.com/OneWilliam/basadrito/actions/workflows/ios-preview.yml) sigue disponible desde Actions y los IPA ya publicados no se eliminan.
+
 La landing prioriza la ficha de App Store configurada con `VITE_IOS_APP_STORE_URL` y después la invitación pública de TestFlight en `VITE_IOS_TESTFLIGHT_URL`. Sin esos enlaces busca el archivo `Basadrito-iOS-unsigned.ipa` en la versión publicada. Si falta, desactiva la tarjeta. Los enlaces oficiales requieren recompilar la landing al cambiar la configuración.
 
 El Worker sirve las fuentes `/ios/stable.json` y `/ios/beta.json` desde las publicaciones de GitHub. Los usuarios de SideStore o AltStore Classic pueden añadir la URL completa de una de ellas. Elige un solo canal porque el IPA tiene el mismo identificador en ambos. Cambiar de canal puede requerir esperar una versión más reciente. Renovar una firma no descarga una nueva versión.
