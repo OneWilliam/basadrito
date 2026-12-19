@@ -76,6 +76,12 @@ class BasadritoApplication : Application() {
             academicDiagnostics,
         )
     }
+    // MainActivity is the only screen that runs the foreground grade watcher.
+    private var startedGradeScreens = 0
+    internal val gradeScreenVisible get() = startedGradeScreens > 0
+    internal fun gradeScreenStarted() { startedGradeScreens++ }
+    internal fun gradeScreenStopped() { startedGradeScreens-- }
+
     val evaluationSession by lazy { AndroidIntranetEvaluationSession(session) }
 
     override fun onCreate() {
@@ -83,6 +89,7 @@ class BasadritoApplication : Application() {
         DebugInspector.initialize(this)
         // Comprobación de mensajes sin leer cada 15 min (WorkManager); solo consulta si hay red y batería.
         MessageWatchScheduler.syncWork(this)
+        GradeWatchScheduler.syncWork(this)
     }
 
     val container by lazy {

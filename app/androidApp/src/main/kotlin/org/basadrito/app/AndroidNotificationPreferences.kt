@@ -54,6 +54,7 @@ internal class AndroidNotificationPreferences(context: Context) : NotificationPr
             else MessageWatchScheduler.stopInstant(app)
         }
         MessageWatchScheduler.syncWork(app)
+        if (next.newGrades != before.newGrades) GradeWatchScheduler.syncWork(app)
     }
 
     companion object {

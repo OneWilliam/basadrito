@@ -28,12 +28,14 @@ data class PublishedGradeUnit(
 
 fun publishedGradeUnits(courses: List<CourseGradeDetail>): List<PublishedGradeUnit> =
     courses.flatMap { course ->
-        course.units.map { unit ->
+        course.units.mapNotNull { unit ->
             val components = listOf(
                 Triple("EC", unit.ec, unit.ecPercent),
                 Triple("ED", unit.ed, unit.edPercent),
                 Triple("EP", unit.ep, unit.epPercent),
             ).filter { it.third > 0 }
+            // A named unit without recognizable component rows is not a verified blank.
+            if (components.isEmpty()) return@mapNotNull null
             val published = components.mapNotNull { (code, raw, _) ->
                 val value = raw.trim()
                 val numeric = value.replace(',', '.').toDoubleOrNull()

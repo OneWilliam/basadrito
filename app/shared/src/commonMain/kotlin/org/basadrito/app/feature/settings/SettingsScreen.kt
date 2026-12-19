@@ -931,7 +931,7 @@ private fun NotificationsCard(
         if (gradeNotificationsAvailable) {
             SettingsRowLayout(
                 "Notas nuevas",
-                gradeNotificationsStatus ?: "Avisa al detectar notas publicadas en Intranet con la app abierta",
+                gradeNotificationsStatus ?: "Revisa Intranet también en segundo plano, aproximadamente cada 15 min. Android puede retrasarlo.",
             ) {
                 SettingsSwitch(settings.newGrades, onCheckedChange = { v -> prefs.update { it.copy(newGrades = v) } })
             }

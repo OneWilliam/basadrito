@@ -14,6 +14,7 @@ import org.basadrito.app.data.http.apiCall
 import org.basadrito.app.data.intranet.dto.AcademicRecord
 import org.basadrito.app.data.intranet.dto.AttendanceHistory
 import org.basadrito.app.data.intranet.dto.MallaCourse
+import org.basadrito.app.data.intranet.readCourseGrades
 import org.basadrito.app.data.intranet.format.addDays
 import org.basadrito.app.data.intranet.format.isoWeekRange
 import org.basadrito.app.data.intranet.format.toDoubleFlexible
@@ -90,35 +91,9 @@ class AcademicRepositoryImpl(
     override suspend fun courseGrades(period: String): Result<List<CourseGradeDetail>> = apiCall {
         val connection = requireNotNull(session.authenticated()) { "No hay una sesión activa." }
         require(connection.mode != AccessMode.LOCAL_ONLY) { "Las notas necesitan conexión." }
-        val periodOption =
-            connection.clients.intranet.getPeriods().getOrThrow().singleOrNull {
-                it.name.trim().equals(period, ignoreCase = true)
-            } ?: error("No se pudo identificar el período del curso en Intranet.")
-        val grades = connection.clients.intranet.getGradeDetails(periodOption.id).getOrThrow()
+        val grades = connection.clients.intranet.readCourseGrades(period)
         session.requireCurrent(connection)
-        grades.map { row ->
-            CourseGradeDetail(
-                row.courseName,
-                row.section,
-                row.credits,
-                row.formula,
-                row.units.map {
-                    CourseGradeUnit(
-                        it.unitName,
-                        it.unitTotal,
-                        it.ec,
-                        it.ecPercent,
-                        it.ed,
-                        it.edPercent,
-                        it.ep,
-                        it.epPercent,
-                    )
-                },
-                row.reportedFinalGrade,
-                row.studentSectionId,
-                row.syllabusTeacherId,
-            )
-        }
+        grades
     }
         .also { result ->
             result.exceptionOrNull()?.let {

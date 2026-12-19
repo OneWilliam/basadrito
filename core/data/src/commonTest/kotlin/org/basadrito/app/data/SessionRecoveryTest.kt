@@ -46,6 +46,7 @@ class SessionRecoveryTest {
         var value: SavedSession? = null
         var loadFailure = false
         var saveFailure = false
+        var saveAttempts = 0
         var saveGate: CompletableDeferred<Unit>? = null
 
         override suspend fun load(): SavedSession? {
@@ -54,6 +55,7 @@ class SessionRecoveryTest {
         }
 
         override suspend fun save(session: SavedSession, isCurrent: () -> Boolean): Boolean {
+            saveAttempts++
             saveGate?.await()
             if (!isCurrent()) return false
             if (saveFailure) error("fixture write failure")
@@ -109,6 +111,8 @@ class SessionRecoveryTest {
         val diagnostics: AuthenticationDiagnostics = ConsoleAuthenticationDiagnostics,
         val storageDiagnostics: StorageDiagnostics = ConsoleStorageDiagnostics,
     ) {
+        var gradeResponseGate: CompletableDeferred<Unit>? = null
+        var gradeRequestStarted: CompletableDeferred<Unit>? = null
         val paths = mutableListOf<String>()
         val receivedCookies = mutableListOf<String>()
         val httpClients = mutableListOf<HttpClient>()
@@ -198,6 +202,19 @@ class SessionRecoveryTest {
                                                 )
                                         }
                                     }
+                                    path == "/alumno/notas" -> {
+                                        receivedCookies += request.headers[HttpHeaders.Cookie].orEmpty()
+                                        respond("""<option value="12">2026-II</option>""")
+                                    }
+                                    path == "/alumno/notas/periodo/12/get" -> {
+                                        gradeRequestStarted?.complete(Unit)
+                                        gradeResponseGate?.await()
+                                        respond("""
+                                            Curso:</th><td><a>Curso ficticio</a></td>
+                                            <tr class="grades"><td>UNIDAD 1</td></tr>
+                                            <tr><td>&emsp;&emsp;EC</td><td data-value="40">40 %</td><td>12,5</td></tr>
+                                        """.trimIndent())
+                                    }
                                     else -> error("Unexpected fixture request")
                                 }
                             },
@@ -214,6 +231,60 @@ class SessionRecoveryTest {
                 .getOrThrow()
 
         fun endProcess() = session.close()
+    }
+
+    @Test
+    fun coldGradeCheckUsesRememberedIntranetWithoutActivatingOrWritingLogin() = runTest {
+        val store = Store()
+        val signedIn = Fixture(store)
+        val access = signedIn.login()
+        signedIn.endProcess()
+        val remembered = assertNotNull(store.value)
+        val writesBefore = store.saveAttempts
+        val cold = Fixture(store)
+
+        var notifiedAccount: String? = null
+        cold.session.readGradesForBackground("2026-II") { account, grades ->
+            notifiedAccount = account
+            assertEquals("12,5", grades.single().units.single().ec)
+        }.getOrThrow()
+
+        assertEquals(access.accountId.value, notifiedAccount)
+        assertEquals(listOf("/alumno/notas", "/alumno/notas/periodo/12/get"), cold.paths)
+        assertTrue(cold.receivedCookies.single().contains("session=fixture-cookie"))
+        assertNull(cold.session.currentLogin)
+        assertEquals(writesBefore, store.saveAttempts)
+        assertEquals(remembered, store.value)
+    }
+
+    @Test
+    fun backgroundGradeCheckSkipsUnknownAccessAndDiscardsResultsAfterSignOut() = runTest {
+        val store = Store()
+        val signedIn = Fixture(store)
+        signedIn.login()
+        signedIn.endProcess()
+        val remembered = assertNotNull(store.value)
+        store.value = remembered.copy(allowOfflineRead = false)
+        val cold = Fixture(store)
+        var published = false
+
+        cold.session.readGradesForBackground("2026-II") { _, _ -> published = true }.getOrThrow()
+        assertTrue(cold.paths.isEmpty())
+        store.value = remembered
+        val gate = CompletableDeferred<Unit>()
+        cold.gradeResponseGate = gate
+        val entered = CompletableDeferred<Unit>()
+        cold.gradeRequestStarted = entered
+        val job = async {
+            cold.session.readGradesForBackground("2026-II") { _, _ -> published = true }
+        }
+        entered.await()
+        assertEquals("/alumno/notas/periodo/12/get", cold.paths.last())
+        cold.auth.signOut()
+        gate.complete(Unit)
+        job.await().getOrThrow()
+        assertFalse(published)
+        assertNull(store.value)
     }
 
     @Test
