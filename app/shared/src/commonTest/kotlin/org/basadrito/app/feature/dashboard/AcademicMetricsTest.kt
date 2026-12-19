@@ -9,6 +9,7 @@ import org.basadrito.app.designsystem.wholeText
 import org.basadrito.app.domain.academic.CourseAttendance
 import org.basadrito.app.domain.academic.CourseGradeDetail
 import org.basadrito.app.domain.academic.CourseGradeUnit
+import org.basadrito.app.domain.academic.PublishedCourseGrade
 
 class AcademicMetricsTest {
     private fun unit(name: String, total: String) =
@@ -56,6 +57,35 @@ class AcademicMetricsTest {
         assertEquals("Sin notas", courseGradeOverviewLabel(detail, loading = false))
         assertEquals("Cargando…", courseGradeOverviewLabel(null, loading = true))
         assertEquals("Sin datos", courseGradeOverviewLabel(null, loading = false))
+    }
+
+    @Test
+    fun displayedMarksKeepThePortalLabelAndDigitsWithoutMakingNonOfficialAFinal() {
+        val row = course("Curso ficticio", "4", null).copy(
+            publishedGrades = listOf(
+                PublishedCourseGrade("Nota No Oficial", " 13,75 "),
+                PublishedCourseGrade("Nota", "-"),
+                PublishedCourseGrade("Nota Final", "Pendiente"),
+            ),
+        )
+        assertEquals(
+            listOf("Nota No Oficial" to "13,75", "Nota" to "—", "Nota Final" to "Pendiente"),
+            publishedCourseGrades(row),
+        )
+        assertEquals("No oficial: 13,75", courseGradeOverviewLabel(row, loading = false))
+        assertNull(weightedAverage(listOf(row)).value)
+    }
+
+    @Test
+    fun officialMarkHasPriorityButDoesNotHideNonOfficialMark() {
+        val row = course("Curso ficticio", "4", "14").copy(
+            publishedGrades = listOf(
+                PublishedCourseGrade("Nota No Oficial", "13"),
+                PublishedCourseGrade("Nota Oficial", "14"),
+            ),
+        )
+        assertEquals("Oficial: 14", courseGradeOverviewLabel(row, loading = false))
+        assertEquals(listOf("13", "14"), publishedCourseGrades(row).map { it.second })
     }
 
     @Test

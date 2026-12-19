@@ -431,6 +431,24 @@ internal fun CourseDetailScreen(
                                                             )
                                                         }
                                                     }
+                                                    publishedCourseGrades(grade).forEach { (label, value) ->
+                                                        HorizontalDivider()
+                                                        Row(
+                                                            Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                        ) {
+                                                            Text(label, color = MaterialTheme.colorScheme.onSurface)
+                                                            Text(
+                                                                value,
+                                                                color = MaterialTheme.colorScheme.onSurface,
+                                                                fontWeight = FontWeight.Bold,
+                                                            )
+                                                        }
+                                                    }
+                                                    Button(onClick = { onSimulate(course.id) }) {
+                                                        Text("Simular")
+                                                    }
                                                     if (
                                                         grade.studentSectionId.isNotBlank() &&
                                                             grade.syllabusTeacherId.isNotBlank()
