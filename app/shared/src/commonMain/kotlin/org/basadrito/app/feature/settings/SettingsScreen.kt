@@ -78,6 +78,7 @@ fun SettingsScreen(
     onDeleteAccount: () -> Unit = {},
     systemNotificationsAvailable: Boolean = false,
     gradeNotificationsAvailable: Boolean = false,
+    gradeNotificationsStatus: String? = null,
     onSignOut: () -> Unit,
 ) {
     var tour by rememberSaveable(access.accountId.value) { mutableIntStateOf(-1) }
@@ -128,6 +129,7 @@ fun SettingsScreen(
             SettingsDesktop(
                 onTour = { tour = 0 },
                 gradeNotificationsAvailable = gradeNotificationsAvailable,
+                gradeNotificationsStatus = gradeNotificationsStatus,
                 access = access,
                 accounts = accounts,
                 themeMode = themeMode,
@@ -200,7 +202,7 @@ fun SettingsScreen(
                             }
                         }
                         if (systemNotificationsAvailable) {
-                            NotificationsCard(gradeNotificationsAvailable, compact = true)
+                            NotificationsCard(gradeNotificationsAvailable, gradeNotificationsStatus, compact = true)
                         }
                         LocalMcp.current?.let { McpSettings(it) }
                         Text(
@@ -420,6 +422,7 @@ private fun AppearanceDialog(
 private fun SettingsDesktop(
     onTour: () -> Unit,
     gradeNotificationsAvailable: Boolean,
+    gradeNotificationsStatus: String?,
     access: PortalAccess,
     accounts: List<AccountIdentity>,
     themeMode: ThemeMode,
@@ -500,7 +503,7 @@ private fun SettingsDesktop(
                     }
                     TourButton(onTour)
                     Box(Modifier.fillMaxWidth().bringIntoViewRequester(notificationsCard)) {
-                        NotificationsCard(gradeNotificationsAvailable)
+                        NotificationsCard(gradeNotificationsAvailable, gradeNotificationsStatus)
                     }
                     Box(Modifier.fillMaxWidth().bringIntoViewRequester(accountsCard)) {
                         LinkedAccountsCard(
@@ -863,7 +866,11 @@ private fun IconChoice(preferences: DesktopPreferences) {
 }
 
 @Composable
-private fun NotificationsCard(gradeNotificationsAvailable: Boolean, compact: Boolean = false) {
+private fun NotificationsCard(
+    gradeNotificationsAvailable: Boolean,
+    gradeNotificationsStatus: String?,
+    compact: Boolean = false,
+) {
     val palette = LocalGlassPalette.current
     val prefs = LocalNotificationPreferences.current
     val settings = prefs.settings.collectAsState().value
@@ -913,7 +920,10 @@ private fun NotificationsCard(gradeNotificationsAvailable: Boolean, compact: Boo
         }
         DesktopDivider()
         if (gradeNotificationsAvailable) {
-            SettingsRowLayout("Notas nuevas", "Avisa al detectar notas publicadas en Intranet con la app abierta") {
+            SettingsRowLayout(
+                "Notas nuevas",
+                gradeNotificationsStatus ?: "Avisa al detectar notas publicadas en Intranet con la app abierta",
+            ) {
                 SettingsSwitch(settings.newGrades, onCheckedChange = { v -> prefs.update { it.copy(newGrades = v) } })
             }
             DesktopDivider()
