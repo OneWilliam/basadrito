@@ -213,6 +213,7 @@ class SessionRecoveryTest {
                                             Curso:</th><td><a>Curso ficticio</a></td>
                                             <tr class="grades"><td>UNIDAD 1</td></tr>
                                             <tr><td>&emsp;&emsp;EC</td><td data-value="40">40 %</td><td>12,5</td></tr>
+                                            <tr><th colspan="2">Nota No Oficial:</th><td>13,5</td></tr>
                                         """.trimIndent())
                                     }
                                     else -> error("Unexpected fixture request")
@@ -246,7 +247,11 @@ class SessionRecoveryTest {
         var notifiedAccount: String? = null
         cold.session.readGradesForBackground("2026-II") { account, grades ->
             notifiedAccount = account
-            assertEquals("12,5", grades.single().units.single().ec)
+            val grade = grades.single()
+            assertEquals("12,5", grade.units.single().ec)
+            assertEquals("Nota No Oficial", grade.publishedGrades.single().label)
+            assertEquals("13,5", grade.publishedGrades.single().value)
+            assertNull(grade.finalGrade)
         }.getOrThrow()
 
         assertEquals(access.accountId.value, notifiedAccount)

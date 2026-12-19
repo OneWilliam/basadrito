@@ -148,9 +148,7 @@ class CalendarRepositoryImpl(
                                     it.updatedAtMillis >= (local?.updatedAtMillis ?: 0)
                                 } ?: local
                             val classes =
-                                schedule
-                                    ?.classes
-                                    .orEmpty()
+                                withoutRecurringClassesInClosure(month, schedule?.classes.orEmpty())
                                     .distinctBy {
                                         listOf(it.course, it.startIso, it.endIso, it.detail)
                                     }

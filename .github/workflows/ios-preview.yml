@@ -1,6 +1,16 @@
 name: Probar Basadrito en iOS
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ios-preview.yml'
+      - '.github/actions/ios-dependency-cache/**'
+      - 'gradle/libs.versions.toml'
+      - 'gradle/wrapper/gradle-wrapper.properties'
+      - 'gradle.properties'
+      - 'settings.gradle.kts'
+      - '**/build.gradle.kts'
   workflow_call:
     inputs:
       base:
@@ -14,7 +24,7 @@ on:
       device:
         description: Dispositivo de prueba
         type: choice
-        options: [IPA, iPhone, iPad]
+        options: [IPA, iPhone, iPad, Cache]
         default: IPA
         required: true
 
@@ -22,14 +32,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-preview-${{ github.ref }}-${{ inputs.device }}
+  group: ios-preview-${{ github.ref }}-${{ inputs.device || (inputs.base && 'release' || 'Cache') }}
   cancel-in-progress: true
 
 jobs:
   device:
-    if: inputs.base || inputs.device == 'IPA'
+    if: inputs.base || inputs.device == 'IPA' || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.device == 'Cache'))
     env:
-      CONFIGURATION: ${{ inputs.base && 'Release' || 'Debug' }}
+      CACHE_WARMUP: ${{ !inputs.base && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.device == 'Cache') }}
+      CONFIGURATION: ${{ (inputs.base || !inputs.device || inputs.device == 'Cache') && 'Release' || 'Debug' }}
       BUILD_NUMBER: ${{ inputs.code || github.run_number }}
       VERSION: ${{ inputs.base || '1.0' }}
     runs-on: macos-26
@@ -38,17 +49,33 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Comprobar cachés de main sin descargarlas
+        if: env.CACHE_WARMUP == 'true'
+        id: warm-cache
+        uses: ./.github/actions/ios-dependency-cache
+        with:
+          lookup-only: 'true'
+      - name: Restaurar dependencias de iOS
+        if: env.CACHE_WARMUP != 'true' || steps.warm-cache.outputs.hit != 'true'
+        id: dependency-cache
+        uses: ./.github/actions/ios-dependency-cache
       - uses: actions/setup-java@v6
+        if: steps.dependency-cache.outcome == 'success'
         with:
           distribution: jetbrains
           java-version: "25"
       - uses: gradle/actions/setup-gradle@v6
+        if: steps.dependency-cache.outcome == 'success'
+        with:
+          cache-provider: external
       - name: Reservar memoria para Kotlin/Native en el runner
+        if: steps.dependency-cache.outcome == 'success'
         run: |
           mkdir -p "$HOME/.gradle"
           echo 'org.gradle.jvmargs=-Xmx5120m -XX:+UseCompactObjectHeaders -Dfile.encoding=UTF-8' >> "$HOME/.gradle/gradle.properties"
           echo 'org.gradle.workers.max=1' >> "$HOME/.gradle/gradle.properties"
       - name: Compilar para un iPhone físico
+        if: steps.dependency-cache.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -60,7 +87,16 @@ jobs:
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" MARKETING_VERSION="$VERSION" \
             'FRAMEWORK_SEARCH_PATHS=$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)' \
             build
+      # Only main seeds other tags. Tag-local writes on a miss can warm retries of that tag.
+      - name: Guardar dependencias de iOS
+        if: steps.dependency-cache.outcome == 'success' && steps.dependency-cache.outputs.hit != 'true' && (github.ref == 'refs/heads/main' || (github.ref_type == 'tag' && inputs.base && startsWith(github.ref, 'refs/tags/v')))
+        uses: ./.github/actions/ios-dependency-cache
+        with:
+          mode: save
+          gradle-hit: ${{ steps.dependency-cache.outputs.gradle-hit }}
+          konan-hit: ${{ steps.dependency-cache.outputs.konan-hit }}
       - name: Verificar y empaquetar IPA para firma local
+        if: env.CACHE_WARMUP != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -78,6 +114,7 @@ jobs:
           unzip -tq Basadrito-iOS-unsigned.ipa
           shasum -a 256 Basadrito-iOS-unsigned.ipa > Basadrito-iOS-unsigned.ipa.sha256
       - uses: actions/upload-artifact@v7
+        if: env.CACHE_WARMUP != 'true'
         with:
           name: Basadrito-iOS-IPA-${{ github.run_number }}
           path: package/Basadrito-iOS-unsigned.ipa*
@@ -98,7 +135,10 @@ jobs:
         with:
           distribution: jetbrains
           java-version: "25"
+      - uses: ./.github/actions/ios-dependency-cache
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: external
       - name: Elegir un simulador ARM64 con iOS 18.2 o posterior
         shell: bash
         run: |

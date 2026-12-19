@@ -261,6 +261,7 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
                                 Text(
                                     weekday.replaceFirstChar { it.uppercase() },
                                     Modifier.weight(1f),
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -302,7 +303,11 @@ fun CalendarRoute(createViewModel: () -> CalendarViewModel, onBack: () -> Unit) 
                             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Column(Modifier.widthIn(min = 52.dp).padding(top = 12.dp)) {
-                                    Text(event.time ?: "Todo el día", style = MaterialTheme.typography.labelLarge)
+                                    Text(
+                                        event.time ?: "Todo el día",
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
                                     event.endTime?.let { Text(it, style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 }
@@ -1164,7 +1169,12 @@ private fun PeriodPanel(
                             .heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(caption, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            caption,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
                         DeskIcon(DeskIconKind.CHEVRON_RIGHT, Modifier.size(16.dp).rotate(90f),
                             description = "Vista de $mode")
                     }
