@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -667,7 +668,7 @@ private fun DesktopDayCell(
         if (events.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                events.take(2).forEach { event -> DesktopEventChip(event) }
+                events.take(2).forEach { event -> DesktopEventChip(event, background) }
                 if (events.size > 2)
                     Text(
                         "+${events.size - 2}",
@@ -683,21 +684,25 @@ private fun DesktopDayCell(
 }
 
 @Composable
-private fun DesktopEventChip(event: CalendarEvent) {
+private fun DesktopEventChip(event: CalendarEvent, dayBackground: Color) {
     val color = event.tint()
+    val fill = color.copy(alpha = .14f)
+    val ink = remember(color, dayBackground) {
+        calendarReadableTint(color, fill.compositeOver(dayBackground))
+    }
     Row(
         Modifier.fillMaxWidth()
             .height(17.dp)
             .clip(RoundedCornerShape(5.dp))
-            .background(color.copy(alpha = .14f))
+            .background(fill)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        DeskIcon(event.symbol(), Modifier.size(11.dp), color)
+        DeskIcon(event.symbol(), Modifier.size(11.dp), ink)
         Text(
             event.displayTitle(),
-            color = color,
+            color = ink,
             fontSize = 9.sp,
             lineHeight = 11.sp,
             fontWeight = FontWeight.Medium,
@@ -1024,7 +1029,7 @@ private fun MonthCells(
     onDay: (String) -> Unit,
     accent: Color = MaterialTheme.colorScheme.onSurface,
     base: Color = MaterialTheme.colorScheme.surface,
-    muted: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    ink: Color = MaterialTheme.colorScheme.onSurface,
     card: Color = Color.Transparent,
 ) {
     repeat((month.mondayOffset + month.days + 6) / 7) { row ->
@@ -1046,7 +1051,7 @@ private fun MonthCells(
                                 Text(
                                     value.toString(),
                                     fontSize = 12.sp,
-                                    color = if (selected) base else muted,
+                                    color = if (selected) base else ink,
                                     fontWeight =
                                         if (selected) FontWeight.Bold else FontWeight.Normal,
                                 )
