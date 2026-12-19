@@ -13,8 +13,8 @@ import org.basadrito.app.data.diagnostics.*
 import org.basadrito.app.data.http.apiCall
 import org.basadrito.app.data.intranet.dto.AcademicRecord
 import org.basadrito.app.data.intranet.dto.AttendanceHistory
-import org.basadrito.app.data.intranet.dto.CourseGradeDetail as IntranetCourseGradeDetail
 import org.basadrito.app.data.intranet.dto.MallaCourse
+import org.basadrito.app.data.intranet.readCourseGrades
 import org.basadrito.app.data.intranet.format.addDays
 import org.basadrito.app.data.intranet.format.isoWeekRange
 import org.basadrito.app.data.intranet.format.toDoubleFlexible
@@ -25,30 +25,6 @@ import org.basadrito.app.data.session.AcademicSession
 import org.basadrito.app.domain.academic.*
 import org.basadrito.app.domain.auth.AccessMode
 import org.basadrito.app.domain.courses.CoursesRepository
-
-internal fun IntranetCourseGradeDetail.toDomainCourseGrade(): CourseGradeDetail =
-    CourseGradeDetail(
-        courseName = courseName,
-        section = section,
-        credits = credits,
-        formula = formula,
-        units = units.map {
-            CourseGradeUnit(
-                it.unitName,
-                it.unitTotal,
-                it.ec,
-                it.ecPercent,
-                it.ed,
-                it.edPercent,
-                it.ep,
-                it.epPercent,
-            )
-        },
-        finalGrade = reportedFinalGrade,
-        studentSectionId = studentSectionId,
-        syllabusTeacherId = syllabusTeacherId,
-        publishedGrades = publishedGrades.map { PublishedCourseGrade(it.label, it.value) },
-    )
 
 class AcademicRepositoryImpl(
     private val session: AcademicSession,
@@ -115,13 +91,9 @@ class AcademicRepositoryImpl(
     override suspend fun courseGrades(period: String): Result<List<CourseGradeDetail>> = apiCall {
         val connection = requireNotNull(session.authenticated()) { "No hay una sesión activa." }
         require(connection.mode != AccessMode.LOCAL_ONLY) { "Las notas necesitan conexión." }
-        val periodOption =
-            connection.clients.intranet.getPeriods().getOrThrow().singleOrNull {
-                it.name.trim().equals(period, ignoreCase = true)
-            } ?: error("No se pudo identificar el período del curso en Intranet.")
-        val grades = connection.clients.intranet.getGradeDetails(periodOption.id).getOrThrow()
+        val grades = connection.clients.intranet.readCourseGrades(period)
         session.requireCurrent(connection)
-        grades.map(IntranetCourseGradeDetail::toDomainCourseGrade)
+        grades
     }
         .also { result ->
             result.exceptionOrNull()?.let {

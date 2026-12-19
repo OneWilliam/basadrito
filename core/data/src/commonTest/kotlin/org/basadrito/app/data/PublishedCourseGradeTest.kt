@@ -6,7 +6,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.basadrito.app.data.intranet.parser.GradeDetailParser
-import org.basadrito.app.data.repository.toDomainCourseGrade
+import org.basadrito.app.data.intranet.toDomainCourseGrade
 import org.basadrito.app.domain.academic.PublishedCourseGrade
 
 class PublishedCourseGradeTest {

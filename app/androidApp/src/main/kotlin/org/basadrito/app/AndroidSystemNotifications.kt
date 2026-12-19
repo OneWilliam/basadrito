@@ -24,7 +24,7 @@ import org.basadrito.app.notifications.SystemNotifications
 internal class AndroidSystemNotifications(
     private val context: Context,
     private val diagnostics: Diagnostics,
-    private val requestPermission: () -> Unit,
+    private val requestPermission: (() -> Unit)? = null,
 ) : SystemNotifications, GradePublicationNotifications {
     private val manager = NotificationManagerCompat.from(context)
     private val preferences =
@@ -60,6 +60,16 @@ internal class AndroidSystemNotifications(
         val units = publishedGradeUnits(grades)
         // Empty or unrecognized responses must not become the initial baseline.
         if (units.isEmpty()) return
+        val settings = AndroidNotificationPreferences(context).settings.value
+        if (!settings.newGrades) return
+        // WorkManager cannot prompt. Ask once from the foreground after confirming
+        // that the active Intranet account actually supports grade notifications.
+        if (needsNotificationPermission() && requestPermission != null &&
+            !preferences.getBoolean(GRADE_PERMISSION_PROMPTED, false)
+        ) {
+            preferences.edit().putBoolean(GRADE_PERMISSION_PROMPTED, true).apply()
+            requestNotificationPermissionOnce()
+        }
         val key = gradePrefix(accountId) + "baseline:" + opaqueKey(period)
         val seen = preferences.getStringSet(key, null)?.toMutableSet()
         if (seen == null) {
@@ -69,10 +79,7 @@ internal class AndroidSystemNotifications(
             preferences.edit().putStringSet(key, baseline).apply()
             return
         }
-        val settings = AndroidNotificationPreferences(context).settings.value
-        if (!settings.newGrades ||
-            AndroidNotificationPreferences.isQuiet(settings, Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
-        ) return
+        if (AndroidNotificationPreferences.isQuiet(settings, Calendar.getInstance().get(Calendar.HOUR_OF_DAY))) return
         var changed = false
         for (unit in units) {
             val unseen = unit.grades.keys.associateWith { opaqueKey(unit.slotId(it)) }
@@ -87,18 +94,20 @@ internal class AndroidSystemNotifications(
         if (changed) preferences.edit().putStringSet(key, seen).apply()
     }
 
+    private fun needsNotificationPermission(): Boolean =
+        Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+
+    private fun requestNotificationPermissionOnce() {
+        if (requested || requestPermission == null) return
+        requested = true
+        requestPermission.invoke()
+    }
+
     private fun showReminder(id: String, title: String, body: String): Boolean {
-        if (
-            Build.VERSION.SDK_INT >= 33 &&
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS,
-                ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            if (!requested) {
-                requested = true
-                requestPermission()
-            }
+        if (needsNotificationPermission()) {
+            requestNotificationPermissionOnce()
             return false
         }
         if (!manager.areNotificationsEnabled()) return false
@@ -161,6 +170,7 @@ internal class AndroidSystemNotifications(
 
     companion object {
         private const val CHANNEL = "academic_reminders"
+        private const val GRADE_PERMISSION_PROMPTED = "grade-permission-prompted"
 
         fun clearGradeHistory(context: Context, accountId: String) {
             val prefs = context.getSharedPreferences("academic-reminders", Context.MODE_PRIVATE)

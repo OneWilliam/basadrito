@@ -40,6 +40,17 @@ class GradePublicationTest {
     }
 
     @Test
+    fun malformedUnitCannotSeedHistoryButRecognizedBlankCan() {
+        val malformed = CourseGradeDetail(
+            "Curso", "A", "4", "", listOf(
+                CourseGradeUnit("UNIDAD 1", "-", "-", 0, "-", 0, "-", 0),
+            ), null,
+        )
+        assertTrue(publishedGradeUnits(listOf(malformed)).isEmpty())
+        assertTrue(unit("-", "-", "-").grades.isEmpty())
+    }
+
+    @Test
     fun zeroWeightComponentIsNotRequired() {
         assertTrue(unit("15", "16", "-", epWeight = 0).complete)
     }

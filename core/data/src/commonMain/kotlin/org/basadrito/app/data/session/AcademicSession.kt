@@ -8,10 +8,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import org.basadrito.app.data.cache.AccountIdentityStore
+import org.basadrito.app.data.cache.MoodleIdentity
+import org.basadrito.app.data.cache.UNJBG_MOODLE_PROVIDER
 import org.basadrito.app.data.di.IntegrationClients
 import org.basadrito.app.data.diagnostics.*
+import org.basadrito.app.data.http.apiCall
 import org.basadrito.app.data.http.createHttpClient
+import org.basadrito.app.data.intranet.readCourseGrades
 import org.basadrito.app.data.moodle.dto.MoodleSession
+import org.basadrito.app.domain.academic.CourseGradeDetail
 import org.basadrito.app.domain.auth.AccessMode
 import org.basadrito.app.domain.auth.AccountIdentity
 
@@ -47,6 +52,50 @@ class AcademicSession(
 
     val logins
         get() = active.map { it?.identity }
+
+    // Replaced at every login, restoration and sign-out, including a sign-out with no
+    // live transport yet. A cold worker must not publish a snapshot from a superseded login.
+    private val sessionEpoch = MutableStateFlow(Any())
+
+    /**
+     * Reads grades using the already verified on-device session. A cold process borrows
+     * saved cookies in an isolated transport: it never activates a login or writes cookies.
+     */
+    suspend fun readGradesForBackground(
+        period: String,
+        publish: (String, List<CourseGradeDetail>) -> Unit,
+    ): Result<Unit> = apiCall {
+        val epoch = sessionEpoch.value
+        val current = connection.value
+        if (current != null) {
+            val login = active.value?.takeIf { it === current }?.identity ?: return@apiCall
+            if (current.mode == AccessMode.LOCAL_ONLY || !current.allowOfflineRead) return@apiCall
+            val grades = current.clients.intranet.readCourseGrades(period)
+            currentCoroutineContext().ensureActive()
+            if (sessionEpoch.value === epoch && isCurrent(current)) publish(login.id.value, grades)
+            return@apiCall
+        }
+        val saved = store.load()?.takeIf { it.allowOfflineRead } ?: return@apiCall
+        val account = identities?.find(MoodleIdentity(UNJBG_MOODLE_PROVIDER, saved.moodle.userId))
+            ?: return@apiCall
+        if (saved.universityCode != account.universityCode.value ||
+            sessionEpoch.value !== epoch || connection.value != null
+        ) return@apiCall
+
+        val cookies = SessionCookieStorage()
+        cookies.restore(saved.cookies)
+        val clients = createClients(cookies)
+        try {
+            val grades = clients.intranet.readCourseGrades(period)
+            val unchanged = store.load() == saved
+            currentCoroutineContext().ensureActive()
+            if (unchanged && sessionEpoch.value === epoch && connection.value == null) {
+                publish(account.id.value, grades)
+            }
+        } finally {
+            clients.close()
+        }
+    }
 
     internal val activeConnection = active.asStateFlow()
 
@@ -143,12 +192,14 @@ class AcademicSession(
 
     internal fun clearIfCurrent(candidate: Connection) {
         if (connection.compareAndSet(candidate, null)) {
+            sessionEpoch.value = Any()
             close(candidate)
             store.clear { connection.value == null }
         }
     }
 
     private fun releaseMemory() {
+        sessionEpoch.value = Any()
         connection.getAndUpdate { null }?.let(::close)
     }
 

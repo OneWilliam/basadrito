@@ -40,6 +40,16 @@ class MainActivity : ComponentActivity() {
         // después de autorizar; no transporta datos que procesar.
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as BasadritoApplication).gradeScreenStarted()
+    }
+
+    override fun onStop() {
+        (application as BasadritoApplication).gradeScreenStopped()
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         MessageWatchScheduler.syncWork(this)
