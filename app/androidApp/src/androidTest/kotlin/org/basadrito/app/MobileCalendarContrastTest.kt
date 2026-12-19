@@ -20,8 +20,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.time.LocalDate
-import java.time.format.TextStyle
-import java.util.Locale
 import kotlinx.coroutines.flow.flowOf
 import org.basadrito.app.designsystem.BasadritoTheme
 import org.basadrito.app.designsystem.ThemeMode
@@ -46,11 +44,13 @@ class MobileCalendarContrastTest {
     fun compactWeekUsesThemeColorsWithoutInheritingAmbientInk() {
         val date = institutionToday()
         val today = LocalDate.parse(date)
-        val spanish = Locale.forLanguageTag("es-PE")
-        val month =
-            today.month.getDisplayName(TextStyle.FULL, spanish).replaceFirstChar { it.uppercase() }
-        val weekday =
-            today.dayOfWeek.getDisplayName(TextStyle.FULL, spanish).replaceFirstChar { it.uppercase() }
+        val month = listOf(
+            "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+            "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+        )[today.monthValue - 1]
+        val weekday = listOf(
+            "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo",
+        )[today.dayOfWeek.value - 1]
         val repository =
             object : CalendarRepository {
                 override fun observe(month: CalendarMonth) =
