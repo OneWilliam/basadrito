@@ -16,6 +16,23 @@ internal fun gradeValue(raw: String?): Double? {
     return text.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
 }
 
+/** The tab summary must not confuse published components with a published final grade. */
+internal fun courseGradeOverviewLabel(detail: CourseGradeDetail?, loading: Boolean): String {
+    if (loading) return "Cargando…"
+    if (detail == null) return "Sin datos"
+    fun published(value: String?): Boolean = gradeValue(value)?.let { it <= 20.0 } == true
+
+    val final = detail.finalGrade
+    if (final != null && published(final)) return final.trim()
+    val hasPartial = detail.units.any { unit ->
+        published(unit.total) ||
+            (unit.ecPercent > 0 && published(unit.ec)) ||
+            (unit.edPercent > 0 && published(unit.ed)) ||
+            (unit.epPercent > 0 && published(unit.ep))
+    }
+    return if (hasPartial) "Hay parciales" else "Sin notas"
+}
+
 data class WeightedAverage(val value: Double?, val gradedCourses: Int, val totalCourses: Int)
 
 /** Promedio ponderado por créditos, solo con cursos que reportan nota final. */

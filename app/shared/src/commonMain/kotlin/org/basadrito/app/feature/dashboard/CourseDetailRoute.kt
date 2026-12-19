@@ -343,6 +343,7 @@ internal fun CourseDetailScreen(
                                                         MaterialTheme.colorScheme.surface.copy(
                                                             alpha = .7f
                                                         ),
+                                                    contentColor = MaterialTheme.colorScheme.onSurface,
                                                 ) {
                                                     Text(
                                                         it,
@@ -369,7 +370,7 @@ internal fun CourseDetailScreen(
                                     { tab = it },
                                     pending,
                                     attendance?.percentage,
-                                    grade?.finalGrade,
+                                    courseGradeOverviewLabel(grade, loading = grades == null),
                                     false,
                                 ) {}
                                 when (tab) {

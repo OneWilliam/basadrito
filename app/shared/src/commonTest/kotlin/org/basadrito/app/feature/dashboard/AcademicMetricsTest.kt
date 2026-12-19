@@ -32,6 +32,33 @@ class AcademicMetricsTest {
     }
 
     @Test
+    fun tabDistinguishesPartialGradesFromAFinalAndNeverComputesOne() {
+        val totals = listOf(unit("PARCIAL 1", "12,5"), unit("PARCIAL 2", "15"))
+        val partial = course("Curso de prueba", "4", null, totals)
+        assertEquals("Hay parciales", courseGradeOverviewLabel(partial, loading = false))
+        assertEquals("Hay parciales", courseGradeOverviewLabel(partial.copy(finalGrade = "-"), loading = false))
+        assertEquals("16,25", courseGradeOverviewLabel(partial.copy(finalGrade = " 16,25 "), loading = false))
+    }
+
+    @Test
+    fun tabCountsPublishedComponentIncludingZeroEvenBeforeUnitTotal() {
+        val detail = course(
+            "Curso de prueba", "4", null,
+            listOf(unit("PARCIAL 1", "-").copy(ec = "0", ecPercent = 30)),
+        )
+        assertEquals("Hay parciales", courseGradeOverviewLabel(detail, loading = false))
+    }
+
+    @Test
+    fun tabDistinguishesBlankResultsFromLoadingOrUnavailable() {
+        val row = unit("UNIDAD 1", "-").copy(ec = "0", ed = "N/A", edPercent = 40)
+        val detail = course("Curso de prueba", "4", "N/A", listOf(row))
+        assertEquals("Sin notas", courseGradeOverviewLabel(detail, loading = false))
+        assertEquals("Cargando…", courseGradeOverviewLabel(null, loading = true))
+        assertEquals("Sin datos", courseGradeOverviewLabel(null, loading = false))
+    }
+
+    @Test
     fun weightedAverageUsesCreditsAndOnlyReportedGrades() {
         val grades =
             listOf(

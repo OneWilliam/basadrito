@@ -195,7 +195,7 @@ internal fun CourseDetailDesktop(
                     onTabChange,
                     pendingCount,
                     attendance?.percentage,
-                    grade?.finalGrade,
+                    courseGradeOverviewLabel(grade, loading = grades == null),
                     syllabusReady && canDownload,
                 ) {
                     grade?.let(onSyllabus)

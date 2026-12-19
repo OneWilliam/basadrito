@@ -60,7 +60,7 @@ internal fun CourseOverview(
     select: (Int) -> Unit,
     pending: Int?,
     attendance: Double?,
-    grade: String?,
+    gradeLabel: String,
     syllabus: Boolean,
     onSyllabus: () -> Unit,
 ) {
@@ -73,7 +73,7 @@ internal fun CourseOverview(
                 pending?.let { if (it == 1) "1 pendiente" else "$it pendientes" } ?: "Aula virtual",
             ),
             Triple(1, "Asistencia", attendance?.let { academicNumber(it) + " %" } ?: "Sin datos"),
-            Triple(0, "Notas", grade?.takeIf { it.isNotBlank() } ?: "Sin nota"),
+            Triple(0, "Notas", gradeLabel),
         )
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val wide = maxWidth >= 720.dp
