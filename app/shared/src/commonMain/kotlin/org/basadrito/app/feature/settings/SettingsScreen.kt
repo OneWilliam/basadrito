@@ -191,6 +191,11 @@ fun SettingsScreen(
                                 Text(themeMode.label, style = MaterialTheme.typography.labelMedium)
                             }
                         }
+                        if (LocalAppIconPreferences.current != null) {
+                            Surface(shape = RoundedCornerShape(18.dp), color = colors.surface) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp)) { MobileAppIconChoice() }
+                            }
+                        }
                         LocalDesktopPreferences.current?.let { prefs ->
                             Surface(shape = RoundedCornerShape(18.dp), color = colors.surface) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp)) { IconChoice(prefs) }
@@ -788,6 +793,10 @@ private fun AppearanceCard(
             SettingsRowLayout("Barra lateral", "Muestra u oculta la navegación de escritorio") {
                 SettingsSwitch(sidebarVisible, onCheckedChange = appearance::setSidebarVisible)
             }
+        }
+        if (LocalAppIconPreferences.current != null) {
+            DesktopDivider()
+            MobileAppIconChoice()
         }
         val desktopPreferences = LocalDesktopPreferences.current
         if (desktopPreferences != null) {

@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import kotlinx.coroutines.CompletableDeferred
 import org.basadrito.app.designsystem.BasadritoTheme
+import org.basadrito.app.designsystem.LocalAppIconPreferences
 import org.basadrito.app.feature.auth.AuthUiState
 import org.basadrito.app.feature.auth.LoginScreen
 import org.basadrito.app.feature.evaluation.IntranetEvaluationPanel
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val notificationPreferences = remember { AndroidNotificationPreferences(applicationContext) }
+            val appIconPreferences = remember { AndroidAppIconPreferences(applicationContext) }
             val speech = remember { AndroidConsultantStt(applicationContext) }
             val recognition = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
                 speech.finish(if (it.resultCode == RESULT_OK) it.data else null)
@@ -86,7 +88,8 @@ class MainActivity : ComponentActivity() {
                 org.basadrito.app.feature.tools.LocalConsultantVoice provides consultantVoice,
                 org.basadrito.app.feature.tools.LocalConsultantHistory provides consultantHistory,
                 org.basadrito.app.feature.tools.LocalConsultantModePlatform provides consultantModes,
-                org.basadrito.app.feature.settings.LocalNotificationPreferences provides notificationPreferences
+                org.basadrito.app.feature.settings.LocalNotificationPreferences provides notificationPreferences,
+                LocalAppIconPreferences provides appIconPreferences,
             ) {
                 AndroidUpdates(dependencies.container.appearance) {
                     App(
