@@ -343,6 +343,7 @@ internal fun CourseDetailScreen(
                                                         MaterialTheme.colorScheme.surface.copy(
                                                             alpha = .7f
                                                         ),
+                                                    contentColor = MaterialTheme.colorScheme.onSurface,
                                                 ) {
                                                     Text(
                                                         it,
@@ -369,7 +370,7 @@ internal fun CourseDetailScreen(
                                     { tab = it },
                                     pending,
                                     attendance?.percentage,
-                                    grade?.finalGrade,
+                                    courseGradeOverviewLabel(grade, loading = grades == null),
                                     false,
                                 ) {}
                                 when (tab) {
@@ -429,6 +430,24 @@ internal fun CourseDetailScreen(
                                                                 "EP · ${unit.epPercent} %",
                                                             )
                                                         }
+                                                    }
+                                                    publishedCourseGrades(grade).forEach { (label, value) ->
+                                                        HorizontalDivider()
+                                                        Row(
+                                                            Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                        ) {
+                                                            Text(label, color = MaterialTheme.colorScheme.onSurface)
+                                                            Text(
+                                                                value,
+                                                                color = MaterialTheme.colorScheme.onSurface,
+                                                                fontWeight = FontWeight.Bold,
+                                                            )
+                                                        }
+                                                    }
+                                                    Button(onClick = { onSimulate(course.id) }) {
+                                                        Text("Simular")
                                                     }
                                                     if (
                                                         grade.studentSectionId.isNotBlank() &&

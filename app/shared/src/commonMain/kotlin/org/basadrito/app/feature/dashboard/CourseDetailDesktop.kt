@@ -195,7 +195,7 @@ internal fun CourseDetailDesktop(
                     onTabChange,
                     pendingCount,
                     attendance?.percentage,
-                    grade?.finalGrade,
+                    courseGradeOverviewLabel(grade, loading = grades == null),
                     syllabusReady && canDownload,
                 ) {
                     grade?.let(onSyllabus)
@@ -450,9 +450,22 @@ private fun GradesPanel(
                         EvidenceCard("EP", unit.epPercent, unit.ep, Modifier.weight(1f))
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-                GapBand(gap, onSimulate)
             }
+        }
+        if (grade != null) {
+            publishedCourseGrades(grade).forEach { (label, value) ->
+                DesktopDivider(Modifier.padding(vertical = 12.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(label, color = palette.muted, fontSize = 13.sp)
+                    Text(value, color = palette.strong, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            GapBand(gap, onSimulate)
         }
     }
 }

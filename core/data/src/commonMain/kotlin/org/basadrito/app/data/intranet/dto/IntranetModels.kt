@@ -131,6 +131,10 @@ data class UnitGradeDetail(
         get() = unitTotal.toDoubleFlexible()
 }
 
+/** Etiqueta y texto publicados juntos por Intranet. */
+@Serializable
+data class PublishedCourseGradeRow(val label: String, val value: String)
+
 /** Detalle completo de notas de un curso. */
 @Serializable
 data class CourseGradeDetail(
@@ -142,6 +146,7 @@ data class CourseGradeDetail(
     val reportedFinalGrade: String? = null,
     val studentSectionId: String = "",
     val syllabusTeacherId: String = "",
+    val publishedGrades: List<PublishedCourseGradeRow> = emptyList(),
 ) {
     val finalGradeValue: Double?
         get() = reportedFinalGrade?.toDoubleFlexible()

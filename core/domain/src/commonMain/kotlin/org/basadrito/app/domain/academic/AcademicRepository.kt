@@ -154,15 +154,23 @@ data class CourseGradeUnit(
     val epPercent: Int,
 )
 
+/** What Intranet published, without interpreting a provisional value as final. */
+data class PublishedCourseGrade(val label: String, val value: String) {
+    val isFinal: Boolean
+        get() = label == "Nota Oficial" || label == "Nota Final"
+}
+
 data class CourseGradeDetail(
     val courseName: String,
     val section: String,
     val credits: String,
     val formula: String,
     val units: List<CourseGradeUnit>,
+    /** Present only when Intranet explicitly labels a grade official or final. */
     val finalGrade: String?,
     val studentSectionId: String = "",
     val syllabusTeacherId: String = "",
+    val publishedGrades: List<PublishedCourseGrade> = emptyList(),
 )
 
 data class CourseFile(

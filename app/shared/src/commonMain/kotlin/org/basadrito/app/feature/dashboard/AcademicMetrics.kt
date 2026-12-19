@@ -16,6 +16,49 @@ internal fun gradeValue(raw: String?): Double? {
     return text.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
 }
 
+/** Keep the displayed digits and decimal separator from Intranet. */
+internal fun gradeFromPortalText(raw: String?): String? =
+    raw?.trim()?.takeIf { gradeValue(it)?.let { number -> number <= 20.0 } == true }
+
+internal fun publishedCourseGrades(detail: CourseGradeDetail?): List<Pair<String, String>> {
+    if (detail == null) return emptyList()
+    return detail.publishedGrades.map {
+        val display = it.value.trim().takeUnless { value -> value in setOf("", "-", "–", "—") } ?: "—"
+        it.label to display
+    }.ifEmpty { gradeFromPortalText(detail.finalGrade)?.let { listOf("Nota final" to it) }.orEmpty() }
+}
+
+/** The tab summary must not confuse published components or a provisional mark with a final grade. */
+internal fun courseGradeOverviewLabel(detail: CourseGradeDetail?, loading: Boolean): String {
+    if (loading) return "Cargando…"
+    if (detail == null) return "Sin datos"
+
+    gradeFromPortalText(detail.finalGrade)?.let { value ->
+        val label = detail.publishedGrades.firstOrNull {
+            it.isFinal && gradeFromPortalText(it.value) == value
+        }?.label
+        return when (label) {
+            "Nota Oficial" -> "Oficial: $value"
+            "Nota Final" -> "Final: $value"
+            else -> value
+        }
+    }
+    detail.publishedGrades.firstNotNullOfOrNull { mark ->
+        if (mark.isFinal) null
+        else gradeFromPortalText(mark.value)?.let { value ->
+            if (mark.label.equals("Nota No Oficial", ignoreCase = true)) "No oficial: $value"
+            else "Nota: $value"
+        }
+    }?.let { return it }
+    val hasPartial = detail.units.any { unit ->
+        gradeFromPortalText(unit.total) != null ||
+            (unit.ecPercent > 0 && gradeFromPortalText(unit.ec) != null) ||
+            (unit.edPercent > 0 && gradeFromPortalText(unit.ed) != null) ||
+            (unit.epPercent > 0 && gradeFromPortalText(unit.ep) != null)
+    }
+    return if (hasPartial) "Hay parciales" else "Sin notas"
+}
+
 data class WeightedAverage(val value: Double?, val gradedCourses: Int, val totalCourses: Int)
 
 /** Promedio ponderado por créditos, solo con cursos que reportan nota final. */

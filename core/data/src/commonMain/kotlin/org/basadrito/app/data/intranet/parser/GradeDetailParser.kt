@@ -1,6 +1,7 @@
 package org.basadrito.app.data.intranet.parser
 
 import org.basadrito.app.data.intranet.dto.CourseGradeDetail
+import org.basadrito.app.data.intranet.dto.PublishedCourseGradeRow
 import org.basadrito.app.data.intranet.dto.UnitGradeDetail
 
 object GradeDetailParser {
@@ -17,6 +18,7 @@ object GradeDetailParser {
             val syllabus = syllabusAttributes(section)
 
             val units = parseUnits(section)
+            val publishedGrades = parsePublishedGrades(section)
 
             courses +=
                 CourseGradeDetail(
@@ -25,16 +27,59 @@ object GradeDetailParser {
                     credits = fieldIn(section, "Cr.ditos"),
                     formula = fieldIn(section, "F.rmula"),
                     units = units,
-                    reportedFinalGrade =
-                        fieldIn(section, "Nota(?: No Oficial| Oficial)?").takeIf {
-                            it.isNotBlank()
-                        },
+                    reportedFinalGrade = reportedFinalGrade(publishedGrades),
                     studentSectionId = syllabus?.first.orEmpty(),
                     syllabusTeacherId = syllabus?.second.orEmpty(),
+                    publishedGrades = publishedGrades,
                 )
         }
         return courses
     }
+
+    private fun parsePublishedGrades(section: String): List<PublishedCourseGradeRow> {
+        val cells = GRADE_CELL.findAll(section).toList()
+        return cells.mapIndexedNotNull { index, cell ->
+            val text = cell.groupValues[2].cleanHtml()
+            val label = canonicalGradeLabel(text.substringBefore(':')) ?: return@mapIndexedNotNull null
+            val inline = text.substringAfter(':', "").trim()
+            val value = inline.ifEmpty {
+                // Never borrow a value from the next row or the next course.
+                val next = cells.getOrNull(index + 1) ?: return@mapIndexedNotNull null
+                if (section.substring(cell.range.last + 1, next.range.first).isNotBlank())
+                    return@mapIndexedNotNull null
+                next.groupValues[2].cleanHtml()
+            }
+            if (value.isBlank() || canonicalGradeLabel(value.substringBefore(':')) != null)
+                return@mapIndexedNotNull null
+            // A unit-table column heading such as "Nota" cannot make another heading a grade.
+            if (':' !in text && !BARE_GRADE.matches(value)) return@mapIndexedNotNull null
+            PublishedCourseGradeRow(label, value)
+        }.distinct()
+    }
+
+    private fun reportedFinalGrade(rows: List<PublishedCourseGradeRow>): String? {
+        val official = rows.filter { it.label == "Nota Oficial" }
+        val final = official.ifEmpty { rows.filter { it.label == "Nota Final" } }
+        return final.map { it.value }.distinct().singleOrNull()
+    }
+
+    private fun canonicalGradeLabel(text: String): String? =
+        when (text.replace('\u00A0', ' ').trim().replace(WHITESPACE, " ").lowercase()) {
+            "nota no oficial" -> "Nota No Oficial"
+            "nota oficial" -> "Nota Oficial"
+            "nota final" -> "Nota Final"
+            "nota" -> "Nota"
+            else -> null
+        }
+
+    private val WHITESPACE = Regex("""\s+""")
+    private val BARE_GRADE = Regex("""\d+(?:[.,]\d+)?|[-–—]""")
+
+    // Match innermost table cells, including a value inside another <th colspan="...">.
+    private val GRADE_CELL = Regex(
+        """<(t[dh])\b[^>]*>((?:(?!</?t[dh]\b)[\s\S])*?)</\1\s*>""",
+        RegexOption.IGNORE_CASE,
+    )
 
     private fun parseUnits(section: String): List<UnitGradeDetail> {
         val units = mutableListOf<UnitGradeDetail>()

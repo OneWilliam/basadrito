@@ -61,7 +61,9 @@ import org.basadrito.app.domain.courses.CourseSummary
 import org.basadrito.app.feature.dashboard.CourseGlyph
 import org.basadrito.app.feature.dashboard.WeightedAverage
 import org.basadrito.app.feature.dashboard.courseDisplayName
+import org.basadrito.app.feature.dashboard.gradeFromPortalText
 import org.basadrito.app.feature.dashboard.gradeValue
+import org.basadrito.app.feature.dashboard.publishedCourseGrades
 import org.basadrito.app.feature.dashboard.weightedAverage
 
 /**
@@ -199,11 +201,13 @@ private data class CourseAverageRow(
     val course: CourseSummary,
     val detail: CourseGradeDetail?,
 ) {
-    val credits: String = detail?.credits?.takeIf { it.isNotBlank() } ?: "—"
-    val hasUnits: Boolean = !detail?.units.isNullOrEmpty()
-    val u1: Double? = unitScore(detail?.units?.getOrNull(0))
-    val u2: Double? = unitScore(detail?.units?.getOrNull(1))
-    val average: Double? = courseAverage(detail)
+    val credits: String? = detail?.credits?.trim()?.takeIf { it.isNotEmpty() }
+    val unitMarks = detail?.units.orEmpty()
+        .mapIndexed { index, unit ->
+            (unit.name.trim().ifEmpty { "Unidad ${index + 1}" }) to gradeFromPortalText(unit.total)
+        }
+        .ifEmpty { listOf("Unidad 1" to null, "Unidad 2" to null) }
+    val publishedMarks = publishedCourseGrades(detail)
 }
 
 @Composable
@@ -235,10 +239,10 @@ private fun SimulatePanel(
     onCourseTarget: (Int) -> Unit,
 ) {
     val palette = LocalGlassPalette.current
-    DesktopSectionTitle("Simular por curso")
+    DesktopSectionTitle("Notas por curso")
     Spacer(Modifier.height(3.dp))
     Text(
-        "Elige un curso y descubre qué notas necesitas en la Unidad 2.",
+        "Revisa las notas publicadas en Intranet y simula una meta por curso.",
         color = palette.muted,
         fontSize = 12.sp,
         lineHeight = 16.sp,
@@ -260,7 +264,7 @@ private fun SimulatePanel(
         grades.isFailure -> {
             Spacer(Modifier.height(10.dp))
             Text(
-                "No se pudieron consultar las notas: los promedios aparecen como «—».",
+                "No se pudieron consultar las notas del período.",
                 color = palette.warning,
                 fontSize = 11.sp,
             )
@@ -302,32 +306,25 @@ private fun CourseSimulationRow(row: CourseAverageRow, onSimulate: () -> Unit) {
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    "${row.credits} créditos · Unidad 1: ${row.u1?.let { compactText(it) } ?: "—"}" +
-                        " · Unidad 2 (parcial): ${row.u2?.let { compactText(it) } ?: "—"}",
-                    color = palette.faint,
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                row.credits?.let { credits ->
+                    Text("$credits créditos", color = palette.faint, fontSize = 11.sp, lineHeight = 15.sp)
+                }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Spacer(Modifier.height(10.dp))
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.indigo.copy(alpha = 0.08f))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Column(Modifier.weight(1f)) {
-                Text("Promedio actual", color = palette.faint, fontSize = 9.sp, lineHeight = 12.sp)
-                Text(
-                    row.average?.let { fixedText(it, 1) } ?: "—",
-                    color = palette.strong,
-                    fontSize = 20.sp,
-                    lineHeight = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Spacer(Modifier.width(12.dp))
+            row.unitMarks.forEach { (label, value) -> CoursePublishedMark(label, value) }
+            DesktopDivider(Modifier.padding(vertical = 2.dp))
+            if (row.publishedMarks.isEmpty()) CoursePublishedMark("Nota del portal", null)
+            else row.publishedMarks.forEach { (label, value) -> CoursePublishedMark(label, value) }
+        }
+        Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.CenterEnd) {
             DarkButton(
                 "Simular",
                 onSimulate,
@@ -336,6 +333,24 @@ private fun CourseSimulationRow(row: CourseAverageRow, onSimulate: () -> Unit) {
                 iconSize = 13.dp,
             )
         }
+    }
+}
+
+@Composable
+private fun CoursePublishedMark(label: String, value: String?) {
+    val palette = LocalGlassPalette.current
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(label, Modifier.weight(1f), color = palette.muted, fontSize = 12.sp)
+        Text(
+            value ?: "—",
+            color = if (value == null) palette.muted else palette.strong,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 

@@ -9,6 +9,7 @@ import org.basadrito.app.designsystem.wholeText
 import org.basadrito.app.domain.academic.CourseAttendance
 import org.basadrito.app.domain.academic.CourseGradeDetail
 import org.basadrito.app.domain.academic.CourseGradeUnit
+import org.basadrito.app.domain.academic.PublishedCourseGrade
 
 class AcademicMetricsTest {
     private fun unit(name: String, total: String) =
@@ -29,6 +30,62 @@ class AcademicMetricsTest {
         assertNull(gradeValue(""))
         assertNull(gradeValue(null))
         assertNull(gradeValue("no disponible"))
+    }
+
+    @Test
+    fun tabDistinguishesPartialGradesFromAFinalAndNeverComputesOne() {
+        val totals = listOf(unit("PARCIAL 1", "12,5"), unit("PARCIAL 2", "15"))
+        val partial = course("Curso de prueba", "4", null, totals)
+        assertEquals("Hay parciales", courseGradeOverviewLabel(partial, loading = false))
+        assertEquals("Hay parciales", courseGradeOverviewLabel(partial.copy(finalGrade = "-"), loading = false))
+        assertEquals("16,25", courseGradeOverviewLabel(partial.copy(finalGrade = " 16,25 "), loading = false))
+    }
+
+    @Test
+    fun tabCountsPublishedComponentIncludingZeroEvenBeforeUnitTotal() {
+        val detail = course(
+            "Curso de prueba", "4", null,
+            listOf(unit("PARCIAL 1", "-").copy(ec = "0", ecPercent = 30)),
+        )
+        assertEquals("Hay parciales", courseGradeOverviewLabel(detail, loading = false))
+    }
+
+    @Test
+    fun tabDistinguishesBlankResultsFromLoadingOrUnavailable() {
+        val row = unit("UNIDAD 1", "-").copy(ec = "0", ed = "N/A", edPercent = 40)
+        val detail = course("Curso de prueba", "4", "N/A", listOf(row))
+        assertEquals("Sin notas", courseGradeOverviewLabel(detail, loading = false))
+        assertEquals("Cargando…", courseGradeOverviewLabel(null, loading = true))
+        assertEquals("Sin datos", courseGradeOverviewLabel(null, loading = false))
+    }
+
+    @Test
+    fun displayedMarksKeepThePortalLabelAndDigitsWithoutMakingNonOfficialAFinal() {
+        val row = course("Curso ficticio", "4", null).copy(
+            publishedGrades = listOf(
+                PublishedCourseGrade("Nota No Oficial", " 13,75 "),
+                PublishedCourseGrade("Nota", "-"),
+                PublishedCourseGrade("Nota Final", "Pendiente"),
+            ),
+        )
+        assertEquals(
+            listOf("Nota No Oficial" to "13,75", "Nota" to "—", "Nota Final" to "Pendiente"),
+            publishedCourseGrades(row),
+        )
+        assertEquals("No oficial: 13,75", courseGradeOverviewLabel(row, loading = false))
+        assertNull(weightedAverage(listOf(row)).value)
+    }
+
+    @Test
+    fun officialMarkHasPriorityButDoesNotHideNonOfficialMark() {
+        val row = course("Curso ficticio", "4", "14").copy(
+            publishedGrades = listOf(
+                PublishedCourseGrade("Nota No Oficial", "13"),
+                PublishedCourseGrade("Nota Oficial", "14"),
+            ),
+        )
+        assertEquals("Oficial: 14", courseGradeOverviewLabel(row, loading = false))
+        assertEquals(listOf("13", "14"), publishedCourseGrades(row).map { it.second })
     }
 
     @Test
