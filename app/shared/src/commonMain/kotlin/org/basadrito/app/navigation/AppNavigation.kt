@@ -237,11 +237,14 @@ private fun AcademicNavigation(
     }
     LaunchedEffect(newTasks, systemNotifications, access.accountId, now, notificationSettings) {
         if (notificationSettings.newTasks) newTasks.forEach { task ->
+            val courseName = courseState.courses.firstOrNull { it.id == task.courseId }
+                ?.let { org.basadrito.app.feature.dashboard.courseDisplayName(it.name) }?.takeIf { it.isNotBlank() }
+            val title = courseName?.let { "Nueva tarea · $it" } ?: "Nueva tarea"
             if (
                 systemNotifications?.show(
                     access.accountId.value,
                     "new-task:${task.id}",
-                    "Nueva tarea",
+                    title,
                     task.name,
                 ) == true
             ) {

@@ -13,7 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import org.basadrito.app.data.repository.WatchedMessages
 
-/** Avisos locales de mensajes sin leer; no usa push (la UNJBG no tiene AirNotifier). */
+/** Avisos locales de mensajes sin leer; no usa push. */
 internal class MessageNotifier(private val context: Context) {
     private val manager = NotificationManagerCompat.from(context)
 
@@ -34,16 +34,11 @@ internal class MessageNotifier(private val context: Context) {
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
+        val appearance = AndroidNotificationAppearance(context)
         messages.threads.forEach { thread ->
-            val body =
-                thread.preview.ifBlank { "Tienes ${thread.unread} mensajes sin leer en el aula." }
+            val copy = messageNotificationText(thread.peerName, thread.unread, thread.preview)
             val notification =
-                NotificationCompat.Builder(context, CHANNEL)
-                    .setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle("Nuevo mensaje de ${thread.peerName}")
-                    .setContentText(body)
-                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                    .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                appearance.privateCard(CHANNEL, copy, NotificationCompat.CATEGORY_MESSAGE)
                     .setContentIntent(open)
                     .setAutoCancel(true)
                     .build()

@@ -9,7 +9,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -103,8 +102,7 @@ class MessageWatchService : Service() {
                 Intent(this, MessageWatchService::class.java).setAction(ACTION_STOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-        return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
+        return AndroidNotificationAppearance(this).builder(CHANNEL)
             .setContentTitle("Basadrito revisa tus mensajes")
             .setContentText("Consulta cada 30 s · usa Detener para apagarlo")
             .setOngoing(true)
