@@ -1,0 +1,71 @@
+name: Caché de dependencias para iOS
+description: Restaura o guarda únicamente dependencias de Gradle y el toolchain de Kotlin/Native.
+inputs:
+  mode:
+    description: Operación restore o save
+    default: restore
+  lookup-only:
+    description: Comprueba si existen ambas cachés sin descargarlas
+    default: 'false'
+  gradle-hit:
+    description: Indica si la caché de Gradle ya tuvo coincidencia exacta
+    default: 'false'
+  konan-hit:
+    description: Indica si la caché de Kotlin/Native ya tuvo coincidencia exacta
+    default: 'false'
+outputs:
+  hit:
+    description: Ambas cachés tuvieron una coincidencia exacta
+    value: ${{ steps.gradle.outputs.cache-hit == 'true' && steps.konan.outputs.cache-hit == 'true' }}
+  gradle-hit:
+    description: Coincidencia exacta de Gradle
+    value: ${{ steps.gradle.outputs.cache-hit }}
+  konan-hit:
+    description: Coincidencia exacta de Kotlin/Native
+    value: ${{ steps.konan.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - id: kotlin
+      shell: bash
+      run: |
+        version=$(sed -nE 's/^kotlin[[:space:]]*=[[:space:]]*"([0-9][0-9A-Za-z.-]*)"[[:space:]]*$/\1/p' gradle/libs.versions.toml)
+        [[ "$version" =~ ^[0-9][0-9A-Za-z.-]*$ ]]
+        printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+
+    # Keys exclude branch, tag, commit and workflow identity: main seeds can be read by new tags.
+    # Only downloaded dependencies/toolchains are stored, never configs, build outputs or signing.
+    - id: gradle
+      if: inputs.mode == 'restore'
+      uses: actions/cache/restore@v5
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper/dists
+        key: ios-gradle-deps-v1-${{ runner.os }}-${{ runner.arch }}-jbr25-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/build.gradle.kts', 'settings.gradle.kts', 'gradle.properties') }}
+        restore-keys: ios-gradle-deps-v1-${{ runner.os }}-${{ runner.arch }}-jbr25-
+        lookup-only: ${{ inputs.lookup-only }}
+    - id: konan
+      if: inputs.mode == 'restore'
+      uses: actions/cache/restore@v5
+      with:
+        path: |
+          ~/.konan/dependencies
+          ~/.konan/kotlin-native-prebuilt-macos-*-${{ steps.kotlin.outputs.version }}
+        key: ios-konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
+        lookup-only: ${{ inputs.lookup-only }}
+
+    - if: inputs.mode == 'save' && inputs.gradle-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/wrapper/dists
+        key: ios-gradle-deps-v1-${{ runner.os }}-${{ runner.arch }}-jbr25-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/build.gradle.kts', 'settings.gradle.kts', 'gradle.properties') }}
+    - if: inputs.mode == 'save' && inputs.konan-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: |
+          ~/.konan/dependencies
+          ~/.konan/kotlin-native-prebuilt-macos-*-${{ steps.kotlin.outputs.version }}
+        key: ios-konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
