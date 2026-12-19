@@ -14,7 +14,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
@@ -24,7 +27,9 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import kotlin.time.Clock
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
@@ -34,6 +39,8 @@ import org.basadrito.app.designsystem.LocalNotificationCenter
 import org.basadrito.app.designsystem.NotificationCenter
 import org.basadrito.app.designsystem.ThemeMode
 import org.basadrito.app.domain.auth.PortalAccess
+import org.basadrito.app.domain.calendar.institutionDate
+import org.basadrito.app.domain.calendar.institutionToday
 import org.basadrito.app.feature.auth.AuthUiState
 import org.basadrito.app.feature.auth.LoginScreen
 import org.basadrito.app.feature.averages.AveragesScreen
@@ -52,6 +59,8 @@ import org.basadrito.app.feature.tools.CampusMapScreen
 import org.basadrito.app.feature.tools.rememberConsultantFileOpener
 import org.basadrito.app.feature.tools.ConsultantScreen
 import org.basadrito.app.feature.tools.ToolsScreen
+import org.basadrito.app.notifications.GradePublicationNotifications
+import org.basadrito.app.notifications.gradeNotificationPeriod
 import org.basadrito.app.notifications.ReminderDelivery
 import org.basadrito.app.notifications.SystemNotifications
 
@@ -254,6 +263,42 @@ private fun AcademicNavigation(
             while (true) {
                 delay(15 * 60_000L)
                 notificationModel.loadCourses()
+            }
+        }
+    }
+    val gradeNotifications = systemNotifications as? GradePublicationNotifications
+    val gradePeriod = gradeNotificationPeriod(institutionDate(now.epochSeconds))
+    val gradeAccountConnected =
+        access.mode != org.basadrito.app.domain.auth.AccessMode.LOCAL_ONLY && access.intranetAvailable
+    var gradeLookupFailed by remember(access.accountId, gradePeriod, gradeAccountConnected, notificationSettings.newGrades) {
+        mutableStateOf(false)
+    }
+    val gradeNotificationsStatus = when {
+        !notificationSettings.newGrades -> null
+        !gradeAccountConnected -> "En pausa: conecta tu cuenta de Intranet."
+        gradePeriod == null -> "En pausa: no hay un período académico vigente verificado."
+        gradeLookupFailed -> "En pausa: no se pudo comprobar el período $gradePeriod en Intranet."
+        else -> null
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(
+        gradeNotifications, lifecycle, access.accountId, gradeAccountConnected,
+        gradePeriod, notificationSettings.newGrades,
+    ) {
+        if (gradeNotifications != null && gradePeriod != null &&
+            gradeAccountConnected && notificationSettings.newGrades
+        ) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (gradeNotificationPeriod(institutionToday()) == gradePeriod) {
+                    val result = notificationModel.courseGrades(gradePeriod)
+                    currentCoroutineContext().ensureActive()
+                    if (gradeNotificationPeriod(institutionToday()) != gradePeriod) break
+                    gradeLookupFailed = result.isFailure
+                    result.onSuccess { grades ->
+                        gradeNotifications.publishGradeSnapshot(access.accountId.value, gradePeriod, grades)
+                    }
+                    delay(15 * 60_000L)
+                }
             }
         }
     }
@@ -489,6 +534,9 @@ private fun AcademicNavigation(
                                 onLoadAccounts = onLoadAccounts,
                                 onSwitchAccount = onSwitchAccount,
                                 onDeleteAccount = onDeleteAccount,
+                                systemNotificationsAvailable = systemNotifications != null,
+                                gradeNotificationsAvailable = gradeNotifications != null,
+                                gradeNotificationsStatus = gradeNotificationsStatus,
                             ) {
                                 confirmSignOut = true
                             }

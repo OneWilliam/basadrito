@@ -18,6 +18,7 @@ data class NotificationSettings(
     val quietEnabled: Boolean = false,
     val quietStart: Int = 22,
     val quietEnd: Int = 7,
+    val newGrades: Boolean = true,
 )
 
 interface NotificationPreferences {

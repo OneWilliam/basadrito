@@ -72,7 +72,7 @@ object GradeDetailParser {
     private fun componentGrade(block: String, code: String): ComponentGrade? {
         val regex =
             Regex(
-                "&emsp;&emsp;$code</td>\\s*<td[^>]*data-value=\"(\\d+)\">\\s*(\\d+)\\s*%</td>[\\s\\S]*?<td[^>]*>([\\d.\\-]+)"
+                "&emsp;&emsp;$code</td>\\s*<td[^>]*data-value=\"(\\d+)\">\\s*(\\d+)\\s*%</td>[\\s\\S]*?<td[^>]*>([\\d.,\\-]+)"
             )
         val match = regex.find(block) ?: return null
         return ComponentGrade(
@@ -99,6 +99,6 @@ object GradeDetailParser {
 
     private val UNIT_NAME = Regex("UNIDAD\\s*\\d+|\\d+[\u00B0&#x]*[0-9Bb]*;?\\s*PARCIAL")
 
-    private val TOTAL_BOLD = Regex("""font-weight:bold;">\s*([\d.]+)\s*</td>""")
-    private val TOTAL_CENTER = Regex("""text-align:center;">\s*([\d.]+)\s*</td>""")
+    private val TOTAL_BOLD = Regex("""font-weight:bold;">\s*([\d.,]+)\s*</td>""")
+    private val TOTAL_CENTER = Regex("""text-align:center;">\s*([\d.,]+)\s*</td>""")
 }

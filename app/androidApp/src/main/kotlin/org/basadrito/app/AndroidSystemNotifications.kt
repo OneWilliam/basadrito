@@ -12,6 +12,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import java.security.MessageDigest
+import java.util.Calendar
+import org.basadrito.app.domain.academic.CourseGradeDetail
+import org.basadrito.app.notifications.GradePublicationNotifications
+import org.basadrito.app.notifications.publishedGradeUnits
 import org.basadrito.app.domain.diagnostics.DiagnosticEvent
 import org.basadrito.app.domain.diagnostics.DiagnosticOperation
 import org.basadrito.app.domain.diagnostics.Diagnostics
@@ -21,7 +25,7 @@ internal class AndroidSystemNotifications(
     private val context: Context,
     private val diagnostics: Diagnostics,
     private val requestPermission: () -> Unit,
-) : SystemNotifications {
+) : SystemNotifications, GradePublicationNotifications {
     private val manager = NotificationManagerCompat.from(context)
     private val preferences =
         context.getSharedPreferences("academic-reminders", Context.MODE_PRIVATE)
@@ -29,10 +33,9 @@ internal class AndroidSystemNotifications(
 
     override fun show(accountId: String, id: String, title: String, body: String): Boolean =
         try {
-            val key =
-                MessageDigest.getInstance("SHA-256")
-                    .digest("$accountId|$id".encodeToByteArray())
-                    .joinToString("") { "%02x".format(it.toInt() and 255) }
+            val key = if (id.startsWith("new-grades:")) {
+                gradePrefix(accountId) + "delivered:" + opaqueKey(id)
+            } else opaqueKey("$accountId|$id")
             if (preferences.getBoolean(key, false)) true
             else
                 showReminder(id, title, body).also {
@@ -48,6 +51,41 @@ internal class AndroidSystemNotifications(
             )
             false
         }
+
+    override fun publishGradeSnapshot(
+        accountId: String,
+        period: String,
+        grades: List<CourseGradeDetail>,
+    ) {
+        val units = publishedGradeUnits(grades)
+        // Empty or unrecognized responses must not become the initial baseline.
+        if (units.isEmpty()) return
+        val key = gradePrefix(accountId) + "baseline:" + opaqueKey(period)
+        val seen = preferences.getStringSet(key, null)?.toMutableSet()
+        if (seen == null) {
+            val baseline = units.flatMap { unit ->
+                unit.grades.keys.map { opaqueKey(unit.slotId(it)) }
+            }.toSet()
+            preferences.edit().putStringSet(key, baseline).apply()
+            return
+        }
+        val settings = AndroidNotificationPreferences(context).settings.value
+        if (!settings.newGrades ||
+            AndroidNotificationPreferences.isQuiet(settings, Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+        ) return
+        var changed = false
+        for (unit in units) {
+            val unseen = unit.grades.keys.associateWith { opaqueKey(unit.slotId(it)) }
+                .filterValues { it !in seen }
+            if (unseen.isEmpty()) continue
+            val id = "new-grades:" + opaqueKey(period + unseen.values.sorted().joinToString())
+            if (show(accountId, id, "Notas publicadas en Intranet", unit.message(unseen.keys))) {
+                seen.addAll(unseen.values)
+                changed = true
+            }
+        }
+        if (changed) preferences.edit().putStringSet(key, seen).apply()
+    }
 
     private fun showReminder(id: String, title: String, body: String): Boolean {
         if (
@@ -121,7 +159,22 @@ internal class AndroidSystemNotifications(
         }
     }
 
-    private companion object {
-        const val CHANNEL = "academic_reminders"
+    companion object {
+        private const val CHANNEL = "academic_reminders"
+
+        fun clearGradeHistory(context: Context, accountId: String) {
+            val prefs = context.getSharedPreferences("academic-reminders", Context.MODE_PRIVATE)
+            val prefix = gradePrefix(accountId)
+            val editor = prefs.edit()
+            prefs.all.keys.filter { it.startsWith(prefix) }.forEach { editor.remove(it) }
+            check(editor.commit()) { "No se pudo borrar el historial de avisos de notas." }
+        }
+
+        private fun gradePrefix(accountId: String) = "grades:${opaqueKey(accountId)}:"
+
+        private fun opaqueKey(value: String): String =
+            MessageDigest.getInstance("SHA-256")
+                .digest(value.encodeToByteArray())
+                .joinToString("") { "%02x".format(it.toInt() and 255) }
     }
 }

@@ -124,6 +124,7 @@ internal class AndroidCourseFiles(private val context: Context) : AccountFileCle
     override suspend fun delete(accountId: AccountId) = fileLock.withLock {
         require(accountId.value.matches(Regex("[A-Za-z0-9-]{1,100}")))
         withContext(Dispatchers.IO) {
+            AndroidSystemNotifications.clearGradeHistory(context, accountId.value)
             AndroidConsultantHistory(context).delete(accountId.value)
             AndroidConsultantModes(context).delete(accountId.value)
             val root = File(context.filesDir, "course-downloads").canonicalFile
