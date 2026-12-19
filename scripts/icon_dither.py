@@ -1,5 +1,6 @@
-"""Static adaptation of the hero in landing/src/DitherGradient.svelte for launcher icons."""
-from math import cos, exp, floor, sin
+"""Launcher backgrounds using the landing’s palette and ordered dither."""
+from math import cos, exp, floor, pi, sin
+from random import Random
 
 from PIL import Image
 
@@ -12,35 +13,59 @@ PALETTES = {
 }
 
 
-def hero_intensity(u, v):
-    """The landing's two bands and right-side beam, composed for a square at rest."""
-    swell = sin(.8)
-    wave = .79 + .18 * sin(u * 5.3 + .35) + .058 * sin(u * 13 + 1.8)
-    wave2 = .61 + .22 * sin(u * 4.9 + 1.23 - .23 * swell)
-    thickness = .073 + .027 * cos(u * 5.4 + .5)
-    spill = .58 + .62 * (2 * u - 1) ** 2
-    column = .20 * exp(-((u - .76) ** 2) * 63)
-    ribbon = exp(-(((v - wave) / thickness) ** 2))
-    halo = .27 * exp(-(((v - wave2) / .16) ** 2))
-    beam = column * exp(-(((v - .21) / .47) ** 2))
-    return (ribbon * .88 + halo) * spill + beam
+SEEDS = {"red": 651, "black": 221, "blue": 904, "purple": 133}
+# Never select the near-white highlight bands from the landing.
+CEILINGS = {"red": 5.0, "black": 6.0, "blue": 6.0, "purple": 6.0}
+
+
+def color_field(variant):
+    """Seed irregular, disconnected color patches; keep them consistent across both platforms."""
+    rng = Random(SEEDS[variant])
+    # The two largest patches sit off-center on opposing sides of the logo.
+    anchors = ((.21, .74), (.81, .29), (.71, .80), (.24, .17))
+    spots = [
+        (
+            x + rng.uniform(-.075, .075),
+            y + rng.uniform(-.08, .08),
+            rng.uniform(.15, .23) if i < 2 else rng.uniform(.09, .14),
+            rng.uniform(.08, .14) if i < 2 else rng.uniform(.055, .095),
+            rng.uniform(0, pi),
+            rng.uniform(.77, .96) if i < 2 else rng.uniform(.36, .51),
+            rng.uniform(0, 2 * pi),
+        )
+        for i, (x, y) in enumerate(anchors)
+    ]
+
+    def intensity(u, v):
+        strength = 0.0
+        for x, y, width, height, angle, level, phase in spots:
+            # Domain warping breaks the ellipse into an uneven outline without random pixel noise.
+            dx = u - x + .048 * sin(19 * v + phase) + .026 * sin(23 * u + phase)
+            dy = v - y + .043 * sin(21 * u + phase) - .023 * cos(26 * v - phase)
+            major = (dx * cos(angle) + dy * sin(angle)) / width
+            minor = (-dx * sin(angle) + dy * cos(angle)) / height
+            strength = max(strength, level * exp(-(major * major + minor * minor)))
+        return strength
+
+    return intensity
 
 
 def pixel_background(size, variant):
     colors = PALETTES[variant]
-    # The square framing brings the original hero's lower ribbon into the safe crop.
+    # A low-resolution grid keeps the dither visible at app-icon sizes.
     grid = 42
     backdrop = Image.new("P", (grid, grid))
     palette = [int(channel, 16) for color in colors for channel in (color[1:3], color[3:5], color[5:7])]
     backdrop.putpalette(palette + [0] * (768 - len(palette)))
     pixels = []
     maximum = len(colors) - 1
+    field = color_field(variant)
+    ceiling = CEILINGS[variant]
     for y in range(grid):
         for x in range(grid):
             u = x / (grid - 1)
             v = y / (grid - 1)
-            mapped_v = .04 + .88 * v + .14 * (u - .5)
-            tone = min(maximum, (.105 + .89 * hero_intensity(u, mapped_v)) * maximum)
+            tone = .83 + (ceiling - .83) * field(u, v)
             band = floor(tone)
             threshold = (BAYER[(y & 3) * 4 + (x & 3)] + .5) / 16
             pixels.append(min(maximum, band + (tone - band > threshold)))
