@@ -7,7 +7,9 @@ from colorsys import hsv_to_rgb, rgb_to_hsv
 from pathlib import Path
 import json
 
-from PIL import Image
+from PIL import Image, ImageOps
+
+from icon_dither import pixel_background
 
 DESKTOP = Path("app/desktopApp/src/main/resources")
 CATALOG = Path("app/iosApp/iosApp/Assets.xcassets")
@@ -19,7 +21,8 @@ def jewel(name, hue_shift):
     source = Image.open(DESKTOP / asset).convert("RGBA")
     if hue_shift:
         pixels = []
-        for r, g, b, a in source.getdata():
+        samples = source.get_flattened_data() if hasattr(source, "get_flattened_data") else source.getdata()
+        for r, g, b, a in samples:
             h, s, v = rgb_to_hsv(r / 255, g / 255, b / 255)
             if a and s > 0.2:
                 r, g, b = (round(c * 255) for c in hsv_to_rgb((h + hue_shift) % 1, s, v))
@@ -30,10 +33,10 @@ def jewel(name, hue_shift):
 
 def render(name, background, hue_shift):
     mark = jewel(name, hue_shift)
-    mark = mark.crop(mark.getbbox()).resize((670, 670), Image.Resampling.LANCZOS)
-    icon = Image.new("RGB", (1024, 1024), background)
-    icon.paste(mark, (177, 169), mark)
-    folder = CATALOG / f"AppIcon{name}.appiconset"
+    mark = ImageOps.contain(mark.crop(mark.getbbox()), (670, 670), Image.Resampling.LANCZOS)
+    icon = pixel_background(1024, background)
+    icon.paste(mark, ((1024 - mark.width) // 2, (1008 - mark.height) // 2), mark)
+    folder = CATALOG / ("AppIcon.appiconset" if name == "Red" else f"AppIcon{name}.appiconset")
     folder.mkdir(exist_ok=True)
     icon.save(folder / "app-icon-1024.png", optimize=True)
     metadata = {
@@ -49,7 +52,7 @@ def render(name, background, hue_shift):
 
 for variant in [
     ("Black", "#B8BCC6", 0),
-    ("Red", "#2B101A", 0),
+    ("Red", "#4D202C", 0),
     ("Blue", "#101E39", 0.61),
     ("Purple", "#25143C", 0.76),
 ]:

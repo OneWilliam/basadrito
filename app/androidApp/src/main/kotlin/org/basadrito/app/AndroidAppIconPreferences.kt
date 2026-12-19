@@ -13,20 +13,23 @@ import org.basadrito.app.designsystem.AppIconVariant
 /** El gestor de paquetes conserva la elección incluso al cerrar o actualizar la app. */
 internal class AndroidAppIconPreferences(context: Context) : AppIconPreferences {
     private val manager = context.packageManager
-    private val components = linkedMapOf(
-        AppIconVariant.ORIGINAL to ComponentName(context.packageName, "org.basadrito.app.LauncherOriginal"),
-        AppIconVariant.BLACK to ComponentName(context.packageName, "org.basadrito.app.LauncherBlack"),
-        AppIconVariant.RED to ComponentName(context.packageName, "org.basadrito.app.LauncherRed"),
-        AppIconVariant.BLUE to ComponentName(context.packageName, "org.basadrito.app.LauncherBlue"),
-        AppIconVariant.PURPLE to ComponentName(context.packageName, "org.basadrito.app.LauncherPurple"),
-    )
+    private val components = launcherComponents(context.packageName)
     override val options = components.keys.toList()
     override val description =
         "Cambia el icono de inicio. Tu lanzador puede tardar en mostrarlo o quitar un acceso fijado."
     private val selected = MutableStateFlow(selectedIcon())
     override val icon = selected.asStateFlow()
 
-    override suspend fun setIcon(icon: AppIconVariant): Boolean {
+    init {
+        // An APK update can enable the new default while a prior explicit choice stays enabled.
+        if (components.values.count { isEnabled(it, manager.getComponentEnabledSetting(it)) } != 1) {
+            changeIcon(selected.value)
+        }
+    }
+
+    override suspend fun setIcon(icon: AppIconVariant): Boolean = changeIcon(icon)
+
+    private fun changeIcon(icon: AppIconVariant): Boolean {
         val component = components[icon] ?: return false
         val success = runCatching {
             val before = components.values.associateWith(manager::getComponentEnabledSetting)
@@ -45,15 +48,12 @@ internal class AndroidAppIconPreferences(context: Context) : AppIconPreferences 
         return success && selected.value == icon
     }
 
-    private fun selectedIcon(): AppIconVariant =
-        components.entries.firstOrNull { (_, component) ->
-            isEnabled(component, manager.getComponentEnabledSetting(component))
-        }?.key ?: AppIconVariant.ORIGINAL
+    private fun selectedIcon() = readSelected(manager, components)
 
     private fun isEnabled(component: ComponentName, state: Int): Boolean =
         state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
             (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT &&
-                component == components.getValue(AppIconVariant.ORIGINAL))
+                component == components.getValue(AppIconVariant.RED))
 
     @RequiresApi(33)
     private fun applyAtomically(changes: Map<ComponentName, Int>) {
@@ -87,5 +87,36 @@ internal class AndroidAppIconPreferences(context: Context) : AppIconPreferences 
             }
             throw failure
         }
+    }
+
+    companion object {
+        fun currentVariant(context: Context): AppIconVariant =
+            readSelected(context.packageManager, launcherComponents(context.packageName))
+
+        @androidx.annotation.DrawableRes
+        fun artwork(variant: AppIconVariant): Int = when (variant) {
+            AppIconVariant.ORIGINAL -> R.mipmap.ic_launcher
+            AppIconVariant.BLACK -> R.drawable.ic_launcher_black_legacy
+            AppIconVariant.RED -> R.drawable.ic_launcher_red_legacy
+            AppIconVariant.BLUE -> R.drawable.ic_launcher_blue_legacy
+            AppIconVariant.PURPLE -> R.drawable.ic_launcher_purple_legacy
+        }
+
+        private fun readSelected(
+            manager: PackageManager,
+            components: Map<AppIconVariant, ComponentName>,
+        ): AppIconVariant =
+            components.entries.firstOrNull { (_, component) ->
+                manager.getComponentEnabledSetting(component) ==
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            }?.key ?: AppIconVariant.RED
+
+        private fun launcherComponents(packageName: String) = linkedMapOf(
+                AppIconVariant.ORIGINAL to ComponentName(packageName, "org.basadrito.app.LauncherOriginal"),
+                AppIconVariant.BLACK to ComponentName(packageName, "org.basadrito.app.LauncherBlack"),
+                AppIconVariant.RED to ComponentName(packageName, "org.basadrito.app.LauncherRed"),
+                AppIconVariant.BLUE to ComponentName(packageName, "org.basadrito.app.LauncherBlue"),
+                AppIconVariant.PURPLE to ComponentName(packageName, "org.basadrito.app.LauncherPurple"),
+            )
     }
 }

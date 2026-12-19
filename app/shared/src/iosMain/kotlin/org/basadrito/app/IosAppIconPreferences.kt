@@ -35,13 +35,13 @@ internal class IosAppIconPreferences(private val application: UIApplication) : A
 
     private fun current() =
         iconNames.entries.firstOrNull { it.value == application.alternateIconName }?.key
-            ?: AppIconVariant.ORIGINAL
+            ?: AppIconVariant.RED
 
     private companion object {
         val iconNames = linkedMapOf(
-            AppIconVariant.ORIGINAL to null,
+            AppIconVariant.ORIGINAL to "AppIconOriginal",
             AppIconVariant.BLACK to "AppIconBlack",
-            AppIconVariant.RED to "AppIconRed",
+            AppIconVariant.RED to null,
             AppIconVariant.BLUE to "AppIconBlue",
             AppIconVariant.PURPLE to "AppIconPurple",
         )

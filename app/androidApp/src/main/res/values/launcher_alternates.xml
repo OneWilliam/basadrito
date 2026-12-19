@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_black_background">#576174</color>
     <item type="mipmap" name="ic_launcher_black">@drawable/ic_launcher_black_legacy</item>
-    <color name="ic_launcher_red_background">#50343A</color>
     <item type="mipmap" name="ic_launcher_red">@drawable/ic_launcher_red_legacy</item>
-    <color name="ic_launcher_blue_background">#284764</color>
     <item type="mipmap" name="ic_launcher_blue">@drawable/ic_launcher_blue_legacy</item>
-    <color name="ic_launcher_purple_background">#4E3C69</color>
     <item type="mipmap" name="ic_launcher_purple">@drawable/ic_launcher_purple_legacy</item>
 </resources>

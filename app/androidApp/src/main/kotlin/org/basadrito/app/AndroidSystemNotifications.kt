@@ -90,12 +90,12 @@ internal class AndroidSystemNotifications(
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         val notification =
-            NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(title)
-                .setContentText(body)
-                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            AndroidNotificationAppearance(context)
+                .privateCard(
+                    CHANNEL,
+                    academicNotificationText(id, title, body),
+                    NotificationCompat.CATEGORY_REMINDER,
+                )
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build()
