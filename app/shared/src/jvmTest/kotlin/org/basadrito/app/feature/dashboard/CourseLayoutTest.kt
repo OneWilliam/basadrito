@@ -469,6 +469,8 @@ class CourseLayoutTest {
                                             {},
                                             {},
                                             backgroundGradient = true,
+                                            systemNotificationsAvailable = true,
+                                            gradeNotificationsAvailable = width < 840,
                                             onSignOut = {},
                                         )
                                     }

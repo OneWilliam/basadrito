@@ -76,6 +76,8 @@ fun SettingsScreen(
     onLoadAccounts: () -> Unit = {},
     onSwitchAccount: (String) -> Unit = {},
     onDeleteAccount: () -> Unit = {},
+    systemNotificationsAvailable: Boolean = false,
+    gradeNotificationsAvailable: Boolean = false,
     onSignOut: () -> Unit,
 ) {
     var tour by rememberSaveable(access.accountId.value) { mutableIntStateOf(-1) }
@@ -125,6 +127,7 @@ fun SettingsScreen(
         if (maxWidth >= 840.dp) {
             SettingsDesktop(
                 onTour = { tour = 0 },
+                gradeNotificationsAvailable = gradeNotificationsAvailable,
                 access = access,
                 accounts = accounts,
                 themeMode = themeMode,
@@ -196,6 +199,9 @@ fun SettingsScreen(
                                 Column(Modifier.fillMaxWidth().padding(16.dp)) { IconChoice(prefs) }
                             }
                         }
+                        if (systemNotificationsAvailable) {
+                            NotificationsCard(gradeNotificationsAvailable, compact = true)
+                        }
                         LocalMcp.current?.let { McpSettings(it) }
                         Text(
                             "CUENTAS VINCULADAS",
@@ -209,7 +215,17 @@ fun SettingsScreen(
                                     access.mode != AccessMode.LOCAL_ONLY,
                                 )
                                 HorizontalDivider(color = colors.outlineVariant)
-                                LinkedAccount("Intranet UNJBG", access.intranetAvailable)
+                                LinkedAccount(
+                                    "Intranet UNJBG",
+                                    access.mode != AccessMode.LOCAL_ONLY && access.intranetAvailable,
+                                )
+                                if (access.mode != AccessMode.LOCAL_ONLY) {
+                                    TextButton(
+                                        onClick = onReconnect,
+                                        enabled = !accountOperationInProgress,
+                                        modifier = Modifier.padding(horizontal = 8.dp),
+                                    ) { Text("Comprobar conexión") }
+                                }
                             }
                         }
                         OutlinedButton(
@@ -403,6 +419,7 @@ private fun AppearanceDialog(
 @Composable
 private fun SettingsDesktop(
     onTour: () -> Unit,
+    gradeNotificationsAvailable: Boolean,
     access: PortalAccess,
     accounts: List<AccountIdentity>,
     themeMode: ThemeMode,
@@ -483,7 +500,7 @@ private fun SettingsDesktop(
                     }
                     TourButton(onTour)
                     Box(Modifier.fillMaxWidth().bringIntoViewRequester(notificationsCard)) {
-                        NotificationsCard()
+                        NotificationsCard(gradeNotificationsAvailable)
                     }
                     Box(Modifier.fillMaxWidth().bringIntoViewRequester(accountsCard)) {
                         LinkedAccountsCard(
@@ -846,7 +863,7 @@ private fun IconChoice(preferences: DesktopPreferences) {
 }
 
 @Composable
-private fun NotificationsCard() {
+private fun NotificationsCard(gradeNotificationsAvailable: Boolean, compact: Boolean = false) {
     val palette = LocalGlassPalette.current
     val prefs = LocalNotificationPreferences.current
     val settings = prefs.settings.collectAsState().value
@@ -854,7 +871,7 @@ private fun NotificationsCard() {
     fun chip(label: String, onClick: () -> Unit) {
         val shape = RoundedCornerShape(50)
         Row(
-            Modifier.height(34.dp).clip(shape).background(palette.card)
+            Modifier.height(if (compact) 48.dp else 34.dp).clip(shape).background(palette.card)
                 .border(BorderStroke(1.dp, palette.cardBorder), shape)
                 .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = 12.dp),
@@ -895,6 +912,12 @@ private fun NotificationsCard() {
             }
         }
         DesktopDivider()
+        if (gradeNotificationsAvailable) {
+            SettingsRowLayout("Notas nuevas", "Avisa al detectar notas publicadas en Intranet con la app abierta") {
+                SettingsSwitch(settings.newGrades, onCheckedChange = { v -> prefs.update { it.copy(newGrades = v) } })
+            }
+            DesktopDivider()
+        }
         SettingsRowLayout("Tareas nuevas", "Cuando un docente publica una tarea") {
             SettingsSwitch(settings.newTasks, onCheckedChange = { v -> prefs.update { it.copy(newTasks = v) } })
         }
@@ -903,14 +926,16 @@ private fun NotificationsCard() {
             SettingsSwitch(settings.dueTasks, onCheckedChange = { v -> prefs.update { it.copy(dueTasks = v) } })
         }
         DesktopDivider()
-        SettingsRowLayout("Avisarme antes", "Antelación para tareas y exámenes") {
-            chip(dueLeadLabel(settings.dueLeadMinutes)) {
-                val list = dueLeadChoices
-                val index = list.indexOf(settings.dueLeadMinutes).takeIf { it >= 0 } ?: 0
-                prefs.update { it.copy(dueLeadMinutes = list[(index + 1) % list.size]) }
+        if (!gradeNotificationsAvailable) {
+            SettingsRowLayout("Avisarme antes", "Antelación para tareas y exámenes") {
+                chip(dueLeadLabel(settings.dueLeadMinutes)) {
+                    val list = dueLeadChoices
+                    val index = list.indexOf(settings.dueLeadMinutes).takeIf { it >= 0 } ?: 0
+                    prefs.update { it.copy(dueLeadMinutes = list[(index + 1) % list.size]) }
+                }
             }
+            DesktopDivider()
         }
-        DesktopDivider()
         SettingsRowLayout("Exámenes", "Semanas de exámenes del calendario académico") {
             SettingsSwitch(settings.exams, onCheckedChange = { v -> prefs.update { it.copy(exams = v) } })
         }
@@ -923,14 +948,21 @@ private fun NotificationsCard() {
             SettingsSwitch(settings.others, onCheckedChange = { v -> prefs.update { it.copy(others = v) } })
         }
         DesktopDivider()
-        SettingsRowLayout("Horario silencioso", "No interrumpir en este rango de horas") {
+        SettingsRowLayout(
+            "Horario silencioso",
+            if (gradeNotificationsAvailable) "Pausa los avisos de mensajes y notas" else "No interrumpir en este rango de horas",
+        ) {
             SettingsSwitch(settings.quietEnabled, onCheckedChange = { v -> prefs.update { it.copy(quietEnabled = v) } })
         }
         if (settings.quietEnabled) {
-            SettingsRowLayout("Desde / hasta", "Toca para cambiar la hora") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    chip(settings.quietStart.toString().padStart(2, '0') + ":00") { prefs.update { it.copy(quietStart = (it.quietStart + 1) % 24) } }
-                    chip(settings.quietEnd.toString().padStart(2, '0') + ":00") { prefs.update { it.copy(quietEnd = (it.quietEnd + 1) % 24) } }
+            SettingsRowLayout("Desde", "Inicio del horario silencioso") {
+                chip(settings.quietStart.toString().padStart(2, '0') + ":00") {
+                    prefs.update { it.copy(quietStart = (it.quietStart + 1) % 24) }
+                }
+            }
+            SettingsRowLayout("Hasta", "Fin del horario silencioso") {
+                chip(settings.quietEnd.toString().padStart(2, '0') + ":00") {
+                    prefs.update { it.copy(quietEnd = (it.quietEnd + 1) % 24) }
                 }
             }
         }

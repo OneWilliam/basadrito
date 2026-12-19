@@ -26,6 +26,7 @@ internal class AndroidNotificationPreferences(context: Context) : NotificationPr
         quietEnabled = prefs.getBoolean("quiet", false),
         quietStart = prefs.getInt("quietStart", 22),
         quietEnd = prefs.getInt("quietEnd", 7),
+        newGrades = prefs.getBoolean("newGrades", true),
     )
 
     override fun update(transform: (NotificationSettings) -> NotificationSettings) {
@@ -45,6 +46,7 @@ internal class AndroidNotificationPreferences(context: Context) : NotificationPr
             .putBoolean("quiet", next.quietEnabled)
             .putInt("quietStart", next.quietStart)
             .putInt("quietEnd", next.quietEnd)
+            .putBoolean("newGrades", next.newGrades)
             .apply()
         if (next.instantMessages != before.instantMessages) {
             MessageWatchStore(app).instant = next.instantMessages
